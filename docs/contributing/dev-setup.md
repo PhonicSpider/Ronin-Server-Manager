@@ -1,6 +1,6 @@
 # <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">⚙️ Dev Environment Setup</p>
 
-**Prerequisites:** Node.js 18+, Git, Windows 10/11 (RSM is Windows-only).
+**Prerequisites:** Node.js 22.12+, Git, Windows 10/11 (RSM is Windows-only).
 
 ```bash
 # 1. Fork the repo on GitHub, then clone your fork

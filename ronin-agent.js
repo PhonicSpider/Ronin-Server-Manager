@@ -35,6 +35,19 @@ let _status      = 'disconnected'; // 'disconnected' | 'connecting' | 'connected
 
 const MAX_RETRY  = 60_000;
 
+// The gateway closes a frame over 1 MiB, which drops the whole tunnel. These
+// character limits stay well under that even after JSON escaping.
+const MAX_CONSOLE_CHARACTERS = 32 * 1024;
+const MAX_LOG_CHARACTERS     = 48 * 1024;
+const MAX_FRAME_BYTES        = 1024 * 1024;
+
+// Close codes from the portal gateway that retrying cannot fix.
+const PERMANENT_CLOSE_CODES = {
+    4001: 'the portal rejected the agent token. Create a new token for this machine in the portal and paste it in Settings.',
+    4004: 'the portal does not know this organisation and machine. Check both slugs in Settings.',
+};
+const REPLACED_CLOSE_CODE = 4000;
+
 // ── Public interface ───────────────────────────────────────────────────────
 
 function init(deps) {
@@ -110,7 +123,17 @@ function notifyPerfUpdate(serverId, cpu, ramMB) {
 // console panel can stream it live. No-op when disconnected.
 function notifyConsoleOutput(serverId, line) {
     if (!_ws || _ws.readyState !== _ws.OPEN) return;
-    _send({ type: 'console_output', serverId, line });
+    _send({ type: 'console_output', serverId, line: String(line).slice(-MAX_CONSOLE_CHARACTERS) });
+}
+
+// The portal treats an announce as the current server list, so it is sent again
+// whenever a server is added, edited or removed.
+function announce() {
+    _send({
+        type:    'announce',
+        version: _getAppVersion(),
+        servers: _getManagedServers().map(_formatServer),
+    });
 }
 
 // ── Connection logic ───────────────────────────────────────────────────────
@@ -175,15 +198,10 @@ function _connect() {
 
     ws.on('open', () => {
         console.log('[Citadel] Connected to portal');
-        _retryDelay = 1000;
         _setStatus('connected');
 
         // Announce ourselves with the current server list
-        _send({
-            type:    'announce',
-            version: _getAppVersion(),
-            servers: _getManagedServers().map(_formatServer),
-        });
+        announce();
 
         // The gateway pings us too, but a half-open link only shows up when WE
         // stop hearing back: terminate after one unanswered ping so the close
@@ -213,6 +231,16 @@ function _connect() {
         _clearTimers();
         _ws = null;
         if (!_stopping) {
+            const permanentReason = PERMANENT_CLOSE_CODES[code];
+            if (permanentReason) {
+                console.error(`[Citadel] Not reconnecting (${code}): ${permanentReason}`);
+                _setStatus('rejected');
+                _tellUser(`[RSM-ERR] Citadel Portal: ${permanentReason}`);
+                return;
+            }
+            // Another agent is using this machine's token. Reconnecting at once
+            // would make the two replace each other without end.
+            if (code === REPLACED_CLOSE_CODE) _retryDelay = MAX_RETRY;
             console.log(`[Citadel] Disconnected (${code}). Reconnecting in ${_retryDelay / 1000}s…`);
             _setStatus('disconnected');
             _scheduleReconnect();
@@ -251,8 +279,10 @@ function _handleMessage(msg) {
     const event = _makeReplyEvent();
 
     switch (type) {
-        // Sent by the gateway right after a successful handshake; nothing to do.
+        // Sent by the gateway once the token is accepted. The backoff resets here,
+        // not on socket open, which also happens for a connection about to be refused.
         case 'welcome':
+            _retryDelay = 1000;
             break;
 
         case 'status': {
@@ -275,6 +305,7 @@ function _handleMessage(msg) {
             const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
             if (!srv) { respond(null, 'Server not found'); break; }
             if (srv.status === 'Offline') { respond(null, 'Server is already Offline'); break; }
+            if (!_getActiveProcesses()[serverId]) { respond(null, 'Server is not running yet'); break; }
             _ipcMain.emit('stop-server', event, serverId);
             respond({ message: `Stop signal sent to ${srv.name}` });
             break;
@@ -283,6 +314,9 @@ function _handleMessage(msg) {
         case 'restart': {
             const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
             if (!srv) { respond(null, 'Server not found'); break; }
+            if (srv.status !== 'Offline' && !_getActiveProcesses()[serverId]) {
+                respond(null, 'Server is not running yet'); break;
+            }
             _ipcMain.emit('restart-server', event, serverId);
             respond({ message: `Restart signal sent to ${srv.name}` });
             break;
@@ -293,6 +327,7 @@ function _handleMessage(msg) {
             if (!srv) { respond(null, 'Server not found'); break; }
             const command = (msg.command || '').trim();
             if (!command) { respond(null, 'command field is required'); break; }
+            if (!_getActiveProcesses()[serverId]) { respond(null, 'Server is not running'); break; }
             _ipcMain.emit('send-command', event, { srvId: serverId, command });
             respond({ message: `Command sent: ${command}` });
             break;
@@ -303,7 +338,7 @@ function _handleMessage(msg) {
             if (!srv) { respond(null, 'Server not found'); break; }
             const raw   = srv.logs || '';
             const lines = raw.split('\n');
-            respond({ log: lines.slice(-200).join('\n'), totalLines: lines.length });
+            respond({ log: lines.slice(-200).join('\n').slice(-MAX_LOG_CHARACTERS), totalLines: lines.length });
             break;
         }
 
@@ -395,7 +430,14 @@ function _handleSystem({ op }, respond) {
 
 function _send(msg) {
     if (!_ws || _ws.readyState !== _ws.OPEN) return;
-    try { _ws.send(JSON.stringify(msg)); } catch (error) {
+    try {
+        const payload = JSON.stringify(msg);
+        if (Buffer.byteLength(payload) > MAX_FRAME_BYTES) {
+            console.error(`[Citadel] Dropped an oversize "${msg.type}" message`);
+            return;
+        }
+        _ws.send(payload);
+    } catch (error) {
         console.error('[Citadel] Send error:', error.message);
     }
 }
@@ -406,6 +448,18 @@ function _setStatus(status) {
     if (win && !win.isDestroyed()) {
         win.webContents.send('citadel-status', status);
     }
+}
+
+function _tellUser(message) {
+    const win = _getMainWindow ? _getMainWindow() : null;
+    if (win && !win.isDestroyed()) win.webContents.send('system-info', message);
+}
+
+// Turns a failed game-library response into a message the user can act on.
+async function _apiError(response, fallback) {
+    if (response.status === 401) return new Error('Citadel rejected the agent token. Create a new token for this machine in the portal.');
+    const body = await response.json().catch(() => ({}));
+    return new Error(body.error || `${fallback} (${response.status})`);
 }
 
 function _formatServer(srv) {
@@ -464,10 +518,7 @@ async function _apiGet(apiPath) {
         // Without a timeout an unreachable portal would leave the UI waiting forever.
         signal: AbortSignal.timeout(API_REQUEST_TIMEOUT_MILLISECONDS),
     });
-    if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || `Citadel API error (${response.status})`);
-    }
+    if (!response.ok) throw await _apiError(response, 'Citadel API error');
     return response.json();
 }
 
@@ -491,10 +542,7 @@ async function downloadGameVersion(game, versionId, destPath, onProgress = () =>
         _apiUrl(`/api/games/${encodeURIComponent(game)}/versions/${encodeURIComponent(versionId)}/download`),
         { method: 'POST', headers: { Authorization: `Bearer ${_agentToken}` }, signal: AbortSignal.timeout(API_REQUEST_TIMEOUT_MILLISECONDS) }
     );
-    if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || `Citadel download request failed (${response.status})`);
-    }
+    if (!response.ok) throw await _apiError(response, 'Citadel download request failed');
     const { url, sha256 } = await response.json();
     if (!url || !sha256) throw new Error('Citadel download response missing url or sha256.');
     if (!_isSecureOrLoopback(url)) throw new Error('Refusing to download from a non-https URL.');
@@ -555,6 +603,6 @@ function _sha256File(filePath) {
 
 module.exports = {
     init, start, stop, isConnected, getStatus, notifyStatusChange, notifyPerfUpdate,
-    notifyConsoleOutput,
+    notifyConsoleOutput, announce,
     setApiBase, fetchGameLibrary, fetchGameVersions, downloadGameVersion,
 };

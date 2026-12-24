@@ -7,7 +7,7 @@ export const projectZomboid = {
     },
     forge: {
         appId: '380870',
-        relExe: 'ProjectZomboidServer.bat',
+        relExe: 'StartServer64.bat',
     },
     backend: {
         category: 'DIRECT_CONSOLE',
@@ -28,7 +28,7 @@ export const projectZomboid = {
         // "quit" saves and shuts the server down.
         gracefulStop: { transport: 'stdin', commands: ['save', 'quit'], timeoutSeconds: 60 },
     },
-    label: 'SERVER BATCH FILE (ProjectZomboidServer.bat)',
+    label: 'SERVER BATCH FILE (StartServer64.bat)',
     blocks: {
         path: 'block',
         workingDir: 'block',
@@ -39,7 +39,7 @@ export const projectZomboid = {
     },
     defaults: {
         newName: 'e.g. Project Zomboid - Knox County',
-        exePath: '...\\ProjectZomboidServer.bat',
+        exePath: '...\\StartServer64.bat',
         workingDir: 'C:\\Servers\\ProjectZomboid',
         customArgs: '-servername "pzserver" -adminpassword "changeme" -port 16261 -rcon.port 27015 -rcon.password "changeme"',
         portId: 'RCON Port',

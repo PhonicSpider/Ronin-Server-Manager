@@ -19,6 +19,7 @@ const { Rcon } = require('rcon-client');
 const { parsePortNumber } = require('./powershell-safety');
 const { parsePlayerListOutput } = require('./player-list-parser');
 const vrageRemote = require('./vrage-remote-client');
+const { sendTelnetCommand } = require('./telnet-client');
 
 const LOOPBACK_HOST = '127.0.0.1';
 const DEFAULT_TIMEOUT_MILLISECONDS = 3000;
@@ -83,6 +84,17 @@ function sendRustWebRconCommand(port, password, command, { timeoutMilliseconds =
         });
         socket.on('error', (error) => finish(reject, error));
         socket.on('close', finishWithoutReply);
+    });
+}
+
+// ── 7 Days to Die telnet console ──────────────────────────────────────────────
+
+function sendSevenDaysCommand(server, command) {
+    return sendTelnetCommand({
+        port: requirePort(server.apiPort || 8081, 'Telnet'),
+        password: server.apiPass || '',
+        command,
+        until: command === 'listplayers' ? /Total of \d+ in the game/ : null,
     });
 }
 
@@ -169,6 +181,12 @@ async function queryPlayerCount(server) {
         let players = [];
         try { players = await vrageRemote.getConnectedPlayers(remoteSettings); } catch { /* count alone is fine */ }
         return { online: status.Players ?? players.length, max: null, players, world: status.WorldName || null };
+    }
+
+    if (gameType === '7-days-to-die') {
+        const reply = await sendSevenDaysCommand(server, 'listplayers');
+        const total = reply.match(/Total of (\d+) in the game/);
+        return total ? { online: Number(total[1]), max: null, players: [], world: null } : null;
     }
 
     if (gameType === 'palworld') {
@@ -332,6 +350,9 @@ async function sendNetworkCommand(server, command) {
     if (gameType === 'space-engineers') {
         return runSpaceEngineersCommand(server, command);
     }
+    if (gameType === '7-days-to-die') {
+        return sendSevenDaysCommand(server, command);
+    }
     if (gameType === 'palworld' || gameType === 'satisfactory') {
         throw new Error('This game has no RCON console. Use its REST/HTTPS API features instead.');
     }
@@ -368,6 +389,17 @@ async function requestGracefulStop(server, plan, { standardInput = null } = {}) 
             for (const command of commands) {
                 standardInput.write(`${command}\r\n`);
                 await wait(DELAY_BETWEEN_STOP_COMMANDS_MILLISECONDS);
+            }
+            return true;
+        }
+        case 'telnet': {
+            for (let index = 0; index < commands.length; index++) {
+                try {
+                    await sendSevenDaysCommand(server, commands[index]);
+                } catch (error) {
+                    // The final command shuts the server down, which can drop the connection.
+                    if (index !== commands.length - 1) throw error;
+                }
             }
             return true;
         }

@@ -44,7 +44,7 @@ The server is running but RSM shows no text in the console panel.
 
     The cause depends on which category your server uses.
 
-    **DIRECT_CONSOLE games (Minecraft, 7 Days to Die)**  
+    **DIRECT_CONSOLE games (Minecraft, Terraria)**  
     RSM reads the process's standard output stream. If the server opens its own GUI window instead of writing to stdout, the stream RSM captures will be empty.
 
     - Ensure `nogui` or `--nogui` is at the end of your **Arguments** field.

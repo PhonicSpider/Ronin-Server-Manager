@@ -1,10 +1,10 @@
 # :material-zombie: 7 Days to Die {: .rsm-header }
 
 !!! abstract "Direct Console Integration"
-    7 Days to Die runs with a real console attached -- RSM launches it as a **DIRECT_CONSOLE** process and reads/writes its stdin/stdout directly, the same way it does for Minecraft. There's also a separate Telnet-based remote console (port 8081 by default), useful for external tools, but RSM's own console tab and Quick Actions go through the direct process pipe, not Telnet.
+    The 7 Days to Die dedicated server does not read commands from its own console. RSM runs it as a **POWERSHELL_BRIDGE** server: output comes from the log file (`output_log.txt`), and commands and Quick Actions go over the game's telnet console (port 8081 by default). Keep `TelnetEnabled` set to `true` in `serverconfig.xml`.
 
-!!! abstract "Player count via stdin"
-    RSM sends `listplayers` over the same stdin pipe Quick Actions use, then parses the response's summary line (the one ending in "in the game") out of the console output to update the player count badge.
+!!! abstract "Player count via telnet"
+    RSM sends `listplayers` over telnet and reads the "Total of N in the game" line. Enter the telnet port and password from `serverconfig.xml` in the server settings.
 
 ---
 

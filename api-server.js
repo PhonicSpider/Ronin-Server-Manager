@@ -14,6 +14,28 @@ const { parsePlayerListOutput } = require('./player-list-parser');
 
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB request body cap
 
+// ── Server fields a request may set ───────────────────────────────────────
+// Anything else in a request body is ignored. Fields that decide what RSM runs
+// or reads (path, args, folders) are only accepted from this computer, so a
+// leaked key on a LAN-exposed API cannot choose a program to launch.
+const REMOTE_SERVER_FIELDS = ['name', 'apiPort', 'apiPass', 'playerListCommand', 'logNoisePatterns', 'firewallPorts'];
+const LOCAL_SERVER_FIELDS  = [...REMOTE_SERVER_FIELDS, 'type', 'category', 'path', 'args', 'workingDir', 'logPath', 'mcRam', 'seInstance'];
+
+function isLoopbackAddress(address) {
+    return address === '::1' || /^(::ffff:)?127\./.test(address || '');
+}
+
+function filterServerFields(body, isLocalClient) {
+    const allowed = isLocalClient ? LOCAL_SERVER_FIELDS : REMOTE_SERVER_FIELDS;
+    const fields  = {};
+    const refused = [];
+    for (const [key, value] of Object.entries(body)) {
+        if (allowed.includes(key)) fields[key] = value;
+        else if (LOCAL_SERVER_FIELDS.includes(key)) refused.push(key);
+    }
+    return { fields, refused };
+}
+
 // ── Rate limiting ──────────────────────────────────────────────────────────
 // Tracks failed auth attempts per IP to prevent brute-force key guessing.
 // 5 failures within a rolling window triggers a 60-second block.
@@ -73,6 +95,7 @@ let _restartApp;
 // Network game protocols (RCON, WebRCON, REST/HTTPS, VRage) shared with the desktop UI
 let _queryPlayerCount;
 let _sendNetworkCommand;
+let _noteServerCommand;
 
 // ── Runtime state ─────────────────────────────────────────────────────────
 let _server   = null;
@@ -110,6 +133,7 @@ function init(deps) {
     _restartApp         = deps.restartApp           || null;
     _queryPlayerCount   = deps.queryPlayerCount     || null;
     _sendNetworkCommand = deps.sendNetworkCommand   || null;
+    _noteServerCommand  = deps.noteServerCommand    || (() => {});
     // Optional: explicit CORS allow-origin (e.g. a portal/LAN-tool origin). When
     // unset, send() falls back to a host-appropriate default.
     _corsOrigin         = deps.corsOrigin            || null;
@@ -400,12 +424,15 @@ function dispatch(req, res, body) {
     // POST /api/servers — add a new server entry
     if (requestMethod === 'POST' && url === '/api/servers') {
         if (!_addServer) { send(res, 501, { error: 'Not implemented' }); return; }
+        if (!isLoopbackAddress(clientIp)) {
+            send(res, 403, { error: 'Servers can only be added from the computer RSM runs on.' }); return;
+        }
         const { name, type, path: exePath } = body;
         if (!name || !type || !exePath) {
             send(res, 400, { error: 'name, type, and path are required' }); return;
         }
         try {
-            const created = _addServer(body);
+            const created = _addServer(filterServerFields(body, true).fields);
             send(res, 201, created);
         } catch (error) {
             send(res, 500, { error: error.message });
@@ -435,11 +462,15 @@ function dispatch(req, res, body) {
         return;
     }
 
-    // PUT /api/servers/:id — update server config
-    if (requestMethod === 'PUT' && !srvSub) {
+    // PUT or PATCH /api/servers/:id — update server config
+    if ((requestMethod === 'PUT' || requestMethod === 'PATCH') && !srvSub) {
         if (!_updateServer) { send(res, 501, { error: 'Not implemented' }); return; }
+        const { fields, refused } = filterServerFields(body, isLoopbackAddress(clientIp));
+        if (refused.length) {
+            send(res, 403, { error: `These fields can only be changed from the computer RSM runs on: ${refused.join(', ')}` }); return;
+        }
         try {
-            const updated = _updateServer(srvId, body);
+            const updated = _updateServer(srvId, fields);
             send(res, updated ? 200 : 404, updated || { error: 'Server not found' });
         } catch (error) {
             send(res, 500, { error: error.message });
@@ -629,8 +660,9 @@ async function _forgeProxy(method, forgePath, data) {
         timeout: 30000,
     };
     if (data && Object.keys(data).length) opts.data = data;
-    // Forge binds to 127.0.0.1 and may use a self-signed cert
-    if (cfg.url.startsWith('https')) {
+    // Forge binds to 127.0.0.1 and may use a self-signed cert. Verification is
+    // only skipped for that case; any other host must present a valid one.
+    if (_usesSelfSignedLoopback(cfg.url)) {
         opts.httpsAgent = new https.Agent({ rejectUnauthorized: false });
     }
     try {
@@ -642,15 +674,21 @@ async function _forgeProxy(method, forgePath, data) {
     }
 }
 
+function _usesSelfSignedLoopback(urlText) {
+    try {
+        const { protocol, hostname } = new URL(urlText);
+        return protocol === 'https:' && ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+    } catch { return false; }
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 function send(res, statusCode, body) {
     const payload = body === null ? '' : JSON.stringify(body);
     const buf     = Buffer.from(payload, 'utf8');
-    // CORS origin: explicit deps.corsOrigin wins. Otherwise default to
-    // 'http://localhost' on loopback, and only fall back to wildcard when the
-    // operator has deliberately exposed the API to the LAN (bindHost 0.0.0.0).
-    const allowOrigin = _corsOrigin || (_bindHost === '0.0.0.0' ? '*' : 'http://localhost');
+    // CORS only governs web pages in a browser; scripts and bots are unaffected.
+    // No wildcard, even on the LAN: responses carry logs and config files.
+    const allowOrigin = _corsOrigin || 'http://localhost';
     res.writeHead(statusCode, {
         'Content-Type':   'application/json',
         'Content-Length': buf.length,
@@ -701,6 +739,7 @@ function makeReplyEvent() {
 // Rust WebRCON, ...) -- the same code the desktop UI uses, so a command that
 // works in the app works here too.
 async function executeCommand(srv, processInfo, command) {
+    _noteServerCommand(srv.id, command);
     if (_findServType(srv) === 'DIRECT_CONSOLE') {
         const childProcess = processInfo.shell;
         if (!childProcess?.stdin?.writable) throw new Error('Console stdin is not available');
@@ -748,4 +787,4 @@ async function fetchPlayers(srv, processInfo) {
     return { online: null, max: null, players: [], rawOutput: output.trim() };
 }
 
-module.exports = { init, start, stop, generateApiKey };
+module.exports = { init, start, stop, generateApiKey, filterServerFields, isLoopbackAddress };

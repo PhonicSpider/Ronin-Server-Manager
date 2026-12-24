@@ -10,7 +10,7 @@
 1.  **RCON Port/Password:** Set via launch arguments -- `-rcon.port 27015 -rcon.password "..."` (RSM's preset includes these by default, port `27015`).
 2.  **Config Location:** Project Zomboid stores its actual settings in `%USERPROFILE%\Zomboid\Server\` (in the Windows user profile, **not** inside the server's install folder) after the first run -- RSM doesn't auto-detect this location, so there's no config file parsing for this game. Fill in the RCON Port/Password fields manually when adding the server.
 3.  **File Location:** Locate these paths before starting the RSM Wizard:
-    1.  __Server Batch File:__ Usually located at `...\ProjectZomboidServer.bat`, directly in the install root.
+    1.  __Server Batch File:__ Usually located at `...\StartServer64.bat`, directly in the install root.
     2.  __Working Directory:__ The install root containing the batch file.
     3.  __RCON Port:__ Default is `27015`, set via `-rcon.port` in your Arguments.
     4.  __RCON Password:__ Set via `-rcon.password` in the same Arguments.
@@ -32,7 +32,7 @@
 ## 🚀 Adding to RSM {: .rsm-header }
 
 1.  **Open Manager:** Click **Add Server** and select the **Project Zomboid** card.
-2.  **Fill Fields:** Paste your `ProjectZomboidServer.bat` path. RSM will attempt to auto-fill the Working Directory for you.
+2.  **Fill Fields:** Paste your `StartServer64.bat` path. RSM will attempt to auto-fill the Working Directory for you.
 3.  **Set RCON Port/Password:** Enter these manually to match your Arguments -- there's no config file to auto-detect them from.
 4.  **Save & Start:** Once saved, hit **Start**.
 

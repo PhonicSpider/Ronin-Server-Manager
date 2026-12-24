@@ -14,7 +14,7 @@
 ## ⚠️ Pre-Configuration Steps {: .rsm-header }
 
 1.  **File Location:** Locate these before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\Engine\Binaries\Win64\UnrealServer-Win64-Shipping.exe`.
+    1.  __Server EXE:__ Usually located at `...\FactoryServer.exe`.
     2.  __Working Directory:__ The install root containing `Engine`.
     3.  __Port:__ Default is `7777` -- used for both the game connection and the HTTPS API.
     4.  __Password:__ The server's admin/client password, set in-game. Leave RSM's password field blank only if you've enabled `FG.DedicatedServer.AllowInsecureLocalAccess=1` on the server -- otherwise RSM's login call will fail and player count will show blank.
@@ -37,7 +37,7 @@
 ## 🚀 Adding to RSM {: .rsm-header }
 
 1.  **Open Manager:** Click **Add Server** and select the **Satisfactory** card.
-2.  **Fill Fields:** Paste your `UnrealServer-Win64-Shipping.exe` path. RSM will attempt to auto-fill the Working Directory for you.
+2.  **Fill Fields:** Paste your `FactoryServer.exe` path. RSM will attempt to auto-fill the Working Directory for you.
 3.  **Save & Start:** Once saved, hit **Start**.
 4.  **Finish Setup In-Game:** Connect and complete server configuration (session name, password, game rules) through Satisfactory's own server manager UI.
 

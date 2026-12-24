@@ -24,6 +24,20 @@ const firewallService = require('./firewall-service');
 const { createConfigFileGuard } = require('./config-file-guard');
 const serverProtocols = require('./server-protocols');
 const { createSecretStore } = require('./secret-store');
+const { buildLaunch, isExpectedStopCommand } = require('./launch-command');
+const { normalizeServer, readServers, writeServers } = require('./server-store');
+const { tailLog } = require('./log-tail');
+
+// Two copies would fight over servers.json, port 3002, the tray icon and the
+// Citadel tunnel, so a second launch just shows the first one's window.
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) app.quit();
+else app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+});
 
 // Encrypts the REST API key and Citadel agent token on disk (Windows DPAPI).
 const secretStore = createSecretStore(safeStorage);
@@ -83,6 +97,7 @@ apiServer.init({
     // Same network protocol code the desktop UI uses (RCON, WebRCON, REST, VRage).
     queryPlayerCount:   serverProtocols.queryPlayerCount,
     sendNetworkCommand: serverProtocols.sendNetworkCommand,
+    noteServerCommand:  noteServerCommand,
 });
 
 roninAgent.init({
@@ -118,6 +133,31 @@ const debugPrefix = "[RSM-DEBUG]";
 const DebugActive = true;    // Set to true to enable verbose logging for debugging purposes
 const DebugLogging = false;  // Set to true to enable debug logging for all operations
 const DebugCPURAM = false;   // Set to true to enable detailed CPU/RAM logging in the perf loop
+
+// Servers being launched, so a second click cannot start a second copy, and
+// servers told to stop, so their exit is not reported as a crash.
+const startingServers = new Set();
+const expectedExits   = new Set();
+let startupProblem = null;
+
+function noteServerCommand(serverId, command) {
+    if (isExpectedStopCommand(command)) expectedExits.add(serverId);
+}
+
+// Keeps the window and the Citadel portal in step with a changed server list.
+function publishServerList({ refreshWindow = false } = {}) {
+    if (refreshWindow && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('servers-updated', managedServers);
+    roninAgent.announce();
+}
+
+function persistServers() {
+    try {
+        writeServers(DATA_FILE, managedServers);
+    } catch (error) {
+        console.error('[RSM] Could not save servers.json:', error.message);
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('system-error', `Could not save the server list: ${error.message}`);
+    }
+}
 
 let managedServers = loadServers(); // hoisted from DATA section below
 
@@ -264,8 +304,10 @@ function relinkServer(srv, pid, serviceName = null) {
 
     const stopServerCleanup = () => {
         if (stopPerformanceMonitoring) { stopPerformanceMonitoring(); stopPerformanceMonitoring = null; }
-        if (logWatcher) { clearInterval(logWatcher); logWatcher = null; }
+        if (logWatcher) { logWatcher.stop(); logWatcher = null; }
+        if (!activeProcesses[srv.id]) return; // already cleaned up
 
+        const wasExpected = expectedExits.delete(srv.id);
         const restartSrv = pendingRestarts[srv.id];
         delete pendingRestarts[srv.id];
         delete activeProcesses[srv.id];
@@ -277,7 +319,8 @@ function relinkServer(srv, pid, serviceName = null) {
         }
 
         if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('status-change', { id: srv.id, status: 'Offline' });
+            const crash = (!wasExpected && !restartSrv) ? { time: new Date().toLocaleTimeString() } : undefined;
+            mainWindow.webContents.send('status-change', { id: srv.id, status: 'Offline', crash });
             mainWindow.webContents.send('system-info', `[RSM] ${srv.name} has stopped and is now Offline.`);
         }
         roninAgent.notifyStatusChange(srv.id, 'Offline', null);
@@ -294,15 +337,11 @@ function relinkServer(srv, pid, serviceName = null) {
     activeProcesses[srv.id] = { pid, shell: null, cleanup: stopServerCleanup, startedAt: Date.now(), serviceName: serviceName || null };
 
     // Persist Online status so it survives a second app restart
-    try {
-        fs.writeFileSync(DATA_FILE, JSON.stringify(managedServers, null, 2));
-    } catch (error) {
-        console.warn(`[RSM] relinkServer -- could not persist status for "${srv.name}":`, error.message);
-    }
+    persistServers();
 
     // Notify renderer
     if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('status-change', { id: srv.id, status: 'Online', pid });
+        mainWindow.webContents.send('status-change', { id: srv.id, status: 'Online', pid, startedAt: activeProcesses[srv.id].startedAt });
         mainWindow.webContents.send('system-info', `[RSM] Re-linked "${srv.name}" to existing process (PID ${pid}).`);
     }
     // The Citadel agent connects immediately on app startup, but the relink
@@ -315,7 +354,7 @@ function relinkServer(srv, pid, serviceName = null) {
 
     // Start log file watcher for POWERSHELL_BRIDGE servers (DIRECT_CONSOLE uses shell pipe, unavailable here)
     const serverCategory = findServType(srv);
-    if (serverCategory !== 'DIRECT_CONSOLE' && srv.logPath && fs.existsSync(srv.logPath)) {
+    if (serverCategory !== 'DIRECT_CONSOLE' && srv.logPath) {
         logWatcher = startLogging(srv.logPath, fakeEvent, srv);
     }
 
@@ -550,10 +589,12 @@ function syncActiveServers(isRescan = false) {
 }
 
 // --- APP LIFECYCLE EVENTS ---
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+    if (!hasSingleInstanceLock) return;
     console.log('[RSM] app.whenReady -- Electron app is ready, starting up...');
     createWindow();
     createTray();
+    if (startupProblem) dialog.showErrorBox('Server list could not be loaded', startupProblem);
 
     // Give the UI 3 seconds to load before reporting re-linked processes
     setTimeout(syncActiveServers, 3000);
@@ -567,7 +608,7 @@ app.whenReady().then(() => {
     });
 
     // Boot the REST API if the user has it enabled
-    const apiCfg = loadApiConfig();
+    const apiCfg = await loadApiConfig();
     if (apiCfg.enabled && apiCfg.apiKey) {
         const tls = ensureTlsCert();
         apiServer.start(apiCfg.port || 3002, apiCfg.apiKey, { key: tls.key, cert: tls.cert }, apiBindHost(apiCfg));
@@ -577,7 +618,7 @@ app.whenReady().then(() => {
     }
 
     // Boot the Citadel agent if configured
-    const citadelCfg = loadCitadelConfig();
+    const citadelCfg = await loadCitadelConfig();
     if (citadelCfg.enabled && citadelCfg.portalUrl && citadelCfg.agentToken && citadelCfg.orgSlug && citadelCfg.machSlug) {
         roninAgent.start(citadelCfg.portalUrl, citadelCfg.agentToken, citadelCfg.citadelApiUrl, citadelCfg.orgSlug, citadelCfg.machSlug);
         console.log('[RSM] Citadel agent started');
@@ -597,10 +638,6 @@ app.on('will-quit', () => {
     roninAgent.stop();
 });
 
-// Clear any previously registered startup entry so the app only launches on
-// boot when the user explicitly enables it in Settings.
-app.setLoginItemSettings({ openAtLogin: false });
-
 
 //      ____    _  _____  _       _        _ __   ____  ____
 //     |  _ \  / \|_   _|/ \     | |      / \\ \ / /  _\ |  _ \
@@ -612,21 +649,16 @@ app.setLoginItemSettings({ openAtLogin: false });
 // --- SERVER LIST LOADING ---
 function loadServers() {
     console.log('[RSM] loadServers -- reading servers.json from', DATA_FILE);
-    if (fs.existsSync(DATA_FILE)) {
-        try {
-            const servers = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-            // Always start with every server Offline -- syncActiveServers() will
-            // re-link any that are genuinely still running after the app loads.
-            const result = servers.map(server => ({ ...server, status: 'Offline', pid: null }));
-            console.log(`[RSM] loadServers -- loaded ${result.length} server(s)`);
-            return result;
-        } catch (error) {
-            console.error("[RSM] Failed to load servers.json:", error);
-            return [];
-        }
+    const { servers, problem } = readServers(DATA_FILE);
+    if (problem) {
+        console.error('[RSM] loadServers --', problem);
+        startupProblem = problem;
     }
-    console.log('[RSM] loadServers -- no servers.json found, starting fresh');
-    return [];
+    // Always start with every server Offline -- syncActiveServers() will
+    // re-link any that are genuinely still running after the app loads.
+    const result = servers.map(server => ({ ...normalizeServer(server), status: 'Offline', pid: null }));
+    console.log(`[RSM] loadServers -- loaded ${result.length} server(s)`);
+    return result;
 }
 
 // --- LIVE RELOAD WHEN servers.json IS EDITED EXTERNALLY ---
@@ -650,14 +682,13 @@ function loadServers() {
             const hasRemoved = managedServers.some(managedServer => !fileIds.has(managedServer.id));
             if (!hasNew && !hasRemoved) return;
 
-            managedServers = raw.map(fileServer => {
+            managedServers = raw.map(normalizeServer).map(fileServer => {
                 const existing = managedServers.find(existingServer => existingServer.id === fileServer.id);
                 if (existing) return { ...fileServer, status: existing.status, pid: existing.pid, logs: existing.logs || fileServer.logs };
                 return { ...fileServer, status: 'Offline', pid: null };
             });
 
-            const win = mainWindow;
-            if (win && !win.isDestroyed()) win.webContents.send('servers-updated', managedServers);
+            publishServerList({ refreshWindow: true });
             console.log(`[RSM] servers.json changed externally — reloaded ${managedServers.length} server(s)`);
         } catch (error) {
             console.error('[RSM] Failed to reload servers.json after external edit:', error);
@@ -672,16 +703,30 @@ function loadServers() {
 })();
 
 // --- API CONFIG LOAD / SAVE ---
-function loadApiConfig() {
+// Secrets are encrypted through safeStorage's async API, so config reads and
+// writes are async too. Writes go through one queue so two quick saves cannot
+// land on disk out of order.
+let _configWriteQueue = Promise.resolve();
+function enqueueConfigWrite(writeTask) {
+    const queuedWrite = _configWriteQueue.then(writeTask);
+    _configWriteQueue = queuedWrite.catch(() => {});
+    return queuedWrite;
+}
+
+async function loadApiConfig() {
     if (fs.existsSync(API_CONFIG_FILE)) {
         try {
             const cfg = JSON.parse(fs.readFileSync(API_CONFIG_FILE, 'utf8'));
-            const storedApiKey = cfg.apiKey;
-            cfg.apiKey = secretStore.reveal(storedApiKey);
+            const { secret, shouldRewrite } = await secretStore.reveal(cfg.apiKey);
+            cfg.apiKey = secret;
             console.log('[RSM] loadApiConfig -- loaded:', { enabled: cfg.enabled, port: cfg.port });
             // Upgrade a plaintext key written by an older version.
-            if (storedApiKey && !secretStore.isEncrypted(storedApiKey) && secretStore.isAvailable()) {
-                try { fs.writeFileSync(API_CONFIG_FILE, JSON.stringify({ ...cfg, apiKey: secretStore.protect(cfg.apiKey) }, null, 2)); } catch (error) { console.warn('[RSM] Could not encrypt api-config.json:', error.message); }
+            if (cfg.apiKey && shouldRewrite) {
+                try {
+                    await enqueueConfigWrite(async () => {
+                        fs.writeFileSync(API_CONFIG_FILE, JSON.stringify({ ...cfg, apiKey: await secretStore.protect(cfg.apiKey) }, null, 2));
+                    });
+                } catch (error) { console.warn('[RSM] Could not encrypt api-config.json:', error.message); }
             }
             return cfg;
         } catch (error) {
@@ -697,9 +742,11 @@ function apiBindHost(cfg) {
     return cfg && cfg.lanAccess ? '0.0.0.0' : '127.0.0.1';
 }
 
-function saveApiConfig(config) {
+async function saveApiConfig(config) {
     console.log('[RSM] saveApiConfig -- saving:', { enabled: config.enabled, port: config.port });
-    fs.writeFileSync(API_CONFIG_FILE, JSON.stringify({ ...config, apiKey: secretStore.protect(config.apiKey) }, null, 2));
+    await enqueueConfigWrite(async () => {
+        fs.writeFileSync(API_CONFIG_FILE, JSON.stringify({ ...config, apiKey: await secretStore.protect(config.apiKey) }, null, 2));
+    });
     // Write a convenience file ArkenBot / external tools can read to get the key and cert fingerprint
     try {
         const tls        = ensureTlsCert();
@@ -749,6 +796,7 @@ ipcMain.handle('get-servers', () => {
 
 // --- SAVE SERVER LIST (with persistence logic for running servers) ---
 ipcMain.on('save-servers', (event, updatedList) => {
+    if (!Array.isArray(updatedList)) return;
     console.log(`[RSM] save-servers -- merging ${updatedList.length} server(s) and persisting`);
     managedServers = updatedList.map(newSrv => {
         const existing = managedServers.find(managedServer => managedServer.id === newSrv.id);
@@ -760,7 +808,8 @@ ipcMain.on('save-servers', (event, updatedList) => {
         };
     });
 
-    fs.writeFileSync(DATA_FILE, JSON.stringify(managedServers, null, 2));
+    persistServers();
+    publishServerList();
     console.log("[RSM] Server list saved (Persistence maintained for active servers).");
 });
 
@@ -782,8 +831,10 @@ function sendConsoleOut(event, id, msg) {
 
 // --- LAUNCH ON STARTUP TOGGLE ---
 ipcMain.on('update-startup-settings', (event, isEnabled) => {
+    // From source the "app" is electron.exe, which must not be registered.
+    if (!app.isPackaged) return;
     app.setLoginItemSettings({
-        openAtLogin: isEnabled,
+        openAtLogin: !!isEnabled,
         path: app.getPath('exe')
     });
     console.log(`[RSM] Launch on startup set to: ${isEnabled}`);
@@ -792,9 +843,14 @@ ipcMain.on('update-startup-settings', (event, isEnabled) => {
 // --- API SERVER SETTINGS ---
 ipcMain.handle('get-api-config', () => loadApiConfig());
 
-ipcMain.on('save-api-config', (event, config) => {
+ipcMain.on('save-api-config', async (event, config) => {
     console.log(`[RSM] save-api-config -- enabled: ${config.enabled} | port: ${config.port}`);
-    saveApiConfig(config);
+    try {
+        await saveApiConfig(config);
+    } catch (error) {
+        console.error('[RSM] save-api-config -- could not save, leaving the API server as it was:', error.message);
+        return;
+    }
     if (config.enabled && config.apiKey) {
         const tls = ensureTlsCert();
         apiServer.start(config.port || 3002, config.apiKey, { key: tls.key, cert: tls.cert }, apiBindHost(config));
@@ -804,12 +860,12 @@ ipcMain.on('save-api-config', (event, config) => {
     console.log(`[RSM] API server ${config.enabled ? `started on port ${config.port}` : 'stopped'}.`);
 });
 
-ipcMain.handle('regenerate-api-key', () => {
+ipcMain.handle('regenerate-api-key', async () => {
     console.log('[RSM] regenerate-api-key -- generating new API key');
-    const config = loadApiConfig();
+    const config = await loadApiConfig();
     config.apiKey = apiServer.generateApiKey();
     if (!config.port) config.port = 3002;
-    saveApiConfig(config);
+    await saveApiConfig(config);
     if (config.enabled) {
         const tls = ensureTlsCert();
         apiServer.start(config.port, config.apiKey, { key: tls.key, cert: tls.cert }, apiBindHost(config));
@@ -874,200 +930,224 @@ if ($handle -ne [IntPtr]::Zero) { [RsmProcAccess]::CloseHandle($handle) | Out-Nu
 //
 
 // --- SERVER START LOGIC ---
-ipcMain.on('start-server', (event, srv) => {
+// An exit sooner than this is a failed start, not a crash worth auto-restarting.
+const CRASH_MINIMUM_UPTIME_MILLISECONDS = 20_000;
+const LOG_WARNING_DELAY_MILLISECONDS = 5 * 60_000;
+const WRAPPER_CHECK_DELAY_MILLISECONDS = 10_000;
+
+function replyToWindow() {
+    return { reply: (channel, data) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data); } };
+}
+
+function setStoredStatus(serverId, status, pid = null) {
+    const stored = managedServers.find(managedServer => managedServer.id === serverId);
+    if (!stored) return;
+    stored.status = status;
+    stored.pid = pid;
+}
+
+ipcMain.on('start-server', (event, requested) => {
+    const srv = { ...requested, status: 'Starting', pid: null };
     console.log(`[RSM] start-server -- name: "${srv.name}" | type: ${srv.type} | category: ${findServType(srv)}`);
+
+    const running = activeProcesses[srv.id];
+    if (running || startingServers.has(srv.id)) {
+        event.reply('system-info', `[RSM-WARN] "${srv.name}" is already running or starting.`);
+        if (running) event.reply('status-change', { id: srv.id, status: 'Online', pid: running.pid, startedAt: running.startedAt });
+        return;
+    }
     event.reply('system-info', `[RSM] Gathering information for: ${srv.name}`);
-    DebugLog(`Starting server with config:`, srv);
 
-    srv.status = 'Starting';
-    srv.pid = null;
-    const workingDir = srv.workingDir || path.dirname(srv.path);
-    const exeName = path.basename(srv.path);
-    const serverCategory = findServType(srv);
-    const argArray = srv.args ? srv.args.split(' ').filter(argument => argument.trim() !== "") : [];
-    const psArgs = escapePowerShellLiteral(argArray.join(' '));
-
-    let child;
-    let actualGamePid = 0;
+    let child = null;
+    let launch = null;
+    let isOnline = false;
+    let isFinished = false;
+    let onlineAt = 0;
+    let gameVanished = false; // a batch file's game ended while the batch kept waiting
     let searchRetry = null;
     let stopPerformanceMonitoring = null;
     let logWatcher = null;
-    if (DebugActive) console.log('[RSM-DEBUG] reset server to default state');
+    const timers = [];
 
-    function finalizeProcess(pid) {
-        if (srv.status === 'Online' && srv.pid === pid) return;
-        DebugLog(`Finalizing process for ${srv.name}: PID ${pid}`);
-
-        if (searchRetry) {
-            clearInterval(searchRetry);
-            searchRetry = null;
-            DebugLog(`Stopped search retry interval after finding PID ${pid}.`);
-        }
-
-        actualGamePid = pid;
-        srv.pid = pid;
-        srv.status = 'Online';
-
-        const index = managedServers.findIndex(managedServer => managedServer.id === srv.id);
-        if (index !== -1) {
-            managedServers[index].pid = pid;
-            managedServers[index].status = 'Online';
-            event.reply('system-info', `[RSM] ${srv.name} is now Online with PID ${pid}.`);
-            DebugLog(`Updated managedServers entry for ${srv.name}`);
-        } else {
-            event.reply('system-info', `[RSM-WARN] Could not find ${srv.name} in managedServers to update PID and status.`);
-            if (DebugActive) console.warn(`[RSM-DEBUG] Could not find ${srv.name} in managedServers to update PID and status.`);
-        }
-
-        event.reply('status-change', { id: srv.id, status: 'Online', pid: pid });
-        roninAgent.notifyStatusChange(srv.id, 'Online', pid);
-
-        if (serverCategory !== 'DIRECT_CONSOLE') {
-            if (!logWatcher && srv.logPath) {
-                logWatcher = startLogging(srv.logPath, event, srv);
-                if (!logWatcher) DebugLog(`[RSM-DEBUG] Log watcher not started yet for ${srv.name} — log file may not exist yet.`);
-            }
-        } else {
-            DebugLog(`[RSM-DEBUG] ${srv.name} is a UI based server. Using shell pipe instead of file watcher.`);
-        }
-
-        activeProcesses[srv.id] = { pid: pid, shell: child, cleanup: stopServerCleanup, startedAt: Date.now() };
-        DebugLog(`Registered ${srv.name} in activeProcesses.`);
-
-        startHeartbeat(pid, srv);
+    function stopWatching() {
+        if (stopPerformanceMonitoring) { stopPerformanceMonitoring(); stopPerformanceMonitoring = null; }
+        if (logWatcher) { logWatcher.stop(); logWatcher = null; }
+        if (searchRetry) { clearInterval(searchRetry); searchRetry = null; }
+        timers.forEach(clearTimeout);
     }
 
-    const stopServerCleanup = () => {
-        DebugLog(`Initiating cleanup for ${srv.name}...`);
+    function goOffline(crash) {
+        isFinished = true;
+        stopWatching();
+        startingServers.delete(srv.id);
+        setStoredStatus(srv.id, 'Offline');
+        event.reply('status-change', { id: srv.id, status: 'Offline', crash });
+        roninAgent.notifyStatusChange(srv.id, 'Offline', null);
+    }
 
-        if (stopPerformanceMonitoring) {
-            stopPerformanceMonitoring();
-            stopPerformanceMonitoring = null;
-            DebugLog(`Stopped heartbeat monitor for ${srv.name}.`);
-        }
+    function failStart(reason) {
+        if (isFinished) return;
+        event.reply('system-info', `[RSM-ERR] "${srv.name}" did not start: ${reason}`);
+        goOffline();
+    }
 
-        if (logWatcher) {
-            clearInterval(logWatcher);
-            logWatcher = null;
-            DebugLog(`Stopped log watcher for ${srv.name}.`);
-        }
-
-        if (searchRetry) {
-            clearInterval(searchRetry);
-            searchRetry = null;
-            DebugLog(`Stopped search retry interval for ${srv.name}.`);
-        }
-
+    function stopServerCleanup(exitCode = null) {
+        if (isFinished) return;
+        const wasExpected = expectedExits.delete(srv.id);
         const restartSrv = pendingRestarts[srv.id];
         delete pendingRestarts[srv.id];
         delete activeProcesses[srv.id];
         delete serverStats[srv.id];
-        const offlineIdx = managedServers.findIndex(managedServer => managedServer.id === srv.id);
-        if (offlineIdx !== -1) {
-            managedServers[offlineIdx].status = 'Offline';
-            managedServers[offlineIdx].pid = null;
+
+        const uptime = Date.now() - onlineAt;
+        const failedExit = !wasExpected && !restartSrv && exitCode !== 0;
+        if (failedExit && uptime < CRASH_MINIMUM_UPTIME_MILLISECONDS) {
+            event.reply('system-info', `[RSM-ERR] "${srv.name}" exited during startup${exitCode === null ? '' : ` (code ${exitCode})`}. Check its console output and launch settings.`);
         }
-        event.reply('status-change', { id: srv.id, status: 'Offline' });
-        event.reply('system-info', `[RSM] ${srv.name} has been cleaned up and set to Offline.`);
-        roninAgent.notifyStatusChange(srv.id, 'Offline', null);
+        const crashed = failedExit && uptime >= CRASH_MINIMUM_UPTIME_MILLISECONDS;
+        goOffline(crashed ? { time: new Date().toLocaleTimeString() } : undefined);
+        event.reply('system-info', `[RSM] ${srv.name} is now Offline.`);
 
         if (restartSrv) {
             console.log(`[RSM] restart-server -- restarting "${restartSrv.name}" after cleanup`);
-            setTimeout(() => ipcMain.emit('start-server', {
-                reply: (ch, data) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(ch, data); }
-            }, restartSrv), 1500);
+            setTimeout(() => ipcMain.emit('start-server', replyToWindow(), restartSrv), 1500);
         }
-
-        DebugLog(`Cleanup complete for ${srv.name}. Status: Offline.`);
-    };
-
-    const startHeartbeat = (pid, serverObject) => {
-        if (stopPerformanceMonitoring) stopPerformanceMonitoring();
-        if (!pid) return;
-        stopPerformanceMonitoring = watchServerPerformance(serverObject, pid, stopServerCleanup);
-    };
-
-    if (DebugActive) console.log("[RSM-DEBUG] Category identified as:", serverCategory);
-
-    if (serverCategory === 'DIRECT_CONSOLE') {
-        const isJar = srv.path.toLowerCase().endsWith('.jar');
-        const command = isJar ? 'java' : srv.path;
-        let finalArgs = isJar ? ['-jar', srv.path] : [];
-        finalArgs = [...finalArgs, ...argArray];
-        if (srv.type.toLowerCase() === 'minecraft' && !finalArgs.includes('--nogui')) finalArgs.push('--nogui');
-
-        child = spawn(command, finalArgs, { cwd: workingDir, shell: false, stdio: ['pipe', 'pipe', 'pipe'] });
-        DebugLog(`Launched direct process for ${srv.name} with PID ${child.pid}`);
-    } else {
-        const argumentListClause = psArgs === '' ? '' : ` -ArgumentList '${psArgs}'`;
-        const psScript = `$p = Start-Process -FilePath '${escapePowerShellLiteral(srv.path)}'${argumentListClause} -WorkingDirectory '${escapePowerShellLiteral(workingDir)}' -WindowStyle Hidden -PassThru; Write-Output "PID_MARKER:$($p.Id)"; while($null -ne (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5 }`;
-        const encodedCmd = Buffer.from(psScript, 'utf16le').toString('base64');
-        child = spawn('powershell.exe', [
-            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodedCmd
-        ], { cwd: workingDir, shell: false, stdio: ['pipe', 'pipe', 'pipe'] });
-        DebugLog(`Launched PowerShell bridge for ${srv.name} with PID ${child.pid}`);
     }
 
-    // For POWERSHELL_BRIDGE servers, poll for the log file during startup so output appears immediately
-    if (serverCategory !== 'DIRECT_CONSOLE' && srv.logPath) {
-        const startupPoller = setInterval(() => {
-            if (logWatcher) { clearInterval(startupPoller); return; }
-            const watcher = startLogging(srv.logPath, event, srv);
-            if (watcher) {
-                logWatcher = watcher;
-                clearInterval(startupPoller);
-                DebugLog(`Startup log poller found log for ${srv.name}, watcher started.`);
+    // Monitors statsPid; when it is only a wrapper's child, falls back to the wrapper.
+    function startHeartbeat(statsPid, ownerPid) {
+        if (stopPerformanceMonitoring) stopPerformanceMonitoring();
+        if (activeProcesses[srv.id]) activeProcesses[srv.id].statsPid = statsPid;
+        stopPerformanceMonitoring = watchServerPerformance(srv, statsPid, () => {
+            // A direct child tells us its exit code, which separates a clean stop from a crash.
+            if (statsPid === ownerPid) {
+                stopServerCleanup(gameVanished ? null : child.exitCode);
+                return;
             }
-        }, 2000);
-        // Stop polling if the server never comes up
-        setTimeout(() => {
-            clearInterval(startupPoller);
-            if (!logWatcher) {
-                const msg = `[RSM-WARN] "${srv.name}" -- console readout never started (no .log file appeared within 5 minutes). Console output will stay empty for this run.`;
-                console.log(msg);
-                event.reply('system-info', msg);
-            }
-        }, 300000);
+            startHeartbeat(ownerPid, ownerPid);
+            if (launch?.isBatch) timers.push(setTimeout(() => followWrappedProcess(ownerPid), 3000));
+        });
+    }
+
+    // Batch files (Project Zomboid) and Unreal launchers (PalServer.exe,
+    // FactoryServer.exe) run the game as a child, which is what uses CPU and RAM.
+    async function followWrappedProcess(ownerPid) {
+        const wrapperPrefix = path.basename(srv.path, path.extname(srv.path)).toLowerCase() + '-';
+        const children = await listChildProcesses(ownerPid);
+        const game = (children || []).find(childProcess => {
+            const name = childProcess.name.toLowerCase();
+            return launch?.isBatch ? name !== 'conhost.exe' : name.startsWith(wrapperPrefix);
+        });
+        if (isFinished || !children) return;
+        if (game) {
+            startHeartbeat(game.processId, ownerPid);
+        } else if (launch?.isBatch && child.stdin.writable) {
+            // Nothing left running: the batch is sitting at PAUSE.
+            gameVanished = true;
+            child.stdin.write('\r\n');
+        }
+    }
+
+    function finalizeProcess(pid) {
+        if (isOnline || isFinished) return;
+        isOnline = true;
+        onlineAt = Date.now();
+        if (searchRetry) { clearInterval(searchRetry); searchRetry = null; }
+        startingServers.delete(srv.id);
+        srv.pid = pid;
+        srv.status = 'Online';
+        setStoredStatus(srv.id, 'Online', pid);
+        activeProcesses[srv.id] = { pid, statsPid: pid, shell: child, cleanup: stopServerCleanup, startedAt: onlineAt, isBatch: !!launch?.isBatch };
+
+        event.reply('system-info', `[RSM] ${srv.name} is now Online with PID ${pid}.`);
+        event.reply('status-change', { id: srv.id, status: 'Online', pid, startedAt: onlineAt });
+        roninAgent.notifyStatusChange(srv.id, 'Online', pid);
+
+        startHeartbeat(pid, pid);
+        timers.push(setTimeout(() => followWrappedProcess(pid), WRAPPER_CHECK_DELAY_MILLISECONDS));
+    }
+
+    startingServers.add(srv.id);
+    expectedExits.delete(srv.id);
+    setStoredStatus(srv.id, 'Starting');
+
+    if (!srv.path || !fs.existsSync(srv.path)) {
+        failStart(`the executable was not found at "${srv.path || ''}".`);
+        return;
+    }
+
+    const workingDir = srv.workingDir || path.dirname(srv.path);
+    const exeName = path.basename(srv.path);
+    const extension = path.extname(srv.path).toLowerCase();
+    // .jar and .ps1 cannot be started by the PowerShell bridge.
+    const useDirectLaunch = findServType(srv) === 'DIRECT_CONSOLE' || extension === '.jar' || extension === '.ps1';
+
+    try {
+        if (useDirectLaunch) {
+            launch = buildLaunch({ exePath: srv.path, args: srv.args, type: srv.type });
+            child = spawn(launch.command, launch.args, { cwd: workingDir, shell: false, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: launch.isBatch, ...launch.options });
+        } else {
+            // Start-Process passes this string through as the command line, so
+            // the user's own quoting is preserved.
+            const argumentText = String(srv.args || '').replace(/[\r\n]+/g, ' ').trim();
+            const argumentListClause = argumentText === '' ? '' : ` -ArgumentList '${escapePowerShellLiteral(argumentText)}'`;
+            const psScript = `$p = Start-Process -FilePath '${escapePowerShellLiteral(srv.path)}'${argumentListClause} -WorkingDirectory '${escapePowerShellLiteral(workingDir)}' -WindowStyle Hidden -PassThru; Write-Output "PID_MARKER:$($p.Id)"; while($null -ne (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5 }`;
+            const encodedCmd = Buffer.from(psScript, 'utf16le').toString('base64');
+            child = spawn('powershell.exe', [
+                '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodedCmd
+            ], { cwd: workingDir, shell: false, stdio: ['pipe', 'pipe', 'pipe'] });
+        }
+    } catch (error) {
+        failStart(error.message);
+        return;
+    }
+
+    child.on('error', (error) => {
+        const hint = error.code === 'ENOENT' && launch?.command === 'java' ? ' Java is not installed or not on PATH.' : '';
+        failStart(`${error.message}.${hint}`);
+    });
+    child.stdin.on('error', (error) => DebugLog(`stdin for ${srv.name}: ${error.message}`));
+
+    if (useDirectLaunch) {
+        child.once('spawn', () => finalizeProcess(child.pid));
+    } else {
+        if (srv.logPath) {
+            logWatcher = startLogging(srv.logPath, event, srv);
+            timers.push(setTimeout(() => {
+                if (logWatcher && !logWatcher.hasFile()) {
+                    event.reply('system-info', `[RSM-WARN] "${srv.name}" -- no log file has appeared at ${srv.logPath}. Console output will stay empty until it does.`);
+                }
+            }, LOG_WARNING_DELAY_MILLISECONDS));
+        }
+        // Fallback if the bridge never reports the PID.
+        timers.push(setTimeout(() => {
+            if (isOnline || !child.pid) return;
+            searchRetry = setInterval(() => performSearch(child.pid, exeName, workingDir, finalizeProcess), 3000);
+        }, 5000));
     }
 
     child.stdout.on('data', (data) => {
         let msg = data.toString();
         if (!msg.endsWith('\n')) msg += '\n';
-
         DebugConsoleLogs(`[STDOUT][${srv.name}]: ${msg.trim()}`);
 
-        if (serverCategory === 'DIRECT_CONSOLE') {
+        if (useDirectLaunch) {
             sendConsoleOut(event, srv.id, msg);
+            return;
         }
-
-        if (msg.includes('PID_MARKER:')) {
-            const pidMatch = msg.match(/PID_MARKER:(\d+)/);
-            if (pidMatch && pidMatch[1]) {
-                const foundPid = parseInt(pidMatch[1]);
-                if (srv.pid !== foundPid) {
-                    finalizeProcess(foundPid);
-                } else {
-                    DebugLog(`PID ${foundPid} already finalized. Skipping loop.`);
-                }
-            } else if (DebugActive) {
-                DebugLog(`PID marker not found in message: ${msg.trim()}`);
-            }
-        }
+        const pidMatch = msg.match(/PID_MARKER:(\d+)/);
+        if (pidMatch) finalizeProcess(parseInt(pidMatch[1], 10));
     });
 
     let inCliXml = false;
+    let warnedAboutJava = false;
     child.stderr.on('data', (data) => {
-        let msg = data.toString();
+        const msg = data.toString();
         if (DebugActive) console.log(`[STDERR][${srv.name}]: ${msg.trim()}`);
 
         // PowerShell serializes its Error/Warning/Progress/Verbose streams as
-        // CliXml whenever stderr is redirected to a pipe rather than a real
-        // console -- which is always true for this bridge, not an edge case.
-        // The old check only matched the opening '#< CLIXML' line; a payload
-        // spanning multiple stream 'data' events (e.g. "preparing modules"
-        // progress records) leaked its remaining raw <Objs>...</Objs> XML
-        // straight into the user-facing console. Track state across chunks
-        // so the whole block is suppressed, not just its first line.
+        // CliXml whenever stderr is redirected to a pipe. A payload can span
+        // several 'data' events, so track the block across chunks.
         if (!inCliXml && msg.trim().startsWith('#< CLIXML')) inCliXml = true;
         if (inCliXml) {
             if (msg.includes('</Objs>')) inCliXml = false;
@@ -1075,37 +1155,18 @@ ipcMain.on('start-server', (event, srv) => {
         }
 
         sendConsoleOut(event, srv.id, `[WARN] ${msg}`);
+        if (!warnedAboutJava && msg.includes('UnsupportedClassVersionError')) {
+            warnedAboutJava = true;
+            event.reply('system-info', `[RSM-ERR] "${srv.name}" needs a newer Java than the one that ran it. Minecraft 26.1 and later need Java 25.`);
+        }
     });
 
     child.on('close', (code) => {
-        DebugLog(`PowerShell bridge for ${srv.name} closed with code ${code}.`);
-        if (srv.status !== 'Online') {
-            event.reply('system-info', `[RSM-ERR] Bridge process for "${srv.name}" exited before the server came Online (code: ${code}). Check that the path is correct and try running RSM as Administrator.`);
-            const bridgeIdx = managedServers.findIndex(managedServer => managedServer.id === srv.id);
-            if (bridgeIdx !== -1) { managedServers[bridgeIdx].status = 'Offline'; managedServers[bridgeIdx].pid = null; }
-            event.reply('status-change', { id: srv.id, status: 'Offline' });
-            if (searchRetry) { clearInterval(searchRetry); searchRetry = null; }
-        }
+        DebugLog(`Process for ${srv.name} closed with code ${code}.`);
+        if (!isOnline) failStart(`it exited immediately (code ${code}). Check the path and try running RSM as Administrator.`);
+        // The bridge can die while the game lives on; the performance monitor covers it.
+        else if (useDirectLaunch) stopServerCleanup(gameVanished ? null : code);
     });
-
-    setTimeout(() => {
-        if (!child || !child.pid) return;
-        if (actualGamePid === 0) {
-            if (serverCategory === 'DIRECT_CONSOLE') {
-                finalizeProcess(child.pid);
-            } else {
-                searchRetry = setInterval(() => {
-                    if (srv.status !== 'Online') {
-                        performSearch(child.pid, exeName, workingDir, finalizeProcess);
-                    } else {
-                        DebugLog(`Search stopped: ${srv.name} is Online.`);
-                        clearInterval(searchRetry);
-                        searchRetry = null;
-                    }
-                }, 3000);
-            }
-        }
-    }, 5000);
 });
 
 
@@ -1141,10 +1202,11 @@ function isProcessRunning(processId) {
     }
 }
 
-async function waitForProcessExit(processId, timeoutMilliseconds) {
+async function waitForProcessExit(processId, timeoutMilliseconds, onWait = null) {
     const deadline = Date.now() + timeoutMilliseconds;
     while (Date.now() < deadline) {
         if (!isProcessRunning(processId)) return true;
+        if (onWait) onWait();
         await new Promise(resolve => setTimeout(resolve, 1000));
     }
     return !isProcessRunning(processId);
@@ -1212,6 +1274,7 @@ ipcMain.on('stop-server', async (event, srvId) => {
         return;
     }
 
+    if (resolvedServerId) expectedExits.add(resolvedServerId);
     event.reply('system-info', `[RSM] Identifying PID ${pid}. Sending graceful shutdown sequence...`);
     DebugLog(`Preparing to stop PID ${pid} -- shell: ${!!shell}, service: ${serviceName || 'none'}`);
 
@@ -1228,7 +1291,9 @@ ipcMain.on('stop-server', async (event, srvId) => {
             await serverProtocols.requestGracefulStop(srv, stopPlan, { standardInput: shell && shell.stdin });
             const gracePeriodSeconds = stopPlan.timeoutSeconds || DEFAULT_GRACEFUL_STOP_SECONDS;
             event.reply('system-info', `[RSM] Stop request delivered. Waiting up to ${gracePeriodSeconds}s for PID ${pid} to exit...`);
-            if (await waitForProcessExit(pid, gracePeriodSeconds * 1000)) {
+            // Batch files often end with PAUSE, which waits for a key press.
+            const releasePause = processInfo.isBatch ? () => { if (shell?.stdin?.writable) shell.stdin.write('\r\n'); } : null;
+            if (await waitForProcessExit(pid, gracePeriodSeconds * 1000, releasePause)) {
                 event.reply('system-info', `[RSM] PID ${pid} exited cleanly.`);
                 if (typeof cleanup === 'function') cleanup();
                 return;
@@ -1273,16 +1338,14 @@ ipcMain.on('stop-server', async (event, srvId) => {
         // window, so go straight to the forced stop rather than waiting for nothing.
         const closeOutcome = await runPowerShellScript(
             `$target = Get-Process -Id ${pid} -ErrorAction SilentlyContinue\n` +
-            `if ($target) {\n` +
-            `    if ($target.CloseMainWindow()) { [void]$target.WaitForExit(15000) }\n` +
-            `    if (-not $target.HasExited) { Stop-Process -Id ${pid} -Force }\n` +
-            `}`
+            `if ($target -and $target.CloseMainWindow()) { [void]$target.WaitForExit(15000) }`
         );
         if (closeOutcome.error) {
             event.reply('system-info', `[RSM-DEBUG] OS Signal Feedback: ${closeOutcome.stderr.trim() || "Process may have already closed."}`);
-        } else {
-            event.reply('system-info', `[RSM] Windows OS has acknowledged the stop request for PID ${pid}.`);
         }
+        // /T takes the child processes too: killing only a launcher or batch
+        // shell leaves the game itself running and holding its ports.
+        if (isProcessRunning(pid)) await runExecutable('taskkill.exe', ['/F', '/T', '/PID', String(pid)]);
         await confirmAndCleanup(10);
     }
 });
@@ -1312,6 +1375,8 @@ ipcMain.on('kill-server', async (event, rawProcessId) => {
         event.reply('system-info', `[RSM-WARN] "${srvName}" is running with elevated permissions RSM does not have. Restart RSM as Administrator to manage it.`);
         return;
     }
+
+    if (processEntry) expectedExits.add(processEntry[0]);
 
     if (serviceName) {
         event.reply('system-info', `[RSM] Stopping service "${serviceName}" before force kill...`);
@@ -1357,6 +1422,11 @@ ipcMain.on('restart-server', (event, srvId) => {
         ipcMain.emit('start-server', event, { ...srv });
         return;
     }
+    // A flag left behind by a stop that cannot happen would restart it later.
+    if (!activeProcesses[srvId]) {
+        event.reply('system-info', `[RSM-WARN] Restart ignored: "${srv.name}" is not running yet.`);
+        return;
+    }
     pendingRestarts[srvId] = { ...srv };
     ipcMain.emit('stop-server', event, srvId);
     event.reply('system-info', `[RSM] Restart initiated for "${srv.name}" -- stopping first...`);
@@ -1371,151 +1441,29 @@ ipcMain.on('restart-server', (event, srvId) => {
 //
 
 // --- LOG TAILING FUNCTION ---
-const startLogging = (logFolderPath, event, srv) => {
-    // Was keyed 'spaceengineers' (no hyphen), which never matched the real
-    // type string 'space-engineers' and silently fell through to 'utf8' on
-    // every server -- masking the fact that the entry itself was also wrong.
-    // Verified against a real SpaceEngineersDedicated_*.log via hex dump
-    // (plain single-byte ASCII, e.g. "2026-08-22..." with no interleaved
-    // NUL bytes and no BOM): SE's dedicated-server logs are plain UTF-8, not
-    // UTF-16LE. There is currently no game in this app whose log needs
-    // anything other than 'utf8' -- keep this map only as a documented
-    // extension point if that ever changes.
-    const encodingMap = {
-        'default': 'utf8'
-    };
-
-    const selectedEncoding = encodingMap[srv.type?.toLowerCase()] || encodingMap['default'];
-
+const startLogging = (logPath, event, srv) => {
     // Per-game noise patterns, declared in that game's own config
-    // (backend.logNoisePatterns) and copied onto srv at registration --
-    // same mechanism as playerListCommand. Each is a lowercase substring
-    // checked against the line's real content -- NOT against the '| '
-    // prefix the transform below adds, since that only exists on lines that
-    // already survived this filter (raw lines are always
-    // "TIMESTAMP - Thread: N -> MESSAGE", never "| MESSAGE"). Empty/absent
-    // for games nobody has verified real noise patterns for yet.
+    // (backend.logNoisePatterns) and copied onto srv at registration. Each is a
+    // lowercase substring checked against the raw line.
     const noisePatterns = srv.logNoisePatterns || [];
+    const cleanAndFormat = (incomingText) => incomingText
+        .split(/\r?\n/)
+        .filter(line => line.trim() !== '' && !noisePatterns.some(pattern => line.toLowerCase().includes(pattern)))
+        .map(line => line.replace(/Thread:\s+\d+\s+->\s+/, '| '))
+        .join('\n');
 
-    // Shared by the backfill read (existing file content, on watcher attach)
-    // and the live poll below, so both paths clean/format identically.
-    const cleanAndFormat = (incomingText) => {
-        const rawLines = incomingText.split(/\r?\n/);
-        const cleanLines = rawLines.filter(line => {
-            const low = line.toLowerCase();
-            const isSpam = noisePatterns.some(pattern => low.includes(pattern));
-            return line.trim() !== '' && !isSpam;
-        });
-        DebugConsoleLogs(`[RSM-DEBUG] Lines processed: ${rawLines.length} | Lines kept: ${cleanLines.length}`);
-        return cleanLines.map(line => line.replace(/Thread:\s+\d+\s+->\s+/, '| ')).join('\n');
-    };
-
-    const readChunk = (filePath, start, length) => {
-        const buffer = Buffer.alloc(length);
-        const fd = fs.openSync(filePath, 'r');
-        fs.readSync(fd, buffer, 0, length, start);
-        fs.closeSync(fd);
-        return buffer.toString(selectedEncoding).replace(/\0/g, '');
-    };
-
-    DebugConsoleLogs(`[RSM-DEBUG] Initializing Log Watcher`);
-    DebugConsoleLogs(`[RSM-DEBUG] Target: ${srv.name} | Type: ${srv.type} | Encoding: ${selectedEncoding}`);
-
-    try {
-        const getNewestLog = () => {
-            if (!fs.existsSync(logFolderPath)) return null;
-            const files = fs.readdirSync(logFolderPath)
-                .filter(fileName => fileName.endsWith('.log'))
-                .map(fileName => ({
-                    name: fileName,
-                    time: fs.statSync(path.join(logFolderPath, fileName)).mtime.getTime()
-                }))
-                .sort((firstFile, secondFile) => secondFile.time - firstFile.time);
-            return files.length > 0 ? path.join(logFolderPath, files[0].name) : null;
-        };
-
-        const newestLog = getNewestLog();
-        if (!newestLog) {
-            // Not reported to the system console here -- this function is
-            // called repeatedly by the startup poller below while waiting for
-            // the server to write its first log file, so "not found yet" is
-            // the expected, common case rather than a failure. The poller
-            // reports once if it gives up entirely.
-            DebugConsoleLogs(`Cancelled: No .log files found in ${logFolderPath}`);
-            return null;
-        }
-
-        DebugLog(`Tailing: ${path.basename(newestLog)}`);
-        srv._loggedWatcherError = false;
-        const startedMsg = `[RSM] "${srv.name}" -- console readout started, tailing ${path.basename(newestLog)}`;
-        console.log(startedMsg);
-        if (event) event.reply('system-info', startedMsg);
-
-        const totalSize = fs.statSync(newestLog).size;
-        let lastSize = totalSize;
-
-        // Backfill whatever's already in the file before switching to live
-        // tailing -- otherwise the console looks blank any time the watcher
-        // attaches after the server has already logged its startup sequence
-        // (Space Engineers writes its whole boot burst in the first couple
-        // seconds, well before RSM finishes launching and attaching here).
-        // Capped to BACKFILL_CAP trailing bytes -- the renderer only retains
-        // the last 50,000 chars of srv.logs anyway, so reading further back
-        // would just get trimmed immediately.
-        if (totalSize > 0) {
-            try {
-                const BACKFILL_CAP = 50000;
-                let backfillStart = Math.max(0, totalSize - BACKFILL_CAP);
-                // UTF-16LE is 2 bytes/char -- an odd start offset would split
-                // a character pair and garble the first decoded character.
-                if (selectedEncoding === 'utf16le' && backfillStart % 2 !== 0) backfillStart -= 1;
-
-                const formatted = cleanAndFormat(readChunk(newestLog, backfillStart, totalSize - backfillStart));
-                if (formatted.trim()) {
-                    const header = backfillStart > 0 ? '--- Existing log content (tail) ---' : '--- Existing log content ---';
-                    sendConsoleOut(event, srv.id, `[RSM] ${header}\n${formatted}\n[RSM] --- Live output ---\n`);
-                }
-            } catch (error) {
-                DebugLog(`Backfill read failed for ${srv.name}: ${error.message}`);
-            }
-        }
-
-        return setInterval(() => {
-            try {
-                const stats = fs.statSync(newestLog);
-                // File was recreated/truncated (new server run) — reset position
-                if (stats.size < lastSize) lastSize = 0;
-                if (stats.size > lastSize) {
-                    const bufferSize = stats.size - lastSize;
-                    const incomingText = readChunk(newestLog, lastSize, bufferSize);
-                    lastSize = stats.size;
-
-                    if (DebugLogging) {
-                        console.log(`[RSM-DEBUG] Captured ${bufferSize} bytes from ${srv.name}`);
-                        console.log(`[RSM-DEBUG] Raw Preview: ${incomingText.substring(0, 50).replace(/\n/g, '\\n')}...`);
-                    }
-
-                    const formattedOutput = cleanAndFormat(incomingText);
-                    if (formattedOutput.trim()) {
-                        sendConsoleOut(event, srv.id, formattedOutput + '\n');
-                    }
-                }
-            } catch (error) {
-                if (DebugActive && error.code !== 'EBUSY') {
-                    console.log(`[RSM-DEBUG] Loop Error for ${srv.name}: ${error.message}`);
-                }
-            }
-        }, 1000);
-    } catch (err) {
-        // The startup poller below calls this every 2s while waiting for a
-        // log file -- report a persistent error once, not on every retry.
-        if (!srv._loggedWatcherError) {
-            srv._loggedWatcherError = true;
-            const msg = `[RSM-ERROR] "${srv.name}" -- console readout failed to start: ${err.message}`;
-            console.error(msg);
-            if (event) event.reply('system-info', msg);
-        }
-    }
+    return tailLog({
+        logPath,
+        onFile: (filePath) => {
+            const startedMsg = `[RSM] "${srv.name}" -- console readout started, tailing ${path.basename(filePath)}`;
+            console.log(startedMsg);
+            if (event) event.reply('system-info', startedMsg);
+        },
+        onText: (text) => {
+            const formatted = cleanAndFormat(text);
+            if (formatted.trim()) sendConsoleOut(event, srv.id, formatted + '\n');
+        },
+    });
 };
 
 // --- COMMAND INJECTION LOGIC ---
@@ -1534,6 +1482,7 @@ ipcMain.on('send-command', async (event, { srvId, command } = {}) => {
 
     const cleanCommand = String(command || '').trim();
     if (!cleanCommand) return;
+    noteServerCommand(srvId, cleanCommand);
 
     if (findServType(srv) === 'DIRECT_CONSOLE') {
         const consoleInput = processInfo.shell && processInfo.shell.stdin;
@@ -1559,12 +1508,12 @@ ipcMain.on('send-command', async (event, { srvId, command } = {}) => {
 });
 
 // --- PLAYER COUNT & SESSION INFO ---
-// Minecraft, 7 Days to Die and Terraria answer on stdin: the reply arrives as an
+// Minecraft and Terraria answer on stdin: the reply arrives as an
 // ordinary console-out line and is parsed in the renderer (each game words it
 // differently). Project Zomboid is also DIRECT_CONSOLE but has genuine RCON and
 // is handled by the network path below. Everything else is asked over the
 // network by server-protocols.js, which the REST API shares.
-const STDIN_PLAYER_COUNT_GAMES = new Set(['minecraft', '7-days-to-die', 'terraria']);
+const STDIN_PLAYER_COUNT_GAMES = new Set(['minecraft', 'terraria']);
 
 ipcMain.on('get-player-count', async (event, srvId) => {
     const srv = managedServers.find(managedServer => managedServer.id === srvId);
@@ -1603,10 +1552,16 @@ ipcMain.on('get-player-count', async (event, srvId) => {
 //     |_|   \___/|_____|____/|_____|_| \_\ |_| |_/_/   \_\_| \_|____/|_____|___|_| \_|\____|
 //
 
+// Electron 36+ opens every native file dialog in Downloads instead of letting
+// Windows remember the last folder. Remember it here so adding several servers in
+// a row keeps starting where the previous pick ended.
+let _lastDialogDirectory;
+
 // --- OPENING FILE DIALOGS ---
 ipcMain.handle('open-dialog', async () => {
     console.log('[RSM] open-dialog -- showing file picker');
     const result = await dialog.showOpenDialog(mainWindow, {
+        defaultPath: _lastDialogDirectory,
         properties: ['openFile'],
         filters: [
             { name: 'Game Servers', extensions: ['exe', 'bat', 'cmd', 'jar', 'ps1', 'ps', 'sh'] },
@@ -1614,6 +1569,7 @@ ipcMain.handle('open-dialog', async () => {
         ]
     });
     const selected = result.canceled ? null : result.filePaths[0];
+    if (selected) _lastDialogDirectory = path.dirname(selected);
     console.log(`[RSM] open-dialog -- result: ${selected || 'cancelled'}`);
     return selected;
 });
@@ -1622,12 +1578,16 @@ ipcMain.handle('open-dialog', async () => {
 ipcMain.handle('select-folder', async () => {
     console.log('[RSM] select-folder -- showing folder picker');
     const result = await dialog.showOpenDialog(mainWindow, {
+        defaultPath: _lastDialogDirectory,
         properties: ['openDirectory']
     });
     const selected = result.canceled ? null : result.filePaths[0];
     // The user just chose this folder in a native dialog the renderer cannot
     // forge, so it is safe to let config files / backups live there.
-    if (selected) configFileGuard.trustDirectory(selected);
+    if (selected) {
+        configFileGuard.trustDirectory(selected);
+        _lastDialogDirectory = path.dirname(selected);
+    }
     console.log(`[RSM] select-folder -- result: ${selected || 'cancelled'}`);
     return selected;
 });
@@ -1735,6 +1695,7 @@ function writeConfigFileSafely({ filePath, content, backupDir, serverType, serve
                 backupError = backupFailure.message;
             }
         }
+        fs.mkdirSync(path.dirname(authorizedPath), { recursive: true });
         fs.writeFileSync(authorizedPath, content, 'utf8');
         return { success: true, backedUp, backupError };
     } catch (error) {
@@ -2029,8 +1990,10 @@ function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onP
         return new Promise((resolve, reject) => {
             const child = spawn(exePath, args, { windowsHide: true });
             let sawSelfUpdate = false;
+            let needsOwnedAccount = false;
             const handleLine = line => {
                 onLog(line);
+                if (/No subscription/i.test(line)) needsOwnedAccount = true;
                 if (/Update complete, launching|Installing update|Extracting package/.test(line)) sawSelfUpdate = true;
                 const progressMatch = line.match(/progress:\s+([\d.]+)\s+\((\d+)\s+\/\s+(\d+)\)/i);
                 if (progressMatch) onProgress({ percent: parseFloat(progressMatch[1]), downloadedBytes: parseInt(progressMatch[2], 10), totalBytes: parseInt(progressMatch[3], 10) });
@@ -2038,7 +2001,10 @@ function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onP
             steamcmdBufferLines(child.stdout, handleLine);
             steamcmdBufferLines(child.stderr, handleLine);
             child.on('error', reject);
-            child.on('close', code => resolve({ code, sawSelfUpdate }));
+            child.on('close', code => {
+                if (code !== 0 && needsOwnedAccount) reject(new Error('Steam will not give this download to an anonymous login. Install it with an account that owns the game (or from the publisher), then add it as an existing server.'));
+                else resolve({ code, sawSelfUpdate });
+            });
         });
     }
 
@@ -2178,6 +2144,7 @@ ipcMain.handle('forge:parse-config', async (event, { gameSlug, installDir }) => 
             success: true,
             configFiles,
             parsed,
+            exeExists: !!exePath && fs.existsSync(exePath),
             defaults: {
                 args:          game.defaults && game.defaults.customArgs || '',
                 firewallPorts: game.firewallPorts || [],
@@ -2209,7 +2176,11 @@ ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverNam
             catch (error) { console.error(`[RSM] parseForRsm error: ${error.message}`); }
         }
 
-        const entry = {
+        if (!resolvedExe || !fs.existsSync(resolvedExe)) {
+            return { success: false, error: `Server executable not found${resolvedExe ? ` at ${resolvedExe}` : ''}. Use Browse to select it.` };
+        }
+
+        const entry = normalizeServer({
             id:                `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             name:              serverName,
             type:              gameSlug,
@@ -2226,11 +2197,11 @@ ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverNam
             apiPass:           apiPass  || parsed.apiPass  || '',
             logPath:           logPath  || parsed.logPath  || '',
             firewallPorts:     userFirewallPorts || game.firewallPorts || [],
-        };
+        });
 
         managedServers.push(entry);
-        fs.writeFileSync(DATA_FILE, JSON.stringify(managedServers, null, 2));
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('servers-updated', managedServers);
+        writeServers(DATA_FILE, managedServers);
+        publishServerList({ refreshWindow: true });
         console.log(`[RSM] forge:register -- registered "${entry.name}" (id: ${entry.id})`);
         return { success: true, entry };
 
@@ -2291,7 +2262,7 @@ setInterval(() => {
                 if (!nsOut || !mainWindow || mainWindow.isDestroyed()) return;
                 const lines = nsOut.split('\n');
                 for (const [srvId, info] of activeEntries) {
-                    const pid = String(info.pid);
+                    const pid = String(info.statsPid || info.pid);
                     const count = lines.filter(line => {
                         const parts = line.trim().split(/\s+/);
                         return parts[3] === 'ESTABLISHED' && parts[4] === pid;
@@ -2333,7 +2304,6 @@ function findServType(srv) {
 
     switch (type) {
         case 'minecraft':
-        case '7-days-to-die':
         case 'terraria':
         case 'project-zomboid':
             return 'DIRECT_CONSOLE';
@@ -2420,7 +2390,8 @@ function _apiAddServer(srv) {
         logs:   '',
     };
     managedServers.push(newSrv);
-    fs.writeFileSync(DATA_FILE, JSON.stringify(managedServers, null, 2));
+    writeServers(DATA_FILE, managedServers);
+    publishServerList({ refreshWindow: true });
     return newSrv;
 }
 
@@ -2430,7 +2401,8 @@ function _apiUpdateServer(id, updates) {
     // Never let the API overwrite runtime-only fields
     const { id: _id, pid, status, logs, ...safeUpdates } = updates;
     managedServers[idx] = { ...managedServers[idx], ...safeUpdates };
-    fs.writeFileSync(DATA_FILE, JSON.stringify(managedServers, null, 2));
+    writeServers(DATA_FILE, managedServers);
+    publishServerList({ refreshWindow: true });
     return managedServers[idx];
 }
 
@@ -2438,7 +2410,8 @@ function _apiDeleteServer(id) {
     const idx = managedServers.findIndex(managedServer => managedServer.id === id);
     if (idx === -1) return false;
     managedServers.splice(idx, 1);
-    fs.writeFileSync(DATA_FILE, JSON.stringify(managedServers, null, 2));
+    writeServers(DATA_FILE, managedServers);
+    publishServerList({ refreshWindow: true });
     return true;
 }
 
@@ -2493,16 +2466,16 @@ function _apiGetForgeConfig() {
 
 const CITADEL_CONFIG_FILE = path.join(app.getPath('userData'), 'citadel-agent.json');
 
-function loadCitadelConfig() {
+async function loadCitadelConfig() {
     if (fs.existsSync(CITADEL_CONFIG_FILE)) {
         try {
             const cfg = JSON.parse(fs.readFileSync(CITADEL_CONFIG_FILE, 'utf8'));
-            const storedToken = cfg.agentToken;
-            cfg.agentToken = secretStore.reveal(storedToken);
+            const { secret, shouldRewrite } = await secretStore.reveal(cfg.agentToken);
+            cfg.agentToken = secret;
             console.log('[RSM] loadCitadelConfig -- loaded:', { enabled: cfg.enabled, portalUrl: cfg.portalUrl });
             // Upgrade a plaintext token written by an older version.
-            if (storedToken && !secretStore.isEncrypted(storedToken) && secretStore.isAvailable()) {
-                try { saveCitadelConfig(cfg); } catch (error) { console.warn('[RSM] Could not encrypt citadel-agent.json:', error.message); }
+            if (cfg.agentToken && shouldRewrite) {
+                try { await saveCitadelConfig(cfg); } catch (error) { console.warn('[RSM] Could not encrypt citadel-agent.json:', error.message); }
             }
             return cfg;
         } catch (error) {
@@ -2512,9 +2485,11 @@ function loadCitadelConfig() {
     return { enabled: false, portalUrl: '', agentToken: '', citadelApiUrl: '', orgSlug: '', machSlug: '' };
 }
 
-function saveCitadelConfig(config) {
+async function saveCitadelConfig(config) {
     console.log('[RSM] saveCitadelConfig -- saving:', { enabled: config.enabled, portalUrl: config.portalUrl });
-    fs.writeFileSync(CITADEL_CONFIG_FILE, JSON.stringify({ ...config, agentToken: secretStore.protect(config.agentToken) }, null, 2));
+    await enqueueConfigWrite(async () => {
+        fs.writeFileSync(CITADEL_CONFIG_FILE, JSON.stringify({ ...config, agentToken: await secretStore.protect(config.agentToken) }, null, 2));
+    });
 }
 
 ipcMain.handle('get-citadel-config', () => loadCitadelConfig());
@@ -2526,9 +2501,14 @@ ipcMain.handle('get-citadel-config', () => loadCitadelConfig());
 // listener, leaving the UI stuck showing its default disconnected state.
 ipcMain.handle('get-citadel-status', () => roninAgent.getStatus());
 
-ipcMain.on('save-citadel-config', (event, config) => {
+ipcMain.on('save-citadel-config', async (event, config) => {
     console.log(`[RSM] save-citadel-config -- enabled: ${config.enabled}`);
-    saveCitadelConfig(config);
+    try {
+        await saveCitadelConfig(config);
+    } catch (error) {
+        console.error('[RSM] save-citadel-config -- could not save, leaving the agent as it was:', error.message);
+        return;
+    }
     if (config.enabled && config.portalUrl && config.agentToken && config.orgSlug && config.machSlug) {
         roninAgent.start(config.portalUrl, config.agentToken, config.citadelApiUrl, config.orgSlug, config.machSlug);
     } else {
@@ -2543,7 +2523,7 @@ ipcMain.on('save-citadel-config', (event, config) => {
 
 ipcMain.handle('citadel-game-library', async () => {
     try {
-        const cfg = loadCitadelConfig();
+        const cfg = await loadCitadelConfig();
         roninAgent.setApiBase(cfg.citadelApiUrl || cfg.portalUrl);
         const games = await roninAgent.fetchGameLibrary();
         return { ok: true, games };
@@ -2554,7 +2534,7 @@ ipcMain.handle('citadel-game-library', async () => {
 
 ipcMain.handle('citadel-game-versions', async (_event, game) => {
     try {
-        const cfg = loadCitadelConfig();
+        const cfg = await loadCitadelConfig();
         roninAgent.setApiBase(cfg.citadelApiUrl || cfg.portalUrl);
         const versions = await roninAgent.fetchGameVersions(game);
         return { ok: true, versions };
@@ -2568,7 +2548,7 @@ ipcMain.handle('citadel-download-version', async (event, { game, versionId, dest
         // destPath comes from the renderer; without this check a script there could
         // make the download overwrite any file RSM can write to.
         const authorizedDestination = configFileGuard.authorizeDownloadTarget(destPath);
-        const cfg = loadCitadelConfig();
+        const cfg = await loadCitadelConfig();
         roninAgent.setApiBase(cfg.citadelApiUrl || cfg.portalUrl);
         const result = await roninAgent.downloadGameVersion(game, versionId, authorizedDestination, (pct) => {
             if (!event.sender.isDestroyed()) event.sender.send('citadel-download-progress', { game, versionId, pct });

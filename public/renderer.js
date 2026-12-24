@@ -100,6 +100,13 @@ async function init() {
     const startupPref = localStorage.getItem('launch-on-startup') === 'true';
     const startupChk = document.getElementById('launch-startup-chk');
     if (startupChk) startupChk.checked = startupPref;
+    // Older versions removed the Windows startup entry on every launch.
+    if (startupPref) window.api.send('update-startup-settings', true);
+    const autoRestartChk = document.getElementById('auto-restart-chk');
+    if (autoRestartChk) {
+        autoRestartChk.checked = localStorage.getItem('auto-restart') === 'true';
+        autoRestartChk.onchange = () => localStorage.setItem('auto-restart', autoRestartChk.checked);
+    }
 
     if (!cfgBackupDir) {
         const desktop = await window.api.invoke('get-desktop-path');
@@ -382,6 +389,10 @@ function selectServer(id) {
     if (connEl) connEl.innerText = '--';
 
     renderSidebar();
+
+    // Uptime and player polling belong to the selected server only.
+    stopStatusDashboard();
+    if (srv.status === 'Online') startStatusDashboard(id);
 
     // Show or hide the Edit Config button based on whether this game has config files defined
     const config = ServerTypeRegistry[srv.type];
@@ -861,6 +872,11 @@ window.deleteServer = (id) => {
 
     DebugLog(`Delete server attempt for ID: ${idToRemove}`);
 
+    if (servers.find(server => server.id.toString() === idToRemove.toString())?.status === 'Online') {
+        alert('Stop this server before deleting it.');
+        return;
+    }
+
     if (confirm("Are you sure you want to delete this server? This cannot be undone.")) {
         const originalLength = servers.length;
         servers = servers.filter(server => server.id.toString() !== idToRemove.toString());
@@ -1133,7 +1149,7 @@ function formatUptime(ms) {
 
 function startStatusDashboard(srvId) {
     console.log(`[RSM] startStatusDashboard--srvId: ${srvId}`);
-    uptimeStart = Date.now();
+    uptimeStart = servers.find(server => server.id === srvId)?.startedAt || Date.now();
     if (uptimeInterval) clearInterval(uptimeInterval);
     uptimeInterval = setInterval(() => {
         document.getElementById('stat-uptime').innerText = formatUptime(Date.now() - uptimeStart);
@@ -1210,15 +1226,6 @@ window.api.receive('console-out', (data) => {
         if (srv?.type === 'minecraft') {
             const match = data.msg.match(/There are (\d+) of a max of (\d+) players/i);
             if (match) document.getElementById('stat-players').innerText = `${match[1]} / ${match[2]}`;
-        } else if (srv?.type === '7-days-to-die') {
-            // 'listplayers' output ends with a summary line containing
-            // "in the game" preceded by the connected-player count (confirmed
-            // against the zigawatt/sdtd telnet library's response parsing,
-            // which waits for this exact substring to know the command
-            // finished). The exact wording around the number isn't nailed
-            // down, so this matches loosely rather than assuming one phrasing.
-            const match = data.msg.match(/(\d+)\D{0,20}in the game/i);
-            if (match) document.getElementById('stat-players').innerText = `${match[1]} connected`;
         } else if (srv?.type === 'terraria') {
             // 'playing' output is either "No players connected.", "1 player
             // connected.", or "N players connected." -- confirmed against
@@ -1240,31 +1247,46 @@ window.api.receive('status-change', (data) => {
     if (srv) {
         srv.status = data.status;
         srv.pid = data.pid || null;
+        srv.startedAt = data.startedAt || null;
         window.updateSystemLog(`Server "${srv.name}" is now ${data.status}.`);
         renderSidebar();
     }
 
     if (activeId === data.id) {
-        if (data.status === 'Online') {
-            document.getElementById('crash-alert').style.display = 'none';
-            startStatusDashboard(data.id);
-        } else {
-            stopStatusDashboard();
-        }
-        selectServer(activeId);
-
-        if (data.crash) {
-            document.getElementById('crash-alert').style.display = 'block';
-            document.getElementById('crash-msg').innerText = `Crash at ${data.crash.time}`;
-            window.updateSystemLog(`Server "${srv.name}" crashed at ${data.crash.time}.`);
-
-            if (document.getElementById('auto-restart-chk').checked) {
-                window.updateSystemLog(`Auto-restart is enabled. Attempting to restart "${srv.name}" in 5 seconds...`);
-                setTimeout(window.startServer, 5000);
-            }
-        }
+        if (data.status === 'Online') document.getElementById('crash-alert').style.display = 'none';
+        // Keep whichever view is open; selectServer() would switch to the server view.
+        if (document.getElementById('active-name')?.offsetParent) selectServer(activeId);
+        else stopStatusDashboard();
     }
+
+    if (data.crash && srv) handleCrash(srv, data.crash);
 });
+
+const AUTO_RESTART_LIMIT = 3;
+const AUTO_RESTART_WINDOW_MILLISECONDS = 10 * 60 * 1000;
+const recentAutoRestarts = {}; // { [srvId]: [timestamp] }
+
+function handleCrash(srv, crash) {
+    window.updateSystemLog(`Server "${srv.name}" crashed at ${crash.time}.`);
+    if (activeId === srv.id) {
+        document.getElementById('crash-alert').style.display = 'block';
+        document.getElementById('crash-msg').innerText = `Crash at ${crash.time}`;
+    }
+    if (!document.getElementById('auto-restart-chk')?.checked) return;
+
+    const now = Date.now();
+    const recent = (recentAutoRestarts[srv.id] || []).filter(time => now - time < AUTO_RESTART_WINDOW_MILLISECONDS);
+    if (recent.length >= AUTO_RESTART_LIMIT) {
+        window.updateSystemLog(`[RSM-WARN] "${srv.name}" crashed ${recent.length + 1} times in 10 minutes. Auto-restart has stopped trying.`);
+        return;
+    }
+    recentAutoRestarts[srv.id] = [...recent, now];
+    window.updateSystemLog(`Auto-restart is enabled. Restarting "${srv.name}" in 5 seconds...`);
+    setTimeout(() => {
+        const current = servers.find(server => server.id === srv.id);
+        if (current && current.status !== 'Online') window.api.send('start-server', current);
+    }, 5000);
+}
 
 // Receives player count + session name from main; updates the status bar pills
 window.api.receive('player-count-update', (data) => {
@@ -1782,7 +1804,7 @@ window.saveNewServer = async () => {
     const playerListCommand = config.backend?.playerListCommand ?? null;
     const logNoisePatterns = config.backend?.logNoisePatterns ?? [];
 
-    const apiPort = document.getElementById('portId').value || "8080";
+    const apiPort = document.getElementById('portId').value || "";
     const apiPass = document.getElementById('portPass').value || "";
     const args = document.getElementById('customArgs').value || "";
     const workingDir = document.getElementById('workingDir').value || "";
@@ -1799,10 +1821,11 @@ window.saveNewServer = async () => {
         firewallPorts = {};
         portDefs.forEach(def => {
             const input = document.querySelector(`#wizard-fw-ports-rows .wizard-fw-input[data-id="${def.id}"]`);
+            const previous = servers.find(server => server.id.toString() === String(window.editingServerId))?.firewallPorts?.[def.id];
             firewallPorts[def.id] = {
                 port: parseInt(input?.value, 10) || def.default,
-                tcp: def.tcp,
-                udp: def.udp
+                tcp: previous?.tcp ?? def.tcp,
+                udp: previous?.udp ?? def.udp
             };
         });
     }
@@ -2470,7 +2493,7 @@ function _applyCitadelStatus(status) {
     }
 
     if (statusText) {
-        const labels = { connected: 'Connected', connecting: 'Connecting…', disconnected: 'Disconnected' };
+        const labels = { connected: 'Connected', connecting: 'Connecting…', disconnected: 'Disconnected', rejected: 'Rejected by portal. Check the token and names, then save.' };
         statusText.textContent = labels[status] || status;
         statusText.style.color = status === 'connected' ? 'var(--success)' : status === 'connecting' ? '#e6a817' : 'var(--dim)';
     }
@@ -2888,12 +2911,10 @@ async function loadStep4 (gameSlug, installDir, serverName) {
     const exeLabel = document.getElementById('step4-exe-label');
     // If the 2b flow already has an exe path, pre-fill it
     const existingExe = (document.getElementById('step2b-exe-path') || {}).value || '';
-    if (existingExe) {
-        if (exeBlock) exeBlock.style.display = 'block';
-        document.getElementById('step4-exe-path').value = existingExe;
-    } else {
-        if (exeBlock) exeBlock.style.display = 'none';
-    }
+    const exePathEl = document.getElementById('step4-exe-path');
+    if (exePathEl) exePathEl.value = existingExe;
+    // Also offer Browse when the expected executable is not in the folder.
+    if (exeBlock) exeBlock.style.display = (existingExe || !parsed?.exeExists) ? 'block' : 'none';
 
     // Firewall ports
     const fwBlock = document.getElementById('step4-fw-ports-block');
@@ -2941,8 +2962,11 @@ async function saveStep4Configs () {
     }
     // Write each file
     for (const cf of wizardStep4Data.configFiles) {
-        if (cf.filePath && cf.content !== undefined) {
-            await window.api.invoke('write-config-file', { filePath: cf.filePath, content: cf.content, backupDir: null });
+        // An empty entry is a file the server has not generated yet; writing
+        // it would leave a blank config behind.
+        if (cf.filePath && cf.content) {
+            const outcome = await window.api.invoke('write-config-file', { filePath: cf.filePath, content: cf.content, backupDir: null });
+            if (!outcome.success) SystemLog(`[RSM-WARN] Could not save ${cf.label}: ${outcome.error}`);
         }
     }
 }

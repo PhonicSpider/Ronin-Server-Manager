@@ -6,7 +6,7 @@ export const satisfactory = {
     },
     forge: {
         appId: '1690800',
-        relExe: 'Engine\\Binaries\\Win64\\UnrealServer-Win64-Shipping.exe',
+        relExe: 'FactoryServer.exe',
     },
     backend: {
         category: 'POWERSHELL_BRIDGE',
@@ -23,7 +23,7 @@ export const satisfactory = {
         // process directly. See ServerTemplate.js for the supported transports.
         gracefulStop: null,
     },
-    label: 'SERVER EXECUTABLE (UnrealServer-Win64-Shipping.exe)',
+    label: 'SERVER EXECUTABLE (FactoryServer.exe)',
     blocks: {
         path: 'block',
         workingDir: 'block',
@@ -34,9 +34,9 @@ export const satisfactory = {
     },
     defaults: {
         newName: 'e.g. Satisfactory - Factory Alpha',
-        exePath: '...\\Engine\\Binaries\\Win64\\UnrealServer-Win64-Shipping.exe',
+        exePath: '...\\FactoryServer.exe',
         workingDir: 'C:\\Servers\\Satisfactory',
-        customArgs: 'FactoryGame -log -NoSteamClient -unattended -Port=7777',
+        customArgs: '-log -unattended -Port=7777',
         // The HTTPS API runs on the SAME port as the game (7777 by default),
         // not a separate manager port -- confirmed against the official
         // Satisfactory wiki. A prior version of this config incorrectly used

@@ -5,7 +5,7 @@ export const soulmask = {
         icon: 'logos/soulmaskLogo.png',
     },
     forge: {
-        appId: '2646460',
+        appId: '3017310', // Windows dedicated server
         relExe: 'WS\\Binaries\\Win64\\WSServer-Win64-Shipping.exe',
     },
     backend: {

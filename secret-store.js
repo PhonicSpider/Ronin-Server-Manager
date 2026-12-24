@@ -6,6 +6,11 @@
 // user on the same machine -- a copied or backed-up settings file is useless to
 // anyone else. Previously both secrets sat in plaintext JSON.
 //
+// Uses the asynchronous safeStorage methods: the synchronous ones are deprecated
+// in Electron 45 and removed in 46. Both families share the same key store and
+// ciphertext, so values written by older RSM versions still decrypt here and
+// values written here still decrypt in older versions.
+//
 // Stored form:  "enc:v1:<base64 ciphertext>"
 // Legacy plaintext values (written by older RSM versions) still load, and are
 // re-written encrypted the first time they are read.
@@ -13,8 +18,8 @@
 const ENCRYPTED_PREFIX = 'enc:v1:';
 
 function createSecretStore(safeStorage) {
-    function isAvailable() {
-        try { return safeStorage.isEncryptionAvailable(); } catch { return false; }
+    async function isAvailable() {
+        try { return await safeStorage.isAsyncEncryptionAvailable(); } catch { return false; }
     }
 
     function isEncrypted(storedValue) {
@@ -23,23 +28,29 @@ function createSecretStore(safeStorage) {
 
     // Returns the value to write to disk. Falls back to plaintext only when the
     // platform offers no encryption, rather than losing the secret.
-    function protect(plainText) {
+    async function protect(plainText) {
         if (!plainText) return '';
-        if (isEncrypted(plainText) || !isAvailable()) return plainText;
-        return ENCRYPTED_PREFIX + safeStorage.encryptString(plainText).toString('base64');
+        if (isEncrypted(plainText) || !(await isAvailable())) return plainText;
+        const cipherBuffer = await safeStorage.encryptStringAsync(plainText);
+        return ENCRYPTED_PREFIX + cipherBuffer.toString('base64');
     }
 
-    // Returns the usable secret from whatever is on disk. A value that cannot be
-    // decrypted (settings copied from another PC/user) yields '' so the user is
-    // asked to re-enter it instead of the app sending garbage.
-    function reveal(storedValue) {
-        if (!storedValue) return '';
-        if (!isEncrypted(storedValue)) return storedValue;
+    // Returns { secret, shouldRewrite } for whatever is on disk. shouldRewrite is
+    // true when the stored form should be replaced: a legacy plaintext value that
+    // can now be encrypted, or ciphertext the OS key store wants refreshed.
+    // A value that cannot be decrypted (settings copied from another PC/user)
+    // yields an empty secret so the user is asked to re-enter it instead of the
+    // app sending garbage.
+    async function reveal(storedValue) {
+        if (!storedValue) return { secret: '', shouldRewrite: false };
+        if (!isEncrypted(storedValue)) return { secret: storedValue, shouldRewrite: await isAvailable() };
         try {
-            return safeStorage.decryptString(Buffer.from(storedValue.slice(ENCRYPTED_PREFIX.length), 'base64'));
+            const cipherBuffer = Buffer.from(storedValue.slice(ENCRYPTED_PREFIX.length), 'base64');
+            const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(cipherBuffer);
+            return { secret: result, shouldRewrite: Boolean(shouldReEncrypt) };
         } catch (error) {
             console.warn(`[RSM] Could not decrypt a stored secret (${error.message}) -- it must be entered again.`);
-            return '';
+            return { secret: '', shouldRewrite: false };
         }
     }
 

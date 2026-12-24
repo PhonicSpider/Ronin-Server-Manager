@@ -8,15 +8,15 @@ export const sevenDaysToDie = {
         relExe: '7DaysToDieServer.exe',
     },
     backend: {
-        category: 'DIRECT_CONSOLE',
+        // The dedicated server does not read its own console input; RSM sends
+        // commands over its telnet console and tails the log file.
+        category: 'POWERSHELL_BRIDGE',
         playerListCommand: 'listplayers',
-        // Not verified against a real log yet -- 7 Days to Die is
-        // DIRECT_CONSOLE (stdin/stdout piped directly), so this isn't
-        // consumed today, but keep it for consistency / a future switch.
+        // Not verified against a real log yet.
         logNoisePatterns: [],
         // How RSM asks this game to save and quit before closing the process.
         // "shutdown" is the clean stop command.
-        gracefulStop: { transport: 'stdin', commands: ['saveworld', 'shutdown'], timeoutSeconds: 60 },
+        gracefulStop: { transport: 'telnet', commands: ['saveworld', 'shutdown'], timeoutSeconds: 60 },
     },
     gameFiles: {
         configs: [
@@ -28,7 +28,7 @@ export const sevenDaysToDie = {
         path: 'block',
         workingDir: 'block',
         args: 'block',
-        log: 'none',
+        log: 'block',
         port: 'block',
         portPass: 'block',
     },
@@ -39,6 +39,7 @@ export const sevenDaysToDie = {
         customArgs: '-configfile="serverconfig.xml" -logfile "output_log.txt" -quit -batchmode -nographics -dedicated',
         portId: 'Telnet Port',
         portPass: 'Telnet Password',
+        logPath: 'C:\\Path\\To\\7DaysToDie\\output_log.txt',
     },
     varInputs: {
         newName: 'placeholder',
@@ -47,6 +48,7 @@ export const sevenDaysToDie = {
         customArgs: 'value',
         portId: 'placeholder',
         portPass: 'placeholder',
+        logPath: 'placeholder',
     },
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 26900, tcp: true, udp: true, description: 'Player connections' },

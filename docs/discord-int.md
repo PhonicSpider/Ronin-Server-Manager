@@ -284,7 +284,7 @@ Content-Type: application/json
 Executes a command on the server and returns the output. The command also appears in the RSM console window as `[API] > your command`.
 
 !!! info "How commands are routed by game type"
-    - **Minecraft / Terraria / 7 Days to Die**--written to `stdin`; the response is whatever the server prints to console in the next 1.5 seconds.
+    - **Minecraft / Terraria**--written to `stdin`; the response is whatever the server prints to console in the next 1.5 seconds.
     - **Space Engineers**--sent to the VRage Remote HTTP API.
     - **Ark and others**--sent via RCON; the response string is returned directly.
 

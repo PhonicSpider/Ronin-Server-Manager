@@ -122,7 +122,7 @@ The dedicated **Firewall Manager** view (*🛡️ Firewall Manager* in the sideb
 -   ![7 Days to Die](../assets/images/svndays-steps/svndays-logo.png){: .rsm-card-logo } **7 Days to Die**
 
     ---
-    Direct console (stdin) with player count via `listplayers`, Telnet port recorded for external tools, config editor, and firewall ports (Game 26900, Telnet 8081, Control Panel 8080).
+    Log file console, commands and player count over telnet, config editor, and firewall ports (Game 26900, Telnet 8081, Control Panel 8080).
 
     [:octicons-arrow-right-24: View Guide](7-days-to-die.md)
 
