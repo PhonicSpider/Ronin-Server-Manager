@@ -9,6 +9,7 @@ const fs     = require('fs');
 
 // ── Injected dependencies ──────────────────────────────────────────────────
 let _getManagedServers;
+let _getServerListState;
 let _getActiveProcesses;
 let _getServerStats;
 let _getMainWindow;
@@ -47,11 +48,13 @@ const PERMANENT_CLOSE_CODES = {
     4004: 'the portal does not know this organisation and machine. Check both slugs in Settings.',
 };
 const REPLACED_CLOSE_CODE = 4000;
+const SERVER_LIST_ERROR_MESSAGE = 'Ronin Server Manager could not read its server list on this machine.';
 
 // ── Public interface ───────────────────────────────────────────────────────
 
 function init(deps) {
     _getManagedServers  = deps.getManagedServers;
+    _getServerListState = deps.getServerListState || (() => 'ok');
     _getActiveProcesses = deps.getActiveProcesses;
     _getServerStats     = deps.getServerStats;
     _getMainWindow      = deps.getMainWindow;
@@ -126,14 +129,20 @@ function notifyConsoleOutput(serverId, line) {
     _send({ type: 'console_output', serverId, line: String(line).slice(-MAX_CONSOLE_CHARACTERS) });
 }
 
-// The portal treats an announce as the current server list, so it is sent again
-// whenever a server is added, edited or removed.
+// Sent on connect and whenever the list changes. The portal removes servers a
+// message does not name only when listOk says the list is confirmed; 'error' and
+// 'unconfirmed' states keep every record there.
 function announce() {
-    _send({
-        type:    'announce',
-        version: _getAppVersion(),
-        servers: _getManagedServers().map(_formatServer),
-    });
+    const listState = _getServerListState();
+    const message = { type: 'announce', version: _getAppVersion() };
+    if (listState === 'error') {
+        // Fixed text: the local reason names file paths, which stay on this machine.
+        message.listError = SERVER_LIST_ERROR_MESSAGE;
+    } else {
+        message.servers = _getManagedServers().map(_formatServer);
+        if (listState === 'ok') message.listOk = true;
+    }
+    _send(message);
 }
 
 // ── Connection logic ───────────────────────────────────────────────────────

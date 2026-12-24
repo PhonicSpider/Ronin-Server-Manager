@@ -28,6 +28,12 @@ function normalizeServer(server) {
     return upgraded;
 }
 
+// A marker left beside the list after it was found corrupt. Anything saved from
+// then on may be missing servers, even once the file parses again after a restart.
+const incompleteMarker = filePath => `${filePath}.incomplete`;
+const isIncomplete     = filePath => fs.existsSync(incompleteMarker(filePath));
+const clearIncomplete  = filePath => fs.rmSync(incompleteMarker(filePath), { force: true });
+
 // Returns { servers, problem }. A file that cannot be parsed is copied aside
 // first, because the next save would otherwise replace it with an empty list.
 function readServers(filePath) {
@@ -40,6 +46,7 @@ function readServers(filePath) {
         const backupPath = `${filePath}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}.bak`;
         let copied = false;
         try { fs.copyFileSync(filePath, backupPath); copied = true; } catch { /* reported below */ }
+        try { fs.writeFileSync(incompleteMarker(filePath), ''); } catch { /* the problem is still reported */ }
         return {
             servers: [],
             problem: `servers.json is corrupt (${error.message}). ${copied ? `A copy was kept at ${backupPath}.` : 'A backup copy could NOT be made.'}`,
@@ -62,4 +69,4 @@ function writeServers(filePath, servers) {
     }
 }
 
-module.exports = { normalizeServer, readServers, writeServers };
+module.exports = { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplete };

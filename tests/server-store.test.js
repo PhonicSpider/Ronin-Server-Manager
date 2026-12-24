@@ -44,3 +44,19 @@ test('moves existing 7 Days to Die entries onto the telnet console', () => {
     assert.strictEqual(server.category, 'POWERSHELL_BRIDGE');
     assert.strictEqual(server.apiPort, '8081');
 });
+
+test('a list found corrupt stays unconfirmed after it is saved over', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const store = require('../server-store');
+    const directory = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rsm-store-'));
+    const filePath = path.join(directory, 'servers.json');
+    fs.writeFileSync(filePath, '{broken');
+    assert.ok(store.readServers(filePath).problem);
+    store.writeServers(filePath, [{ id: 'new' }]);
+    assert.strictEqual(store.readServers(filePath).problem, null);
+    assert.strictEqual(store.isIncomplete(filePath), true);
+    store.clearIncomplete(filePath);
+    assert.strictEqual(store.isIncomplete(filePath), false);
+    fs.rmSync(directory, { recursive: true, force: true });
+});

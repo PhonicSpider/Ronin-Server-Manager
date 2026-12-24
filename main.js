@@ -25,7 +25,7 @@ const { createConfigFileGuard } = require('./config-file-guard');
 const serverProtocols = require('./server-protocols');
 const { createSecretStore } = require('./secret-store');
 const { buildLaunch, isExpectedStopCommand } = require('./launch-command');
-const { normalizeServer, readServers, writeServers } = require('./server-store');
+const { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./server-store');
 const { tailLog } = require('./log-tail');
 
 // Two copies would fight over servers.json, port 3002, the tray icon and the
@@ -102,6 +102,7 @@ apiServer.init({
 
 roninAgent.init({
     getManagedServers:  () => managedServers,
+    getServerListState: () => serverListState(),
     getActiveProcesses: () => activeProcesses,
     getServerStats:     () => serverStats,
     getMainWindow:      () => mainWindow,
@@ -139,6 +140,18 @@ const DebugCPURAM = false;   // Set to true to enable detailed CPU/RAM logging i
 const startingServers = new Set();
 const expectedExits   = new Set();
 let startupProblem = null;
+let liveReadProblem = false; // servers.json was edited into something unreadable
+
+// What the Citadel portal may conclude from the list RSM holds.
+function serverListState() {
+    if (startupProblem || liveReadProblem) return 'error';
+    return isIncomplete(DATA_FILE) ? 'unconfirmed' : 'ok';
+}
+
+// Someone deleting a server confirms the list as it now stands.
+function confirmServerList() {
+    if (!startupProblem) clearIncomplete(DATA_FILE);
+}
 
 function noteServerCommand(serverId, command) {
     if (isExpectedStopCommand(command)) expectedExits.add(serverId);
@@ -674,7 +687,14 @@ function loadServers() {
         if (!fs.existsSync(DATA_FILE)) return;
         try {
             const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-            if (!Array.isArray(raw)) return;
+            if (!Array.isArray(raw)) throw new Error('the file does not contain a list');
+            if (liveReadProblem || startupProblem) {
+                // A readable file was put in place from outside RSM.
+                liveReadProblem = false;
+                startupProblem = null;
+                clearIncomplete(DATA_FILE);
+                roninAgent.announce();
+            }
 
             const currentIds = new Set(managedServers.map(managedServer => managedServer.id));
             const fileIds    = new Set(raw.map(fileServer => fileServer.id));
@@ -692,6 +712,8 @@ function loadServers() {
             console.log(`[RSM] servers.json changed externally — reloaded ${managedServers.length} server(s)`);
         } catch (error) {
             console.error('[RSM] Failed to reload servers.json after external edit:', error);
+            liveReadProblem = true;
+            roninAgent.announce();
         }
     }
 
@@ -798,6 +820,7 @@ ipcMain.handle('get-servers', () => {
 ipcMain.on('save-servers', (event, updatedList) => {
     if (!Array.isArray(updatedList)) return;
     console.log(`[RSM] save-servers -- merging ${updatedList.length} server(s) and persisting`);
+    if (managedServers.some(existing => !updatedList.some(kept => kept.id === existing.id))) confirmServerList();
     managedServers = updatedList.map(newSrv => {
         const existing = managedServers.find(managedServer => managedServer.id === newSrv.id);
         return {
@@ -2411,6 +2434,7 @@ function _apiDeleteServer(id) {
     if (idx === -1) return false;
     managedServers.splice(idx, 1);
     writeServers(DATA_FILE, managedServers);
+    confirmServerList();
     publishServerList({ refreshWindow: true });
     return true;
 }

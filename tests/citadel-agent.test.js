@@ -9,8 +9,11 @@ const servers = [{ id: 'a', name: 'One', type: 'minecraft', status: 'Online', lo
 const running = {};
 const emitted = [];
 
+let listState = 'ok';
+
 agent.init({
     getManagedServers: () => servers,
+    getServerListState: () => listState,
     getActiveProcesses: () => running,
     getServerStats: () => ({}),
     getMainWindow: () => null,
@@ -66,6 +69,31 @@ test('announces on request, refuses commands for stopped servers, caps large rep
     agent.notifyConsoleOutput('a', 'y'.repeat(2_000_000));
     assert.ok((await line).bytes < 64 * 1024);
     close(gatewayServer);
+});
+
+test('only a confirmed server list lets the portal delete records', async () => {
+    let socket;
+    const received = [];
+    const socketServer = await gateway((ws) => { socket = ws; ws.on('message', (data) => received.push(JSON.parse(data.toString()))); });
+    listState = 'error';
+    connect(socketServer);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.ok(socket);
+    assert.strictEqual(received[0].type, 'announce');
+    assert.strictEqual(received[0].servers, undefined);
+    assert.strictEqual(received[0].listOk, undefined);
+    assert.ok(received[0].listError);
+
+    for (const [state, listOk] of [['unconfirmed', undefined], ['ok', true]]) {
+        received.length = 0;
+        listState = state;
+        agent.announce();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        assert.strictEqual(received[0].listOk, listOk);
+        assert.strictEqual(received[0].listError, undefined);
+        assert.strictEqual(received[0].servers.length, 1);
+    }
+    close(socketServer);
 });
 
 test('stops retrying when the portal rejects the token', async () => {
