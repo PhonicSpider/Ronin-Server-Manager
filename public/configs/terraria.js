@@ -62,12 +62,6 @@ export const terraria = {
     quickSetup: {
         fields: [
             { id: 'name', label: 'World name', default: 'My Terraria World', notServerName: true },
-            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
-            { id: 'players', label: 'Max players', default: '8', min: 1, max: 255 },
-            {
-                id: 'size', label: 'World size (for a new world)', type: 'select', default: '2',
-                options: [{ value: '1', label: 'Small' }, { value: '2', label: 'Medium' }, { value: '3', label: 'Large' }],
-            },
             {
                 // Choices depend on the folder and on the worlds on this PC.
                 id: 'world', label: 'World', type: 'select', default: '', options: [],
@@ -81,6 +75,12 @@ export const terraria = {
                         ...worlds.map(file => ({ value: file, label: file.replace(/\.wld$/i, '') })),
                     ];
                 },
+            },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '8', min: 1, max: 255 },
+            {
+                id: 'size', label: 'World size (for a new world)', type: 'select', default: '2',
+                options: [{ value: '1', label: 'Small' }, { value: '2', label: 'Medium' }, { value: '3', label: 'Large' }],
             },
         ],
         files: ['serverconfig.txt'],

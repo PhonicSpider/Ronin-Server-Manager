@@ -15,6 +15,7 @@ This page takes you from nothing to a running Terraria server. You do not need t
 
     | Box | What it is |
     | :--- | :--- |
+    | World | A new world, or one of the worlds you already have in `Documents\My Games\Terraria\Worlds`. If you have any, you must choose |
     | World name | The name of a new world |
     | Join password | What friends type to join. Leave it empty for no password |
     | Max players | How many can play at once (starts at 8) |
@@ -24,7 +25,7 @@ Then click **Create server**.
 
 ![The setup form for Terraria](../assets/images/app/quick-terraria.png){ width="420" }
 
-RSM writes `serverconfig.txt`. A new world is made in a `Worlds` folder inside the server folder. If the file already names a world, that world stays.
+RSM writes `serverconfig.txt`. A new world is made in a `Worlds` folder inside the server folder. If the file already names a world, that world stays. A world you pick from Documents is played where it is, not copied.
 
 ??? note "More settings"
     The **More settings** button on that form shows every start-up argument and port before the server is added. The program RSM runs for this game is `TerrariaServer.exe`.

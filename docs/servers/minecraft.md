@@ -24,7 +24,7 @@ Then click **Create server**.
 
 ![The setup form for Minecraft](../assets/images/app/quick-minecraft.png){ width="420" }
 
-RSM finds Java, writes the settings and your licence answer, picks free ports, opens Windows Firewall (when RSM runs as Administrator) and starts the server. Minecraft has no join password: to limit who can join, type `whitelist on` and `whitelist add PlayerName` in the console.
+RSM finds Java, writes the settings and your licence answer, picks free ports, opens Windows Firewall (when RSM runs as Administrator) and starts the server. A folder with mods (Fabric, Quilt or an older Forge) is started through its own loader file. If RSM cannot tell which file that is, it says so: use **More settings** and choose it. Minecraft has no join password: to limit who can join, type `whitelist on` and `whitelist add PlayerName` in the console.
 
 ??? note "More settings"
     The **More settings** button on that form shows every start-up argument and port before the server is added. The program RSM runs for this game is `java.exe (from Java) and server.jar`.
