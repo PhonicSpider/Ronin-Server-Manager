@@ -1051,7 +1051,8 @@ input[type="checkbox"] {
     color: var(--accent);
 }
 
-.modal-content input[type="text"] {
+.modal-content input[type="text"],
+#quick-fields select {
     width: 100%;
     padding: 12px;
     background: #000;
@@ -2297,10 +2298,6 @@ textarea:focus {
 
 .quick-check input {
     width: auto;
-}
-
-#quick-fields select {
-    width: 100%;
 }
 
 #quick-error {
