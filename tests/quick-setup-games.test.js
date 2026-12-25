@@ -323,3 +323,11 @@ test('ports a settings file already uses are offered to be kept', async () => {
     assert.strictEqual(kept('ark', { [ARK_INI]: '[ServerSettings]\nRCONPort=27050\n' }).rcon, 27050);
     assert.strictEqual(kept('v-rising', { [V_SHIPPED]: '{"Port":9000,"QueryPort":9001}' }).game, 9000);
 });
+
+test('ark: each edition has its own line for being ready', async () => {
+    const { games } = await setup();
+    const evolved = games.ark.quickSetup.readyText;
+    assert.match('[2026.12.25-08.16.53:685][  0]Server: "My server" has successfully started!', evolved);
+    assert.doesNotMatch('BattlEye successfully started.', evolved);
+    assert.match('Server has completed startup and is now advertising for join. (7.99GB Mem)', games.asa.quickSetup.readyText);
+});

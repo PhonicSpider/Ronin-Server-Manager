@@ -48,7 +48,8 @@ export function arkQuickSetup({ title, maps, players, start }) {
                 writes: [{ relPath: INI, content }],
             };
         },
-        readyText: /advertising for join/,
+        // Survival Ascended says the first, Survival Evolved the second.
+        readyText: /advertising for join|has successfully started!/,
         adminPassword: true,
         joinHelp: (address, port, password) => [
             `Start ${title} and wait at the main menu.`,
