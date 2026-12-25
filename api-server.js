@@ -11,8 +11,24 @@ const https  = require('https');
 const crypto = require('crypto');
 const os     = require('os');
 const { parsePlayerListOutput } = require('./player-list-parser');
+const { commandProblem } = require('./command-limits');
 
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB request body cap
+// Requests a LAN caller may make per minute. This computer is not limited.
+const LAN_REQUESTS_PER_MINUTE = 300;
+
+// Which methods each address answers, so a wrong one gets 405 and not 404.
+const ROUTE_METHODS = [
+    [/^\/api\/(health|system\/status|install\/games|servers\/live)$/, ['GET']],
+    [/^\/api\/system\/restart$/, ['POST']],
+    [/^\/api\/(firewall\/rules|install\/jobs|servers)$/, ['GET', 'POST']],
+    [/^\/api\/firewall\/rules\/.+$/, ['DELETE', 'PATCH']],
+    [/^\/api\/install\/jobs\/[a-f0-9]+$/, ['GET', 'DELETE']],
+    [/^\/api\/servers\/[^/]+$/, ['GET', 'PUT', 'PATCH', 'DELETE']],
+    [/^\/api\/servers\/[^/]+\/(start|stop|restart|kill|command|backups\/restore)$/, ['POST']],
+    [/^\/api\/servers\/[^/]+\/(logs|players|backups)$/, ['GET']],
+    [/^\/api\/servers\/[^/]+\/config$/, ['GET', 'POST']],
+];
 
 // ── Server fields a request may set ───────────────────────────────────────
 // Anything else in a request body is ignored. Fields that decide what RSM runs
@@ -23,6 +39,25 @@ const LOCAL_SERVER_FIELDS  = [...REMOTE_SERVER_FIELDS, 'type', 'category', 'path
 
 function isLoopbackAddress(address) {
     return address === '::1' || /^(::ffff:)?127\./.test(address || '');
+}
+
+// The type each field must have. A wrong one would only fail later, inside RSM.
+const isText        = (value) => typeof value === 'string';
+const CONFIG_WRITE_LOCAL = 'Config files can only be written from the computer RSM runs on.';
+const isTextOrEmpty = (value) => value === null || typeof value === 'string';
+const isNumberLike  = (value) => value === null || typeof value === 'string' || Number.isFinite(value);
+const FIELD_CHECKS = {
+    name: (value) => isText(value) && value.trim() !== '',
+    type: isText, category: isTextOrEmpty, path: isText, args: isTextOrEmpty,
+    workingDir: isTextOrEmpty, logPath: isTextOrEmpty, seInstance: isTextOrEmpty,
+    apiPass: isTextOrEmpty, playerListCommand: isTextOrEmpty,
+    apiPort: isNumberLike, mcRam: isNumberLike,
+    logNoisePatterns: (value) => Array.isArray(value) && value.every(isText),
+    firewallPorts: (value) => value === null || Array.isArray(value),
+};
+
+function invalidFields(fields) {
+    return Object.keys(fields).filter((key) => !FIELD_CHECKS[key](fields[key]));
 }
 
 function filterServerFields(body, isLocalClient) {
@@ -65,6 +100,21 @@ function _recordFailure(ip) {
 }
 
 function _clearFailure(ip) { _failedAuth.delete(ip); }
+
+const _lanRequests = new Map(); // ip → { count, since }
+
+// Seconds a LAN caller must wait, or 0 if it may go ahead.
+function _lanWait(ip) {
+    if (isLoopbackAddress(ip)) return 0;
+    const now = Date.now();
+    let entry = _lanRequests.get(ip);
+    if (!entry || now - entry.since >= 60_000) {
+        entry = { count: 0, since: now };
+        _lanRequests.set(ip, entry);
+    }
+    entry.count += 1;
+    return entry.count > LAN_REQUESTS_PER_MINUTE ? Math.ceil((entry.since + 60_000 - now) / 1000) : 0;
+}
 
 // ── Injected dependencies ──────────────────────────────────────────────────
 let _getManagedServers;
@@ -212,6 +262,8 @@ function onRequest(req, res) {
             const rawBody = Buffer.concat(bodyChunks).toString('utf8');
             let body = {};
             if (rawBody.trim() !== '') {
+                const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+                if (type !== 'application/json') { send(res, 415, { error: 'Send the body as application/json' }); return; }
                 // A malformed body used to become {} silently, so e.g. a typo in a
                 // firewall request surfaced as a confusing "field is required".
                 try { body = JSON.parse(rawBody); } catch { send(res, 400, { error: 'Request body is not valid JSON' }); return; }
@@ -219,13 +271,35 @@ function onRequest(req, res) {
                     send(res, 400, { error: 'Request body must be a JSON object' }); return;
                 }
             }
-            dispatch(req, res, body);
+            handle(req, res, body);
         });
         req.on('error', () => send(res, 400, { error: 'Bad request' }));
     } else {
         req.resume();
-        req.on('end', () => dispatch(req, res, {}));
+        req.on('end', () => handle(req, res, {}));
     }
+}
+
+// Nothing a caller sends may take RSM down with it.
+function handle(req, res, body) {
+    try {
+        dispatch(req, res, body);
+    } catch (error) {
+        console.error(`[RSM-API] ${req.method} request failed: ${error.message}`);
+        if (!res.headersSent) send(res, 500, { error: 'Internal error' });
+    }
+}
+
+// The detail goes to RSM's own log; a caller learns only that it failed.
+function fail(res, error, status = 500, message = 'Internal error') {
+    console.error(`[RSM-API] Request failed: ${error.message}`);
+    send(res, status, { error: message });
+}
+
+// A refusal about where a file is differs from something going wrong.
+function fileStatus(result) {
+    if (result.success) return 200;
+    return /^Access denied/.test(result.error || '') ? 403 : 500;
 }
 
 function dispatch(req, res, body) {
@@ -251,7 +325,12 @@ function dispatch(req, res, body) {
     // ── Rate limit check ─────────────────────────────────────────────────
     if (_isRateLimited(clientIp)) {
         console.warn(`[RSM-API] ${requestMethod} ${url}--429 blocked (${clientIp})`);
-        send(res, 429, { error: 'Too many failed attempts. Try again later.' });
+        send(res, 429, { error: 'Too many failed attempts. Try again later.' }, { 'Retry-After': String(RATE_LIMIT_MS / 1000) });
+        return;
+    }
+    const wait = _lanWait(clientIp);
+    if (wait) {
+        send(res, 429, { error: 'Too many requests. Try again shortly.' }, { 'Retry-After': String(wait) });
         return;
     }
 
@@ -264,6 +343,7 @@ function dispatch(req, res, body) {
     const expected = Buffer.from(_apiKey, 'utf8');
     if (incoming.length !== expected.length || !crypto.timingSafeEqual(incoming, expected)) {
         _recordFailure(clientIp);
+        console.warn(`[RSM-API] Refused a wrong API key from ${clientIp}`);
         send(res, 401, { error: 'Unauthorized' });
         return;
     }
@@ -271,6 +351,12 @@ function dispatch(req, res, body) {
 
     // ── Access log ───────────────────────────────────────────────────────
     console.log(`[RSM-API] ${requestMethod} ${url}--from ${clientIp}`);
+
+    const route = ROUTE_METHODS.find(([pattern]) => pattern.test(url));
+    if (route && !route[1].includes(requestMethod)) {
+        send(res, 405, { error: 'Method not allowed' }, { Allow: route[1].join(', ') });
+        return;
+    }
 
     // ── System ───────────────────────────────────────────────────────────
 
@@ -305,13 +391,13 @@ function dispatch(req, res, body) {
             if (!_getFirewallRules) { send(res, 501, { error: 'Not implemented' }); return; }
             _getFirewallRules()
                 .then(rules => send(res, 200, { rules }))
-                .catch(err  => send(res, 500, { error: err.message }));
+                .catch(error => fail(res, error));
             return;
         }
         if (requestMethod === 'POST') {
             if (!_addFirewallRule) { send(res, 501, { error: 'Not implemented' }); return; }
             const { displayName, port, tcp, udp } = body;
-            if (!displayName || !port) {
+            if (typeof displayName !== 'string' || !displayName || !port) {
                 send(res, 400, { error: 'displayName and port are required' }); return;
             }
             if (!tcp && !udp) {
@@ -319,10 +405,9 @@ function dispatch(req, res, body) {
             }
             _addFirewallRule({ displayName, port, tcp: !!tcp, udp: !!udp })
                 .then(result  => send(res, result.success ? 201 : 500, result))
-                .catch(error => send(res, 500, { error: error.message }));
+                .catch(error => fail(res, error));
             return;
         }
-        send(res, 405, { error: 'Method not allowed' }); return;
     }
 
     // DELETE /api/firewall/rules/:name  •  PATCH /api/firewall/rules/:name
@@ -336,7 +421,7 @@ function dispatch(req, res, body) {
             if (!_removeFirewallRule) { send(res, 501, { error: 'Not implemented' }); return; }
             _removeFirewallRule(ruleName)
                 .then(result  => send(res, result.success ? 200 : 500, result))
-                .catch(error => send(res, 500, { error: error.message }));
+                .catch(error => fail(res, error));
             return;
         }
         if (requestMethod === 'PATCH') {
@@ -346,10 +431,9 @@ function dispatch(req, res, body) {
             }
             _toggleFirewallRule(ruleName, body.enabled)
                 .then(result  => send(res, result.success ? 200 : 500, result))
-                .catch(error => send(res, 500, { error: error.message }));
+                .catch(error => fail(res, error));
             return;
         }
-        send(res, 405, { error: 'Method not allowed' }); return;
     }
 
     // ── Install / Forge proxy ─────────────────────────────────────────────
@@ -361,19 +445,19 @@ function dispatch(req, res, body) {
         if (requestMethod === 'GET' && url === '/api/install/games') {
             _forgeProxy('get', '/api/games')
                 .then(result => send(res, result.status, result.body))
-                .catch(error => send(res, 502, { error: error.message }));
+                .catch(error => fail(res, error, 502, 'Forge API unavailable'));
             return;
         }
         if (requestMethod === 'GET' && url === '/api/install/jobs') {
             _forgeProxy('get', '/api/install')
                 .then(result => send(res, result.status, result.body))
-                .catch(error => send(res, 502, { error: error.message }));
+                .catch(error => fail(res, error, 502, 'Forge API unavailable'));
             return;
         }
         if (requestMethod === 'POST' && url === '/api/install/jobs') {
             _forgeProxy('post', '/api/install', body)
                 .then(result => send(res, result.status, result.body))
-                .catch(error => send(res, 502, { error: error.message }));
+                .catch(error => fail(res, error, 502, 'Forge API unavailable'));
             return;
         }
         const jobMatch = url.match(/^\/api\/install\/jobs\/([a-f0-9]+)$/);
@@ -381,13 +465,13 @@ function dispatch(req, res, body) {
             if (requestMethod === 'GET') {
                 _forgeProxy('get', `/api/install/${jobMatch[1]}`)
                     .then(result => send(res, result.status, result.body))
-                    .catch(error => send(res, 502, { error: error.message }));
+                    .catch(error => fail(res, error, 502, 'Forge API unavailable'));
                 return;
             }
             if (requestMethod === 'DELETE') {
                 _forgeProxy('delete', `/api/install/${jobMatch[1]}`)
                     .then(result => send(res, result.status, result.body))
-                    .catch(error => send(res, 502, { error: error.message }));
+                    .catch(error => fail(res, error, 502, 'Forge API unavailable'));
                 return;
             }
         }
@@ -431,11 +515,14 @@ function dispatch(req, res, body) {
         if (!name || !type || !exePath) {
             send(res, 400, { error: 'name, type, and path are required' }); return;
         }
+        const { fields } = filterServerFields(body, true);
+        const invalid = invalidFields(fields);
+        if (invalid.length) { send(res, 400, { error: `Invalid value for: ${invalid.join(', ')}` }); return; }
         try {
-            const created = _addServer(filterServerFields(body, true).fields);
+            const created = _addServer(fields);
             send(res, 201, created);
         } catch (error) {
-            send(res, 500, { error: error.message });
+            fail(res, error);
         }
         return;
     }
@@ -469,11 +556,13 @@ function dispatch(req, res, body) {
         if (refused.length) {
             send(res, 403, { error: `These fields can only be changed from the computer RSM runs on: ${refused.join(', ')}` }); return;
         }
+        const invalid = invalidFields(fields);
+        if (invalid.length) { send(res, 400, { error: `Invalid value for: ${invalid.join(', ')}` }); return; }
         try {
             const updated = _updateServer(srvId, fields);
             send(res, updated ? 200 : 404, updated || { error: 'Server not found' });
         } catch (error) {
-            send(res, 500, { error: error.message });
+            fail(res, error);
         }
         return;
     }
@@ -488,7 +577,7 @@ function dispatch(req, res, body) {
             const ok = _deleteServer(srvId);
             send(res, ok ? 200 : 404, ok ? { deleted: true } : { error: 'Server not found' });
         } catch (error) {
-            send(res, 500, { error: error.message });
+            fail(res, error);
         }
         return;
     }
@@ -517,6 +606,8 @@ function dispatch(req, res, body) {
 
     // POST /api/servers/:id/restart
     if (requestMethod === 'POST' && srvSub === 'restart') {
+        // RSM ignores a restart while starting, so say so.
+        if (srv.status === 'Starting') { send(res, 409, { error: 'Server is still Starting' }); return; }
         _ipcMain.emit('restart-server', makeReplyEvent(), srv.id);
         send(res, 200, { message: `Restart signal sent to ${srv.name}` });
         return;
@@ -557,17 +648,19 @@ function dispatch(req, res, body) {
         }
         fetchPlayers(srv, processInfo)
             .then(data => send(res, 200, data))
-            .catch(err  => send(res, 500, { error: err.message }));
+            .catch(error => fail(res, error));
         return;
     }
 
     // POST /api/servers/:id/command
     if (requestMethod === 'POST' && srvSub === 'command') {
-        const command = (body.command || '').trim();
+        const command = typeof body.command === 'string' ? body.command.trim() : '';
         if (!command) {
             send(res, 400, { error: 'command field is required' });
             return;
         }
+        const problem = commandProblem(command);
+        if (problem) { send(res, 400, { error: problem }); return; }
         const processInfo = _getActiveProcesses()[srv.id];
         if (!processInfo) {
             send(res, 409, { error: 'Server is not running' });
@@ -578,7 +671,7 @@ function dispatch(req, res, body) {
                 if (_logConsoleOut) _logConsoleOut(srv.id, `[API] > ${command}\n${output ? output + '\n' : ''}`);
                 send(res, 200, { success: true, output });
             })
-            .catch(err => send(res, 500, { success: false, output: err.message }));
+            .catch(err => send(res, 502, { success: false, output: err.message }));
         return;
     }
 
@@ -588,21 +681,26 @@ function dispatch(req, res, body) {
         const filePath = qs.get('filePath');
         if (!filePath) { send(res, 400, { error: 'filePath query parameter is required' }); return; }
         _readConfigFile(filePath)
-            .then(result  => send(res, result.success ? 200 : 500, result))
-            .catch(error => send(res, 500, { error: error.message }));
+            .then(result  => send(res, fileStatus(result), result))
+            .catch(error => fail(res, error));
         return;
     }
 
     // POST /api/servers/:id/config — write (and optionally backup) a config file
     if (requestMethod === 'POST' && srvSub === 'config') {
         if (!_writeConfigFile) { send(res, 501, { error: 'Not implemented' }); return; }
+        // Some games run what is in their config files, so a leaked key must not write them.
+        if (!isLoopbackAddress(clientIp)) { send(res, 403, { error: CONFIG_WRITE_LOCAL }); return; }
         const { filePath, content, backupDir } = body;
         if (!filePath || content === undefined) {
             send(res, 400, { error: 'filePath and content are required' }); return;
         }
+        if (!isText(filePath) || !isText(content) || (backupDir && !isText(backupDir))) {
+            send(res, 400, { error: 'filePath, content and backupDir must be text' }); return;
+        }
         _writeConfigFile({ filePath, content, backupDir: backupDir || null, serverType: srv.type, serverName: srv.name })
-            .then(result  => send(res, result.success ? 200 : 500, result))
-            .catch(error => send(res, 500, { error: error.message }));
+            .then(result  => send(res, fileStatus(result), result))
+            .catch(error => fail(res, error));
         return;
     }
 
@@ -615,25 +713,26 @@ function dispatch(req, res, body) {
             send(res, 400, { error: 'backupDir and fileName query parameters are required' }); return;
         }
         _listBackups({ backupDir, serverType: srv.type, serverName: srv.name, fileName })
-            .then(result  => send(res, result.success ? 200 : 500, result))
-            .catch(error => send(res, 500, { error: error.message }));
+            .then(result  => send(res, fileStatus(result), result))
+            .catch(error => fail(res, error));
         return;
     }
 
     // POST /api/servers/:id/backups/restore — copy a .bak file back to the original path
     if (requestMethod === 'POST' && srvSub === 'backups/restore') {
         if (!_readConfigFile || !_writeConfigFile) { send(res, 501, { error: 'Not implemented' }); return; }
+        if (!isLoopbackAddress(clientIp)) { send(res, 403, { error: CONFIG_WRITE_LOCAL }); return; }
         const { backupPath, targetPath } = body;
-        if (!backupPath || !targetPath) {
+        if (!isText(backupPath) || !backupPath || !isText(targetPath) || !targetPath) {
             send(res, 400, { error: 'backupPath and targetPath are required' }); return;
         }
         _readConfigFile(backupPath)
             .then(result => {
-                if (!result.success) { send(res, 500, result); return; }
+                if (!result.success) { send(res, fileStatus(result), result); return; }
                 return _writeConfigFile({ filePath: targetPath, content: result.content, backupDir: null })
-                    .then(wr => send(res, wr.success ? 200 : 500, wr));
+                    .then(wr => send(res, fileStatus(wr), wr));
             })
-            .catch(error => send(res, 500, { error: error.message }));
+            .catch(error => fail(res, error));
         return;
     }
 
@@ -670,7 +769,8 @@ async function _forgeProxy(method, forgePath, data) {
         return { status: resp.status, body: resp.data };
     } catch (err) {
         if (err.response) return { status: err.response.status, body: err.response.data };
-        return { status: 502, body: { error: `Forge API unavailable: ${err.message}` } };
+        console.error(`[RSM-API] Forge request failed: ${err.message}`);
+        return { status: 502, body: { error: 'Forge API unavailable' } };
     }
 }
 
@@ -683,7 +783,7 @@ function _usesSelfSignedLoopback(urlText) {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-function send(res, statusCode, body) {
+function send(res, statusCode, body, extraHeaders) {
     const payload = body === null ? '' : JSON.stringify(body);
     const buf     = Buffer.from(payload, 'utf8');
     // CORS only governs web pages in a browser; scripts and bots are unaffected.
@@ -697,9 +797,14 @@ function send(res, statusCode, body) {
         // and never let a browser second-guess the declared type.
         'Cache-Control':          'no-store',
         'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options':        'DENY',
+        'Content-Security-Policy': "frame-ancestors 'none'",
         'Access-Control-Allow-Origin':  allowOrigin,
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, x-api-key',
+        // Only means something over HTTPS.
+        ...(res.socket?.encrypted ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
+        ...extraHeaders,
     });
     res.end(buf);
 }
@@ -787,4 +892,4 @@ async function fetchPlayers(srv, processInfo) {
     return { online: null, max: null, players: [], rawOutput: output.trim() };
 }
 
-module.exports = { init, start, stop, generateApiKey, filterServerFields, isLoopbackAddress };
+module.exports = { init, start, stop, generateApiKey, filterServerFields, isLoopbackAddress, onRequest };

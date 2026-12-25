@@ -69,10 +69,19 @@
       "telnet-client.js",
       "quick-setup-service.js",
       "server-matcher.js",
+      "command-limits.js",
+      "ipc-guard.js",
       "icon.png",
       "public/**/*",
       "node_modules/**/*"
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
   },
   "overrides": {
     "electron-updater": {

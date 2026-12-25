@@ -105,3 +105,81 @@ test('stops retrying when the portal rejects the token', async () => {
     assert.strictEqual(agent.getStatus(), 'rejected');
     close(socketServer);
 });
+
+// A second copy of the agent's deps that records what the user is told.
+function withWindow(extra = {}) {
+    const told = [];
+    agent.init({
+        getManagedServers: () => servers,
+        getActiveProcesses: () => ({ a: {} }),
+        getServerStats: () => ({}),
+        getMainWindow: () => ({ isDestroyed: () => false, webContents: { send: (channel, text) => told.push([channel, text]) } }),
+        ipcMain: { emit: () => {} },
+        ...extra,
+    });
+    return told;
+}
+
+async function askAgent(message, deps) {
+    withWindow(deps);
+    let socket;
+    const socketServer = await gateway((ws) => { socket = ws; });
+    connect(socketServer);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const reply = nextMessage(socket, (m) => m.type === 'response' && m.msgId === message.msgId);
+    socket.send(JSON.stringify(message));
+    const { message: answer } = await reply;
+    close(socketServer);
+    return answer;
+}
+
+test('a command that is not text is refused, not thrown', async () => {
+    const answer = await askAgent({ type: 'command', msgId: 'n', serverId: 'a', command: 5 });
+    assert.strictEqual(answer.success, false);
+});
+
+test('a command cannot smuggle in a second line', async () => {
+    for (const command of ['say a\nquit', 'x'.repeat(2001)]) {
+        const sent = [];
+        const answer = await askAgent({ type: 'command', msgId: 'm', serverId: 'a', command },
+            { ipcMain: { emit: (...args) => sent.push(args) } });
+        assert.strictEqual(answer.success, false);
+        assert.strictEqual(sent.length, 0);
+    }
+});
+
+test('the portal hears why a console command failed', async () => {
+    const answer = await askAgent({ type: 'command', msgId: 'f', serverId: 'a', command: 'status' },
+        { ipcMain: { emit: (_channel, _event, request) => setTimeout(() => request.done('RCON refused the password'), 20) } });
+    assert.strictEqual(answer.success, false);
+    assert.match(answer.error, /RCON refused/);
+});
+
+test('settings that cannot connect are explained to the user', () => {
+    const cases = [
+        [['https://portal.invalid', 'bad\ntoken', '', 'org', 'machine'], /token/i],
+        [['http://portal.example.com', 'token', '', 'org', 'machine'], /https/],
+        [['https://exa mple', 'token', '', 'org', 'machine'], /address/i],
+        [['https://portal.invalid', 'token', '', '', 'machine'], /organisation/i],
+    ];
+    for (const [settings, wanted] of cases) {
+        const told = withWindow();
+        assert.doesNotThrow(() => agent.start(...settings));
+        assert.ok(told.some(([channel, text]) => channel === 'system-info' && wanted.test(text)), `${settings[0]} -> ${JSON.stringify(told)}`);
+        agent.stop();
+    }
+});
+
+test('an address typed without https:// still connects securely', () => {
+    withWindow();
+    const lines = [];
+    const log = console.log;
+    console.log = (text) => lines.push(String(text));
+    try {
+        agent.start('portal.invalid/', 'token', '', 'org', 'machine');
+    } finally {
+        console.log = log;
+        agent.stop();
+    }
+    assert.ok(lines.some((line) => line.includes('wss://portal.invalid/org/machines/machine')), lines.join('|'));
+});

@@ -30,6 +30,10 @@ const { buildLaunch, isExpectedStopCommand, gameExitCode } = require('./launch-c
 const { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./server-store');
 const { tailLog } = require('./log-tail');
 const { ALLOW_CTRL_C_SCRIPT } = require('./console-signal');
+const { guardIpc } = require('./ipc-guard');
+
+// Before any handler is registered: only RSM's own page may call them.
+guardIpc(ipcMain, path.join(__dirname, 'public/index.html'));
 
 // Two copies would fight over servers.json, port 3002, the tray icon and the
 // Citadel tunnel, so a second launch just shows the first one's window.
@@ -448,6 +452,14 @@ async function syncActiveServers(isRescan = false) {
 }
 
 // --- APP LIFECYCLE EVENTS ---
+// The window only ever shows RSM's own page. Anything that tries to open another
+// window or move this one is refused; web links go out through open-docs.
+app.on('web-contents-created', (_event, contents) => {
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    contents.on('will-navigate', (event) => event.preventDefault());
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+});
+
 app.whenReady().then(async () => {
     if (!hasSingleInstanceLock) return;
     console.log('[RSM] app.whenReady -- Electron app is ready, starting up...');
@@ -943,6 +955,8 @@ ipcMain.on('start-server', (event, requested) => {
     startingServers.add(srv.id);
     expectedExits.delete(srv.id);
     setStoredStatus(srv.id, 'Starting');
+    // A slow game can take minutes; the portal should not show it as Offline meanwhile.
+    roninAgent.notifyStatusChange(srv.id, 'Starting', null);
 
     if (!srv.path || !fs.existsSync(srv.path)) {
         failStart(`the executable was not found at "${srv.path || ''}".`);
@@ -1346,17 +1360,24 @@ const startLogging = (logPath, event, srv, { since } = {}) => {
 // the network (RCON, WebRCON, ...) through server-protocols.js -- the same code
 // the REST API uses. Network commands do not need RSM to own the process's
 // stdin, so they also work for servers re-linked after an RSM restart.
-ipcMain.on('send-command', async (event, { srvId, command } = {}) => {
+ipcMain.on('send-command', async (event, { srvId, command, done = () => {} } = {}) => {
+    // `done` tells the Citadel relay whether the command got through.
+    const fail = (message) => {
+        sendConsoleOut(event, srvId, `[RSM-ERROR] ${message}\n`);
+        done(message);
+    };
+
     console.log(`[RSM] send-command -- srvId: ${srvId} | command: "${command}"`);
     const processInfo = activeProcesses[srvId];
     const srv = managedServers.find(managedServer => managedServer.id === srvId);
     if (!processInfo || !srv) {
         event.reply('console-out', { id: srvId, msg: `[RSM-ERROR] Server is not active. Cannot send command.\n` });
+        done('Server is not active.');
         return;
     }
 
     const cleanCommand = String(command || '').trim();
-    if (!cleanCommand) return;
+    if (!cleanCommand) { done('The command is empty.'); return; }
     noteServerCommand(srvId, cleanCommand);
 
     if (findServType(srv) === 'DIRECT_CONSOLE') {
@@ -1365,11 +1386,12 @@ ipcMain.on('send-command', async (event, { srvId, command } = {}) => {
             try {
                 consoleInput.write(cleanCommand + '\n');
                 sendConsoleOut(event, srvId, `> ${cleanCommand}\n`);
+                done();
             } catch (error) {
-                sendConsoleOut(event, srvId, `[RSM-ERROR] Failed to write to console: ${error.message}\n`);
+                fail(`Failed to write to console: ${error.message}`);
             }
         } else {
-            sendConsoleOut(event, srvId, `[RSM-ERROR] Console input is not available (a server re-linked after an RSM restart has no stdin -- restart it from RSM).\n`);
+            fail('Console input is not available (a server re-linked after an RSM restart has no stdin -- restart it from RSM).');
         }
         return;
     }
@@ -1377,8 +1399,9 @@ ipcMain.on('send-command', async (event, { srvId, command } = {}) => {
     try {
         const reply = await serverProtocols.sendNetworkCommand(srv, cleanCommand);
         sendConsoleOut(event, srvId, `> ${cleanCommand}\n${reply ? reply + '\n' : ''}`);
+        done();
     } catch (error) {
-        sendConsoleOut(event, srvId, `[RSM-ERROR] Command failed: ${error.message}\n`);
+        fail(`Command failed: ${error.message}`);
     }
 });
 

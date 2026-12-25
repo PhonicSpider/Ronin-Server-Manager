@@ -330,11 +330,17 @@ Executes a command on the server and returns the output. The command also appear
 
 | Code | Meaning |
 |---|---|
+| `400` | A value is missing or wrong. A command is one line of at most 2000 characters |
 | `401` | Missing or incorrect `x-api-key` header |
+| `403` | Only allowed from the computer RSM runs on (writing config files, changing what a server runs), or the file is outside server folders |
+| `413` | The body is larger than 1 MB |
+| `415` | A body was sent without `Content-Type: application/json` |
+| `429` | Too many wrong keys, or more than 300 requests a minute from another computer. Wait for the `Retry-After` seconds |
 | `404` | Route not recognised, or the server ID does not exist |
 | `405` | Wrong HTTP method for that endpoint |
 | `409` | State conflict--server already running, already stopped, or not online for a player/command request |
-| `500` | Command or RCON execution failed on the server side |
+| `500` | Something went wrong inside RSM. The detail is in RSM's log |
+| `502` | The game server or Forge could not be reached, or refused the command |
 
 ---
 

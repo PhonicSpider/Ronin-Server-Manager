@@ -5,6 +5,7 @@
 // then start() / stop() to connect / disconnect.
 
 const crypto = require('crypto');
+const { commandProblem } = require('./command-limits');
 const fs     = require('fs');
 
 // ── Injected dependencies ──────────────────────────────────────────────────
@@ -35,6 +36,8 @@ let _stopping    = false;
 let _status      = 'disconnected'; // 'disconnected' | 'connecting' | 'connected'
 
 const MAX_RETRY  = 60_000;
+// The portal gives up on a command after 15 s, so answer before that.
+const COMMAND_RESULT_WAIT = 10_000;
 
 // The gateway closes a frame over 1 MiB, which drops the whole tunnel. These
 // character limits stay well under that even after JSON escaping.
@@ -73,19 +76,42 @@ function start(portalUrl, agentToken, citadelApiUrl, orgSlug, machSlug) {
     // A pending reconnect timer from the previous configuration would fire a
     // second _connect() alongside the one below.
     _clearTimers();
-    _portalUrl   = (portalUrl  || '').trim();
+    _portalUrl   = _withScheme(portalUrl);
     _agentToken  = (agentToken || '').trim();
     _orgSlug     = (orgSlug    || '').trim();
     _machSlug    = (machSlug   || '').trim();
     // Game-library REST calls use citadelApiUrl when provided, else the portal URL.
-    setApiBase(citadelApiUrl || portalUrl);
+    setApiBase(citadelApiUrl || _portalUrl);
 
-    if (!_portalUrl || !_agentToken || !_orgSlug || !_machSlug) {
-        console.warn('[Citadel] Cannot start: portalUrl, agentToken, orgSlug, or machSlug not set');
+    const problem = _settingsProblem();
+    if (problem) {
+        // Retire a socket left from the previous settings.
+        stop();
+        console.warn(`[Citadel] Cannot start: ${problem}`);
+        _tellUser(`[RSM-ERR] Citadel Portal: ${problem}`);
         return;
     }
 
+    _stopping = false;
     _connect();
+}
+
+// People type "portal.example.com"; that means the secure address.
+function _withScheme(url) {
+    const text = String(url || '').trim();
+    return text && !text.includes('://') ? `https://${text}` : text;
+}
+
+// What stops these settings from ever connecting, in words the user can act on.
+function _settingsProblem() {
+    if (!_portalUrl || !_agentToken || !_orgSlug || !_machSlug) {
+        return 'fill in the portal address, agent token, organisation and machine names in Settings.';
+    }
+    try { new URL(_portalUrl); } catch { return 'the portal address is not a valid web address.'; }
+    if (!_isSecureOrLoopback(_portalUrl)) return 'the portal address must start with https:// (plain http is only allowed for this computer).';
+    // A token pasted across two lines cannot be sent as a header.
+    if (!/^[\x21-\x7E]+$/.test(_agentToken)) return 'the agent token has a space or line break in it. Copy it again from the portal.';
+    return null;
 }
 
 function stop() {
@@ -167,12 +193,6 @@ function _connect() {
     // rejected with 4004 Invalid connection path.
     const base  = _portalUrl.replace(/^http/, 'ws').replace(/\/+$/, '');
     const wsUrl = `${base}/${encodeURIComponent(_orgSlug)}/machines/${encodeURIComponent(_machSlug)}`;
-
-    if (!_isSecureOrLoopback(wsUrl)) {
-        console.error('[Citadel] Refusing to connect: portal URL must use https:// (plain http/ws is only allowed for localhost).');
-        _setStatus('disconnected');
-        return;
-    }
 
     _setStatus('connecting');
     console.log(`[Citadel] Connecting to ${wsUrl}…`);
@@ -334,11 +354,11 @@ function _handleMessage(msg) {
         case 'command': {
             const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
             if (!srv) { respond(null, 'Server not found'); break; }
-            const command = (msg.command || '').trim();
+            const command = typeof msg.command === 'string' ? msg.command.trim() : '';
             if (!command) { respond(null, 'command field is required'); break; }
+            if (commandProblem(command)) { respond(null, commandProblem(command)); break; }
             if (!_getActiveProcesses()[serverId]) { respond(null, 'Server is not running'); break; }
-            _ipcMain.emit('send-command', event, { srvId: serverId, command });
-            respond({ message: `Command sent: ${command}` });
+            _sendConsoleCommand(event, serverId, command, respond);
             break;
         }
 
@@ -365,6 +385,19 @@ function _handleMessage(msg) {
         default:
             console.warn(`[Citadel] Unknown command type: ${type}`);
     }
+}
+
+// Waits to hear whether the command reached the game, so the portal can say when it did not.
+function _sendConsoleCommand(event, serverId, command, respond) {
+    let answered = false;
+    const done = (error) => {
+        if (answered) return;
+        answered = true;
+        clearTimeout(wait);
+        respond({ message: `Command sent: ${command}` }, error);
+    };
+    const wait = setTimeout(done, COMMAND_RESULT_WAIT);
+    _ipcMain.emit('send-command', event, { srvId: serverId, command, done });
 }
 
 // Relay firewall operations to the shared Windows Firewall helpers.
@@ -507,7 +540,7 @@ const API_REQUEST_TIMEOUT_MILLISECONDS = 15_000;
 const DOWNLOAD_IDLE_TIMEOUT_MILLISECONDS = 60_000;
 
 function setApiBase(url) {
-    _apiBase = (url || '').trim().replace(/\/+$/, '');
+    _apiBase = _withScheme(url).replace(/\/+$/, '');
 }
 
 function _apiUrl(apiPath) {
