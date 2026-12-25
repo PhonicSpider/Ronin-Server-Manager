@@ -14,6 +14,14 @@
 //            fresh (RSM just downloaded it), memoryGB }
 
 // What the form shows: existing settings first, then the defaults.
+// Adds new server output and looks for the ready line. The whole addition is
+// searched before the text is cut down, as one burst can be far longer than
+// what is kept.
+export function watchOutput(previous, added, readyText) {
+    const combined = previous + added;
+    return { ready: Boolean(readyText?.test(combined)), output: combined.slice(-4000) };
+}
+
 export function currentValues(game, context) {
     const found = game.quickSetup.read?.(context) || {};
     const values = {};

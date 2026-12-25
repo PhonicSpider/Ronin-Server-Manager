@@ -1,6 +1,6 @@
 // The quick setup form: a few questions, then download, set up and start.
 import { ServerTypeRegistry } from './configs/index.js';
-import { validate } from './configs/quick-setup.js';
+import { validate, watchOutput } from './configs/quick-setup.js';
 
 const STEPS = ['download', 'setup', 'firewall', 'start'];
 
@@ -204,8 +204,9 @@ window.api.receive('status-change', ({ id, status }) => {
 window.api.receive('console-out', ({ id, msg }) => {
     const panel = panels[id];
     if (!panel) return;
-    panel.output = (panel.output + msg).slice(-4000);
-    if (panel.state === 'starting' && panel.game.quickSetup.readyText?.test(panel.output)) setState(id, 'ready');
+    const { ready, output } = watchOutput(panel.output, msg, panel.game.quickSetup.readyText);
+    panel.output = output;
+    if (ready && panel.state === 'starting') setState(id, 'ready');
 });
 
 function element(tag, text, className) {

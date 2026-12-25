@@ -139,3 +139,15 @@ test('lists, tick boxes and forbidden characters are checked in plain words', as
     assert.match(validate(game, { eula: 'yes', name: 'why?' }).join(), /Server name cannot contain a question mark/);
     assert.match(buildSetup(game, { eula: 'yes' }, {}).args, /"map":"a","eula":"yes"/);
 });
+
+test('ready text is found even in the middle of a large burst of log', async () => {
+    const { watchOutput } = await import('../public/configs/quick-setup.js');
+    const pattern = /listening on port/;
+    const burst = 'x\n'.repeat(5000) + 'listening on port 7777\n' + 'y\n'.repeat(5000);
+    assert.equal(watchOutput('', burst, pattern).ready, true);
+    const first = watchOutput('', 'z'.repeat(9000) + 'listening on', pattern);
+    assert.equal(first.ready, false);
+    assert.ok(first.output.length <= 4000);
+    assert.equal(watchOutput(first.output, ' port 7777', pattern).ready, true);
+    assert.equal(watchOutput('', burst, undefined).ready, false);
+});
