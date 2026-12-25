@@ -64,6 +64,7 @@
       "secret-store.js",
       "launch-command.js",
       "server-store.js",
+      "console-signal.js",
       "log-tail.js",
       "telnet-client.js",
       "icon.png",

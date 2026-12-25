@@ -1,0 +1,71 @@
+// Team Fortress 2 dedicated server (Source engine).
+// Launch arguments: https://wiki.teamfortress.com/wiki/Windows_dedicated_server
+export const teamFortress2 = {
+    meta: {
+        displayName: 'Team Fortress 2',
+        icon: '🔧',
+    },
+    forge: {
+        appId: '232250',
+        relExe: 'srcds.exe',
+    },
+    backend: {
+        category: 'POWERSHELL_BRIDGE',
+        // Sent over Source RCON; needs -usercon and rcon_password in server.cfg.
+        playerListCommand: 'status',
+        logNoisePatterns: [],
+        gracefulStop: { transport: 'rcon', commands: ['quit'], timeoutSeconds: 60 },
+    },
+    gameFiles: {
+        configPath: 'tf\\cfg',
+        configs: [
+            { label: 'server.cfg', file: 'server.cfg' },
+        ],
+    },
+    label: 'SERVER EXECUTABLE (srcds.exe)',
+    blocks: {
+        path: 'block',
+        workingDir: 'block',
+        args: 'block',
+        log: 'block',
+        port: 'block',
+        portPass: 'block',
+    },
+    defaults: {
+        newName: 'e.g. Team Fortress 2 - 2Fort',
+        exePath: '...\\srcds.exe',
+        workingDir: 'C:\\Servers\\TeamFortress2',
+        // Without -ip 0.0.0.0 the server binds one adapter and RSM cannot reach RCON on 127.0.0.1.
+        // A public server also needs +sv_setsteamaccount <token> (Steam game server account).
+        customArgs: '-console -condebug -game tf -usercon -ip 0.0.0.0 -port 27015 +maxplayers 24 +sv_pure 1 +map ctf_2fort',
+        logPath: '...\\tf\\console.log',
+        portId: 'RCON Port',
+        portPass: 'RCON Password',
+    },
+    varInputs: {
+        newName: 'placeholder',
+        exePath: 'placeholder',
+        workingDir: 'placeholder',
+        customArgs: 'value',
+        logPath: 'placeholder',
+        portId: 'placeholder',
+        portPass: 'placeholder',
+    },
+    firewallPorts: [
+        { id: 'game', label: 'Game Port', default: 27015, tcp: false, udp: true, description: 'Player connections and server browser' },
+        { id: 'rcon', label: 'RCON', default: 27015, tcp: false, udp: false, description: 'Admin console (RCON, TCP) -- closed by default -- RSM reaches it over localhost' },
+    ],
+    quickActions: [
+        { label: 'List Players', command: 'status' },
+    ],
+    parseForRsm(fileContentsMap, { installDir }) {
+        const content = fileContentsMap['server.cfg'] || '';
+        const password = content.match(/^\s*rcon_password\s+"?([^"\r\n]*)"?/m);
+        return {
+            args: '',
+            apiPort: '27015',
+            apiPass: password ? password[1].trim() : '',
+            logPath: installDir ? `${installDir}\\tf\\console.log` : '',
+        };
+    },
+};

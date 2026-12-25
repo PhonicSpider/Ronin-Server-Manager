@@ -16,9 +16,9 @@ export const conanExiles = {
         // Not yet verified against a real log file -- add patterns here once
         // someone's actually run this server and seen what's noisy.
         logNoisePatterns: [],
-        // No verified graceful-stop route for this game yet, so RSM closes the
-        // process directly. See ServerTemplate.js for the supported transports.
-        gracefulStop: null,
+        // "shutdown" saves and exits the engine. The process can then linger, so
+        // RSM closes it after the wait.
+        gracefulStop: { transport: 'rcon', commands: ['shutdown'], timeoutSeconds: 45 },
     },
     gameFiles: {
         configPath: 'ConanSandbox\\Saved\\Config\\WindowsServer',
@@ -65,12 +65,8 @@ export const conanExiles = {
     ],
     quickActions: [
         { label: 'List Players', command: 'listplayers' },
-        // 'SaveWorld' (ARK's save command) could not be confirmed as a real
-        // Conan Exiles RCON command against official/community docs -- may be
-        // an ARK-ism carried over by mistake. Left in place but unverified;
-        // worth testing against a real server (or the RCON 'help' command)
-        // before trusting it.
-        { label: 'Save World',   command: 'SaveWorld' },
+        // The server's own "help" lists no save command; it saves continuously.
+        // Typed commands include broadcast <message>, kickplayer and banplayer.
     ],
     parseForRsm(fileContentsMap, { installDir }) {
         const engineContent = fileContentsMap['Engine.ini'] || '';

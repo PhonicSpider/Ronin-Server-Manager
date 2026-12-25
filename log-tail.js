@@ -44,11 +44,15 @@ function readRange(filePath, start, length) {
 }
 
 // Calls onText with whole lines as they appear; onFile when a file is picked up.
+// `since` (epoch ms) marks a fresh launch: a file last written before then holds
+// an earlier run, so only what is added to it afterwards is shown.
 // Returns { stop, hasFile }.
-function tailLog({ logPath, onText, onFile = () => {}, intervalMilliseconds = 1000 }) {
+function tailLog({ logPath, onText, onFile = () => {}, intervalMilliseconds = 1000, since = 0 }) {
     let currentPath = null;
     let position = 0;
     let partialLine = Buffer.alloc(0);
+    // Where reading stopped in files followed before, so going back does not replay them.
+    const positions = new Map();
 
     function poll() {
         const found = findCurrentLog(logPath);
@@ -56,8 +60,9 @@ function tailLog({ logPath, onText, onFile = () => {}, intervalMilliseconds = 10
         const { filePath, stats } = found;
 
         if (filePath !== currentPath) {
+            if (currentPath !== null) positions.set(currentPath, position - partialLine.length);
             currentPath = filePath;
-            position = Math.max(0, stats.size - BACKFILL_BYTES);
+            position = positions.get(filePath) ?? (stats.mtimeMs < since ? stats.size : Math.max(0, stats.size - BACKFILL_BYTES));
             partialLine = Buffer.alloc(0);
             onFile(filePath);
         }

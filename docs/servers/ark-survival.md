@@ -13,12 +13,12 @@
 Ark requires specific launch flags to be active before RSM can communicate with it via RCON.
 
 1.  **RCON Activation:** You must ensure `-RCONEnabled` is in your startup arguments when entering the server into the RSM (*Shown Below**). Without this, the Console tab in RSM will be "Read-Only."
-2.  **Firewall Rules:** Ensure your RCON Port (Default: `27020`) is open in your Windows Firewall. RSM connects to this port locally to execute commands.
+2.  **Firewall Rules:** RSM connects to the RCON port (Default: `27020`) on this machine only, so it does not need a firewall rule. Leave it closed to the network.
 3.  **Log Generation:** By default, Ark might not save logs to the disk. Ensure `-servergamelog` is added to your arguments so RSM has a file to "tail". You will also have to run the server at least once outside of the RSM to ensure it creates the save folder where the logs are stored
 4.  **File Location:** Locate these paths before starting the RSM Wizard:
     1.  __Server EXE:__ Usually located at `...\ShooterGame\Binaries\Win64\ShooterGameServer.exe`
     2.  __Working Directory:__ The `Win64` folder containing the executable.
-    3.  __Log Folder:__ Usually located at `...\ShooterGame\Saved\Logs`. (will see this folder after running the server once by itself)
+    3.  __Log File:__ Usually located at `...\ShooterGame\Saved\Logs\ShooterGame.log`. (the folder appears after running the server once by itself)
     4.  __RCON Port:__ Default is `27020`, set by using `-RCONPort=27020` in the custom arguments field.
     5.  __Admin Password:__ The password set via `-ServerAdminPassword`.
 
@@ -49,11 +49,11 @@ The most common locations are shown below, but they may differ based on your ins
 
     ![Adding Working Dir - glow](../assets/images/ark-steps/ark-files-needed-working.png)
 
--   :material-text-search: __Log Path (Folder)__
+-   :material-text-search: __Log Path__
 
     ---
 
-    Points to the `Logs` **folder**. RSM will automatically scan this folder and "tail" the most recently created `.log` file.
+    Point this at `ShooterGame.log` inside the `Logs` folder. ARK writes other logs into the same folder, and pointing RSM at the folder makes the console jump between them.
 
     ![Adding Log Folder - glow](../assets/images/ark-steps/ark-files-needed-logs.png)
 
@@ -96,6 +96,7 @@ When using the Ark preset in RSM, your **Arguments** field should look similar t
 | :--- | :--- |
 | `TheIsland?listen` | Sets the map and starts the listener. |
 | `-servergamelog` | **Required.** Forces Ark to write console output to the log files RSM reads. |
+| `-forcelogflush` | **Required for the console.** Without it Ark holds its log in memory and writes it out late, often only when the server closes, so the RSM console stays blank. |
 | `-RCONEnabled` | **Required.** Opens the RCON communication channel. |
 | `-RCONPort=27020` | Defines the port RSM uses to send commands. |
 | `-ServerAdminPassword=...` | Sets the credentials for RSM to log in. |
@@ -111,13 +112,13 @@ When using the Ark preset in RSM, your **Arguments** field should look similar t
 2.  **Fill Fields:** Paste your `ShooterGameServer.exe` path. RSM will attempt to auto-fill the Working Directory for you.
 3.  **Verify RCON:** Double-check that your `RCON Port` in RSM matches the one in your arguments string.
 4.  **Save & Start:** Once saved, hit **Start**. 
-    * *Note: Ark servers often take 30-60 seconds to create the first log file. If the console is blank initially, just wait for the server to finish "Primal Game Data" loading.*
+    * *Note: the first start builds the world and can take several minutes, longer on a mechanical hard drive. Commands work once the console shows that the server has successfully started.*
 
 ---
 
 ## 🔍 Troubleshooting {: .rsm-header }
 
-* **Console is empty:** Ensure `-servergamelog` is in your arguments. Check that the `Log Path` in RSM points to a folder containing `.log` files.
+* **Console is empty:** Ensure `-log` (or `-servergamelog`) and `-forcelogflush` are in your arguments. Check that the `Log Path` in RSM points to `ShooterGame\Saved\Logs\ShooterGame.log`.
 * **Commands don't work:** Verify the `Admin Password` matches your `-ServerAdminPassword`. Ensure the RCON port isn't being blocked by an Antivirus or Firewall.
 * **Server crashes on Start:** Ensure the `Working Directory` is set to the `Win64` folder, not the base `Ark` folder. The executable needs to be "inside" its library environment to run.
 

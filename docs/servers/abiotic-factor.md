@@ -30,7 +30,6 @@
 | `-SteamServerName="..."` | Name shown in the server browser. |
 | `-WorldSaveName=Cascade` | Which world save to load (defaults to `Cascade`). |
 | `-AdminPassword=...` | Grants admin access in-game -- this is the only form of "remote" administration available. |
-| `-log` | Enables logging. |
 
 ---
 
@@ -38,7 +37,7 @@
 
 1.  **Open Manager:** Click **Add Server** and select the **Abiotic Factor** card.
 2.  **Fill Fields:** Paste your `AbioticFactorServer-Win64-Shipping.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Save & Start:** Once saved, hit **Start**.
+3.  **Save & Start:** Once saved, hit **Start**. RSM shows `AbioticFactor\Saved\Logs\AbioticFactor.log` in the console. **Stop** sends Ctrl+C so the server saves before it closes.
 
 ---
 

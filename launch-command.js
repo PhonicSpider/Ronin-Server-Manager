@@ -81,4 +81,10 @@ function isExpectedStopCommand(command) {
     return /^\/?(stop|quit|exit|shutdown|saveandexit|doexit)(\s|$)/i.test(String(command || '').trim());
 }
 
-module.exports = { splitArguments, buildLaunch, isExpectedStopCommand };
+// The exit code that says how the game ended, or null when RSM cannot know it.
+// A bridge launch's child is the PowerShell helper, not the game.
+function gameExitCode({ directLaunch, gameVanished, childExitCode }) {
+    return directLaunch && !gameVanished ? childExitCode : null;
+}
+
+module.exports = { splitArguments, buildLaunch, isExpectedStopCommand, gameExitCode };

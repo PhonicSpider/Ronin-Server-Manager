@@ -62,7 +62,8 @@ RCON is configured separately in `Game.ini` rather than as a launch flag (unless
 * **Console is empty:** Confirm `-log` is in your Arguments (included by default in RSM's preset) and that the **Log Path** field points to `ConanSandbox\Saved\Logs`. Conan Exiles is a PowerShell-bridge game -- RSM reads console output from this log folder, not from the process directly.
 * **Commands don't work / player count stays blank:** Verify the RCON password in RSM matches `RconPassword` in `Game.ini` -- not the server's general `AdminPassword`, which is a different setting entirely.
 * **RCON port looks right but nothing responds:** Confirm `RconEnabled=1` is actually set in `Game.ini`. RCON is off by default.
-* **"Save World" Quick Action does nothing:** This command is carried over from RSM's Ark preset and hasn't been confirmed as a real Conan Exiles RCON command. If it doesn't do anything for you, that's expected for now -- `listplayers` is the one confirmed working command.
+* **There is no save command:** The server's own `help` lists none. It saves continuously, and **Stop** sends `shutdown`, which saves before exiting. The process can stay open afterwards, so RSM closes it after 45 seconds.
+* **Useful typed commands:** `help`, `listplayers`, `broadcast <message>`, `kickplayer`, `banplayer`, `listbans`.
 
 ---
 

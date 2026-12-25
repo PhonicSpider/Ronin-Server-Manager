@@ -24,9 +24,10 @@ const firewallService = require('./firewall-service');
 const { createConfigFileGuard } = require('./config-file-guard');
 const serverProtocols = require('./server-protocols');
 const { createSecretStore } = require('./secret-store');
-const { buildLaunch, isExpectedStopCommand } = require('./launch-command');
+const { buildLaunch, isExpectedStopCommand, gameExitCode } = require('./launch-command');
 const { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./server-store');
 const { tailLog } = require('./log-tail');
+const { ALLOW_CTRL_C_SCRIPT } = require('./console-signal');
 
 // Two copies would fight over servers.json, port 3002, the tray icon and the
 // Citadel tunnel, so a second launch just shows the first one's window.
@@ -1044,7 +1045,7 @@ ipcMain.on('start-server', (event, requested) => {
         stopPerformanceMonitoring = watchServerPerformance(srv, statsPid, () => {
             // A direct child tells us its exit code, which separates a clean stop from a crash.
             if (statsPid === ownerPid) {
-                stopServerCleanup(gameVanished ? null : child.exitCode);
+                stopServerCleanup(gameExitCode({ directLaunch: useDirectLaunch, gameVanished, childExitCode: child.exitCode }));
                 return;
             }
             startHeartbeat(ownerPid, ownerPid);
@@ -1114,7 +1115,7 @@ ipcMain.on('start-server', (event, requested) => {
             // the user's own quoting is preserved.
             const argumentText = String(srv.args || '').replace(/[\r\n]+/g, ' ').trim();
             const argumentListClause = argumentText === '' ? '' : ` -ArgumentList '${escapePowerShellLiteral(argumentText)}'`;
-            const psScript = `$p = Start-Process -FilePath '${escapePowerShellLiteral(srv.path)}'${argumentListClause} -WorkingDirectory '${escapePowerShellLiteral(workingDir)}' -WindowStyle Hidden -PassThru; Write-Output "PID_MARKER:$($p.Id)"; while($null -ne (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5 }`;
+            const psScript = `${ALLOW_CTRL_C_SCRIPT}; $p = Start-Process -FilePath '${escapePowerShellLiteral(srv.path)}'${argumentListClause} -WorkingDirectory '${escapePowerShellLiteral(workingDir)}' -WindowStyle Hidden -PassThru; Write-Output "PID_MARKER:$($p.Id)"; while($null -ne (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5 }`;
             const encodedCmd = Buffer.from(psScript, 'utf16le').toString('base64');
             child = spawn('powershell.exe', [
                 '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodedCmd
@@ -1135,7 +1136,8 @@ ipcMain.on('start-server', (event, requested) => {
         child.once('spawn', () => finalizeProcess(child.pid));
     } else {
         if (srv.logPath) {
-            logWatcher = startLogging(srv.logPath, event, srv);
+            // The game may not have replaced the last run's log yet.
+            logWatcher = startLogging(srv.logPath, event, srv, { since: Date.now() - 5000 });
             timers.push(setTimeout(() => {
                 if (logWatcher && !logWatcher.hasFile()) {
                     event.reply('system-info', `[RSM-WARN] "${srv.name}" -- no log file has appeared at ${srv.logPath}. Console output will stay empty until it does.`);
@@ -1311,7 +1313,7 @@ ipcMain.on('stop-server', async (event, srvId) => {
     if (stopPlan) {
         event.reply('system-info', `[RSM] Asking "${srvName}" to save and shut down (${stopPlan.transport})...`);
         try {
-            await serverProtocols.requestGracefulStop(srv, stopPlan, { standardInput: shell && shell.stdin });
+            await serverProtocols.requestGracefulStop(srv, stopPlan, { standardInput: shell && shell.stdin, pid });
             const gracePeriodSeconds = stopPlan.timeoutSeconds || DEFAULT_GRACEFUL_STOP_SECONDS;
             event.reply('system-info', `[RSM] Stop request delivered. Waiting up to ${gracePeriodSeconds}s for PID ${pid} to exit...`);
             // Batch files often end with PAUSE, which waits for a key press.
@@ -1464,7 +1466,7 @@ ipcMain.on('restart-server', (event, srvId) => {
 //
 
 // --- LOG TAILING FUNCTION ---
-const startLogging = (logPath, event, srv) => {
+const startLogging = (logPath, event, srv, { since } = {}) => {
     // Per-game noise patterns, declared in that game's own config
     // (backend.logNoisePatterns) and copied onto srv at registration. Each is a
     // lowercase substring checked against the raw line.
@@ -1477,6 +1479,7 @@ const startLogging = (logPath, event, srv) => {
 
     return tailLog({
         logPath,
+        since,
         onFile: (filePath) => {
             const startedMsg = `[RSM] "${srv.name}" -- console readout started, tailing ${path.basename(filePath)}`;
             console.log(startedMsg);
@@ -2060,7 +2063,8 @@ function readConfigFiles (game, installDir) {
     const fileContentsMap = {};
     const configFiles     = [];
     for (const cf of (game.gameFiles && game.gameFiles.configs) || []) {
-        const fullPath = path.join(configDir, cf.file);
+        const overridePath = cf.overrideFile ? path.join(installDir, cf.overrideFile) : '';
+        const fullPath = overridePath && fs.existsSync(overridePath) ? overridePath : path.join(configDir, cf.file);
         const content  = fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : '';
         fileContentsMap[cf.file] = content;
         configFiles.push({ label: cf.label, filePath: fullPath, content });

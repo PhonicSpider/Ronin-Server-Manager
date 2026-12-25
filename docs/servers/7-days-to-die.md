@@ -10,7 +10,7 @@
 
 ## ⚠️ Pre-Configuration Steps {: .rsm-header }
 
-1.  **Telnet Activation (optional, for external tools):** Set `TelnetEnabled` to `true` in `serverconfig.xml`, along with `TelnetPort` (default `8081`) and `TelnetPassword`. RSM records these for firewall/reference purposes even though its own commands go through the direct console instead.
+1.  **Telnet:** Keep `TelnetEnabled` set to `true` in `serverconfig.xml` (`TelnetPort` default `8081`). RSM sends every command through it. With `TelnetPassword` left empty the game only accepts connections from the same PC; set one only if something on another machine needs it.
 2.  **File Location:** Locate these paths before starting the RSM Wizard:
     1.  __Server EXE:__ Usually located at `...\7DaysToDieServer.exe`, directly in the install root.
     2.  __Working Directory:__ The install root containing `7DaysToDieServer.exe`.
@@ -24,7 +24,7 @@
 | Flag | Function |
 | :--- | :--- |
 | `-configfile="serverconfig.xml"` | Points at your config file. |
-| `-logfile "output_log.txt"` | Log output destination (informational for 7DTD's own use -- RSM reads console via the direct process pipe, not this file). |
+| `-logfile "output_log.txt"` | **Required.** RSM shows this file in the Console tab. |
 | `-quit -batchmode -nographics -dedicated` | Standard headless dedicated-server flags. |
 
 RSM's config editor can parse an existing `serverconfig.xml` and auto-fill the Telnet port/password when adding an existing install.
@@ -41,7 +41,8 @@ RSM's config editor can parse an existing `serverconfig.xml` and auto-fill the T
 
 ## 🔍 Troubleshooting {: .rsm-header }
 
-* **Console is empty:** Confirm the server isn't opening its own separate console window instead of writing to the pipe RSM reads -- check that you haven't added flags that force a visible window.
+* **Console is empty:** Confirm `-logfile` is in your Arguments and that the **Log Path** field points to the same file.
+* **Server quits shortly after starting with `Failed initializing cross platform user: NoLoginTicket`:** Epic's online service refused this PC's sign-in. Turning crossplay off gets the server running: in `platform.cfg`, next to the server EXE, change `crossplatform=EOS` to `crossplatform=`. Console and Epic players cannot join while it is off, and Steam updates may restore the line.
 * **Player count never updates:** RSM's parser looks for a line containing "in the game" in the console output -- confirm `listplayers` is producing normal output (check the Console tab after a manual "List Players" Quick Action) and that nothing is suppressing console output for this server.
 * **Save/shutdown seems to hang:** 7 Days to Die can take a while to write its save on a large map -- give it time before assuming it's frozen.
 

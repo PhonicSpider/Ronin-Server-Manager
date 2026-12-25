@@ -6,7 +6,9 @@ export const satisfactory = {
     },
     forge: {
         appId: '1690800',
-        relExe: 'FactoryServer.exe',
+        // FactoryServer.exe is a windowless launcher that cannot be sent Ctrl+C,
+        // so RSM starts the console server it would have started.
+        relExe: 'Engine\\Binaries\\Win64\\FactoryServer-Win64-Shipping-Cmd.exe',
     },
     backend: {
         category: 'POWERSHELL_BRIDGE',
@@ -19,24 +21,24 @@ export const satisfactory = {
         // Not yet verified against a real log file -- add patterns here once
         // someone's actually run this server and seen what's noisy.
         logNoisePatterns: [],
-        // No verified graceful-stop route for this game yet, so RSM closes the
-        // process directly. See ServerTemplate.js for the supported transports.
-        gracefulStop: null,
+        // No remote console: Ctrl+C is how the server is told to save and quit.
+        gracefulStop: { transport: 'ctrl-c', timeoutSeconds: 90 },
     },
-    label: 'SERVER EXECUTABLE (FactoryServer.exe)',
+    label: 'SERVER EXECUTABLE (FactoryServer-Win64-Shipping-Cmd.exe)',
     blocks: {
         path: 'block',
         workingDir: 'block',
         args: 'block',
-        log: 'none',
+        log: 'block',
         port: 'block',
         portPass: 'block',
     },
     defaults: {
         newName: 'e.g. Satisfactory - Factory Alpha',
-        exePath: '...\\FactoryServer.exe',
+        exePath: '...\\Engine\\Binaries\\Win64\\FactoryServer-Win64-Shipping-Cmd.exe',
         workingDir: 'C:\\Servers\\Satisfactory',
-        customArgs: '-log -unattended -Port=7777',
+        logPath: '...\\FactoryGame\\Saved\\Logs\\FactoryGame.log',
+        customArgs: 'FactoryGame -log -unattended -Port=7777',
         // The HTTPS API runs on the SAME port as the game (7777 by default),
         // not a separate manager port -- confirmed against the official
         // Satisfactory wiki. A prior version of this config incorrectly used
@@ -45,6 +47,7 @@ export const satisfactory = {
         portPass: 'Admin/Client Password',
     },
     varInputs: {
+        logPath: 'placeholder',
         newName: 'placeholder',
         exePath: 'placeholder',
         workingDir: 'placeholder',
@@ -58,4 +61,12 @@ export const satisfactory = {
         { id: 'reliable', label: 'Reliable Messaging', default: 8888, tcp: true, udp: false, description: 'Required since Satisfactory 1.0 (replaces the old 15000 beacon port)' },
     ],
     quickActions: [],
+    parseForRsm(fileContentsMap, { installDir }) {
+        return {
+            args: '',
+            apiPort: '',
+            apiPass: '',
+            logPath: installDir ? `${installDir}\\FactoryGame\\Saved\\Logs\\FactoryGame.log` : '',
+        };
+    },
 };

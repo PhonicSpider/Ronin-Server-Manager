@@ -12,8 +12,12 @@ export const sevenDaysToDie = {
         // commands over its telnet console and tails the log file.
         category: 'POWERSHELL_BRIDGE',
         playerListCommand: 'listplayers',
-        // Not verified against a real log yet.
-        logNoisePatterns: [],
+        // RSM connects once for every command and player count; each visit is
+        // logged several times over.
+        logNoisePatterns: [
+            'telnet connection from', 'telnet connection closed', 'thread telnetclient_',
+            'connection closed by host in telnetclient_', "executing command 'listplayers' by telnet",
+        ],
         // How RSM asks this game to save and quit before closing the process.
         // "shutdown" is the clean stop command.
         gracefulStop: { transport: 'telnet', commands: ['saveworld', 'shutdown'], timeoutSeconds: 60 },

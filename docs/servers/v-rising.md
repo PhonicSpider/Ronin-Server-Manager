@@ -13,7 +13,7 @@
 V Rising needs explicit flags to enable both logging and RCON -- neither is on by default.
 
 1.  **Enable Logging:** V Rising does **not** write a log file unless told to. Add `-logFile ".\logs\VRisingServer.log"` to your Arguments (RSM's preset includes this by default). Without it, the Console tab in RSM will stay empty even while the server runs fine.
-2.  **RCON Activation:** Add `-rconEnabled -rconPort 25575` to your Arguments, or set it directly in `ServerHostSettings.json` under the `Rcon` section:
+2.  **RCON Activation:** Add `-rconEnabled true -rconPort 25575` to your Arguments, or set it directly in `ServerHostSettings.json` under the `Rcon` section:
     ```json
     "Rcon": {
       "Enabled": true,
@@ -21,11 +21,11 @@ V Rising needs explicit flags to enable both logging and RCON -- neither is on b
       "Password": "YourPasswordHere"
     }
     ```
-3.  **Firewall Rules:** Ensure your RCON Port (default `25575`) is open in your Windows Firewall.
+3.  **Firewall Rules:** RSM reaches the RCON port (default `25575`) on this computer only, so leave it closed to the network.
 4.  **File Location:** Locate these paths before starting the RSM Wizard:
     1.  __Server EXE:__ Usually located at `...\VRisingServer.exe`, directly in the install root.
     2.  __Working Directory:__ The install root containing `VRisingServer.exe` and `VRisingServer_Data`.
-    3.  __Config Files:__ `ServerHostSettings.json` and `ServerGameSettings.json`, under `VRisingServer_Data\StreamingAssets\Settings`.
+    3.  __Config Files:__ `ServerHostSettings.json` and `ServerGameSettings.json`. The game ships defaults in `VRisingServer_Data\StreamingAssets\Settings` and says not to edit them: a copy in the data folder's `Settings` folder wins, and RSM's config editor uses that copy.
     4.  __Log File:__ Wherever you pointed `-logFile` -- RSM's preset uses `logs\VRisingServer.log` inside the install directory.
     5.  __RCON Port:__ Default is `25575`, set via `Rcon.Port` in `ServerHostSettings.json`.
     6.  __RCON Password:__ The password set via `Rcon.Password` in the same section.
@@ -39,8 +39,8 @@ When using the V Rising preset in RSM, your **Arguments** field should look simi
 | Flag | Function |
 | :--- | :--- |
 | `-persistentDataPath "..."` | Where save data is stored. RSM fills this with the install directory. |
-| `-serverPort 9876` | The game connection port. |
-| `-rconEnabled` | **Required for RCON.** Off by default. |
+| `-gamePort 9876` | The game connection port. |
+| `-rconEnabled true` | **Required for RCON.** Off by default. |
 | `-rconPort 25575` | Defines the RCON port. |
 | `-logFile "...\logs\VRisingServer.log"` | **Required for console output.** V Rising writes nothing to disk without this. |
 
@@ -54,7 +54,7 @@ RSM's config editor can parse an existing `ServerHostSettings.json` and auto-fil
 2.  **Fill Fields:** Paste your `VRisingServer.exe` path. RSM will attempt to auto-fill the Working Directory for you.
 3.  **Verify RCON:** Double-check that the `RCON Port` and `RCON Password` in RSM match `ServerHostSettings.json`'s `Rcon` section.
 4.  **Set the Log Path:** Point RSM at `...\logs\VRisingServer.log` (a specific file, not a folder -- V Rising logs to one file per the `-logFile` argument). If you're adding an existing install with config already parsed, RSM auto-fills this for you.
-5.  **Save & Start:** Once saved, hit **Start**.
+5.  **Save & Start:** Once saved, hit **Start**. **Stop** sends `shutdown 1` over RCON, so the server saves and closes about a minute later.
 
 ---
 

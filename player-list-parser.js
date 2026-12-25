@@ -26,6 +26,10 @@ function parsePlayerListOutput(outputText) {
         return { online: Number(minecraftMatch[1]), max: Number(minecraftMatch[2]), players };
     }
 
+    // Source engine "status": "players : 0 humans, 0 bots (16 max)"
+    const sourceMatch = text.match(/^players\s*:\s*(\d+) humans?, \d+ bots? \((\d+)/im);
+    if (sourceMatch) return { online: Number(sourceMatch[1]), max: Number(sourceMatch[2]) || null, players: [] };
+
     const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 
     // ARK-style numbered list: "1. PlayerName, 76561198000000000"
@@ -54,6 +58,9 @@ function parsePlayerListOutput(outputText) {
         });
         return { online: players.length, max: null, players };
     }
+
+    // Conan and Soulmask print only the column headings when nobody is on.
+    if (/^(idx|\|\s*account)\s*\|/i.test(lines[0]) && lines.length === 1) return { online: 0, max: null, players: [] };
 
     if (NO_PLAYERS_PATTERN.test(text)) return { online: 0, max: null, players: [] };
 

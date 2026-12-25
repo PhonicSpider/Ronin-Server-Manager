@@ -45,7 +45,7 @@ Before adding the server to RSM, you must perform a "Clean Boot" to stage the en
 -   :material-text-box-search-outline: __Log Path__
 
     ---
-    Usually the same as the Instance folder. RSM reads the latest `.log` file here to mirror the console.
+    Usually the same as the Instance folder, and the wizard fills it in. RSM reads the latest `.log` file here to mirror the console.
 
     ![Adding Log Folder - glow](../assets/images/se-steps/se-files-needed-logs.png)
 

@@ -10,12 +10,14 @@
 
 ## ⚠️ Pre-Configuration Steps {: .rsm-header }
 
-1.  **Configure via JSON, not Arguments:** Server name, password, port, and max players are all set inside `enshrouded_server.json`. RSM's Arguments field is intentionally hidden for this game since there's nothing to put there.
+1.  **Configure via JSON, not Arguments:** The server name, query port and player slots are set in `enshrouded_server.json`. Join passwords are set per role under `userGroups`. RSM's Arguments field is hidden for this game.
 2.  **File Location:** Locate these before starting the RSM Wizard:
     1.  __Server EXE:__ Usually located at `...\enshrouded_server.exe`, directly in the install root.
     2.  __Working Directory:__ The install root containing `enshrouded_server.exe`.
     3.  __Config File:__ `enshrouded_server.json`, directly in the install root.
-3.  **First Run Required:** Like most Unreal-family servers, `enshrouded_server.json` may not exist with real values until the server has been run at least once. If **Edit Config** looks empty or unexpected right after installing, start the server once first.
+    4.  __Log Folder:__ `...\logs` (RSM fills this in and follows it in the console).
+3.  **First Run Required:** `enshrouded_server.json` is created the first time the server runs. Start it once, stop it, then set your passwords.
+4.  **Port:** Players connect through the query port (default `15637`, UDP). Older guides that mention port `15636` are out of date.
 
 ---
 
@@ -23,7 +25,9 @@
 
 1.  **Open Manager:** Click **Add Server** and select the **Enshrouded** card.
 2.  **Fill Fields:** Paste your `enshrouded_server.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Review the Config Tab:** Check `enshrouded_server.json` for the game port and password RSM auto-detected.
+3.  **Review the Config Tab:** Check `enshrouded_server.json` for the query port and the role passwords.
+
+**Stop** sends Ctrl+C, so the server saves the world before it exits.
 4.  **Save & Start:** Once saved, hit **Start**.
 
 ---

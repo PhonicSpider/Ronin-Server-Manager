@@ -17,16 +17,16 @@ export const soulmask = {
         // Not yet verified against a real log file -- add patterns here once
         // someone's actually run this server and seen what's noisy.
         logNoisePatterns: [],
-        // No verified graceful-stop route for this game yet, so RSM closes the
-        // process directly. See ServerTemplate.js for the supported transports.
-        gracefulStop: null,
+        // Command names come from the server's own "help". The number is the
+        // countdown in seconds; exit takes about another minute.
+        gracefulStop: { transport: 'rcon', commands: ['SaveAndExit 5'], timeoutSeconds: 120 },
     },
     label: 'SERVER EXECUTABLE (WSServer-Win64-Shipping.exe)',
     blocks: {
         path: 'block',
         workingDir: 'block',
         args: 'block',
-        log: 'none',
+        log: 'block',
         port: 'block',
         portPass: 'block',
     },
@@ -36,11 +36,13 @@ export const soulmask = {
         workingDir: 'C:\\Servers\\Soulmask',
         // -rconpsw/-rconaddr/-rconport enable RCON -- confirmed launch-flag
         // syntax (Soulmask uses flags, not a config-file section, for RCON).
+        logPath: '...\\WS\\Saved\\Logs\\WS.log',
         customArgs: 'Level01_Main -server -log -UTF8Output -SteamServerName="Soulmask Server" -MaxPlayers=40 -Port=8777 -QueryPort=27015 -adminpsw="changeme" -rconpsw="changeme" -rconaddr=127.0.0.1 -rconport=19000',
         portId: 'RCON Port',
         portPass: 'RCON Password',
     },
     varInputs: {
+        logPath: 'placeholder',
         newName: 'placeholder',
         exePath: 'placeholder',
         workingDir: 'placeholder',
@@ -55,5 +57,14 @@ export const soulmask = {
     ],
     quickActions: [
         { label: 'List Players', command: 'List_OnlinePlayers' },
+        { label: 'Save World',   command: 'SaveWorld 1' },
     ],
+    parseForRsm(fileContentsMap, { installDir }) {
+        return {
+            args: '',
+            apiPort: '',
+            apiPass: '',
+            logPath: installDir ? `${installDir}\\WS\\Saved\\Logs\\WS.log` : '',
+        };
+    },
 };

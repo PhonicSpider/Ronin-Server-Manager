@@ -55,3 +55,39 @@ test('does not split a line that arrives in two writes', async () => {
     tail.handle.stop();
     assert.strictEqual(tail.text(), 'half line\n');
 });
+
+test('a fresh start skips what an earlier run left in the log', async (t) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-tail-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const logPath = path.join(directory, 'server.log');
+    fs.writeFileSync(logPath, 'old run: Startup Completed\n');
+    const earlier = new Date(Date.now() - 60000);
+    fs.utimesSync(logPath, earlier, earlier);
+
+    let text = '';
+    const tail = tailLog({ logPath, since: Date.now() - 1000, intervalMilliseconds: 20, onText: (chunk) => { text += chunk; } });
+    t.after(() => tail.stop());
+    fs.appendFileSync(logPath, 'new run\n');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    assert.strictEqual(text, 'new run\n');
+});
+
+// ARK writes side logs into the same folder, so a folder path flips between files.
+test('switching back to an earlier file does not replay it', async (t) => {
+    const folder = temporaryFolder();
+    t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+    const main = path.join(folder, 'main.log');
+    const side = path.join(folder, 'side.log');
+    fs.writeFileSync(main, 'one\n');
+    const tail = collect(folder);
+    t.after(() => tail.handle.stop());
+    await wait(60);
+    fs.writeFileSync(side, 'two\n');
+    fs.utimesSync(side, new Date(Date.now() + 5000), new Date(Date.now() + 5000));
+    await wait(80);
+    fs.appendFileSync(main, 'three\n');
+    fs.utimesSync(main, new Date(Date.now() + 10000), new Date(Date.now() + 10000));
+    await wait(80);
+    assert.strictEqual(tail.text(), 'one\ntwo\nthree\n');
+});

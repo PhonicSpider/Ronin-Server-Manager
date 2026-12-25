@@ -17,9 +17,8 @@ export const valheim = {
         // Not yet verified against a real log file -- add patterns here once
         // someone's actually run this server and seen what's noisy.
         logNoisePatterns: [],
-        // No verified graceful-stop route for this game yet, so RSM closes the
-        // process directly. See ServerTemplate.js for the supported transports.
-        gracefulStop: null,
+        // The official dedicated server guide says to close it with Ctrl+C.
+        gracefulStop: { transport: 'ctrl-c', timeoutSeconds: 120 },
     },
     label: 'SERVER EXECUTABLE (valheim_server.exe)',
     blocks: {
@@ -52,4 +51,8 @@ export const valheim = {
         { id: 'gameb', label: 'Game Port + 2', default: 2458, tcp: false, udp: true, description: 'Required by Valheim' },
     ],
     quickActions: [],
+    parseForRsm(fileContentsMap, { installDir }) {
+        // Matches the -logFile argument in the default arguments above.
+        return { args: '', apiPort: '', apiPass: '', logPath: installDir ? `${installDir}\\logs\\valheim_server.log` : '' };
+    },
 };

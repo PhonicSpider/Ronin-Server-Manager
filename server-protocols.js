@@ -14,7 +14,9 @@ const path = require('path');
 const https = require('https');
 const axios = require('axios');
 const WebSocket = require('ws');
+const net = require('net');
 const { Rcon } = require('rcon-client');
+const { sendCtrlC } = require('./console-signal');
 
 const { parsePortNumber } = require('./powershell-safety');
 const { parsePlayerListOutput } = require('./player-list-parser');
@@ -23,6 +25,8 @@ const { sendTelnetCommand } = require('./telnet-client');
 
 const LOOPBACK_HOST = '127.0.0.1';
 const DEFAULT_TIMEOUT_MILLISECONDS = 3000;
+// Commands a person types can take far longer than a status query (a world save).
+const COMMAND_TIMEOUT_MILLISECONDS = 30000;
 
 function requirePort(rawPort, label) {
     const port = parsePortNumber(rawPort);
@@ -32,9 +36,50 @@ function requirePort(rawPort, label) {
 
 // ── Source RCON (ARK, Conan Exiles, Project Zomboid, Soulmask, ...) ───────────
 
+const MAXIMUM_RCON_PACKET_BYTES = 64 * 1024;
+
+// Conan Exiles answers every Source RCON packet with id 0, so rcon-client never
+// matches a reply and times out. It sends one reply per request, so this takes
+// the next packet as the answer. Confirmed against a real server.
+function sendConanRconCommand(port, password, command, timeoutMilliseconds) {
+    const packet = (type, body) => {
+        const data = Buffer.from(body, 'utf8');
+        const buffer = Buffer.alloc(14 + data.length);
+        buffer.writeInt32LE(10 + data.length, 0);
+        buffer.writeInt32LE(type, 8);
+        data.copy(buffer, 12);
+        return buffer;
+    };
+    return new Promise((resolve, reject) => {
+        let received = Buffer.alloc(0);
+        let authenticated = false;
+        const socket = net.connect(port, LOOPBACK_HOST, () => socket.write(packet(3, password)));
+        const finish = (settle, value) => { clearTimeout(timer); socket.destroy(); settle(value); };
+        const timer = setTimeout(() => finish(reject, new Error('RCON timed out.')), timeoutMilliseconds);
+        socket.on('data', (chunk) => {
+            received = Buffer.concat([received, chunk]);
+            while (received.length >= 4) {
+                const length = received.readInt32LE(0);
+                if (length < 10 || length > MAXIMUM_RCON_PACKET_BYTES) return finish(reject, new Error('RCON sent a malformed packet.'));
+                if (received.length < 4 + length) return;
+                const id = received.readInt32LE(4);
+                const body = received.subarray(12, 4 + length - 2).toString('utf8');
+                received = received.subarray(4 + length);
+                if (authenticated) return finish(resolve, body);
+                if (id === -1) return finish(reject, new Error('RCON password was refused.'));
+                authenticated = true;
+                socket.write(packet(2, command));
+            }
+        });
+        socket.on('error', (error) => finish(reject, error));
+        socket.on('close', () => finish(reject, new Error('Connection closed')));
+    });
+}
+
 async function sendSourceRconCommand(server, command, timeoutMilliseconds = DEFAULT_TIMEOUT_MILLISECONDS) {
     const port = requirePort(server.apiPort, 'RCON');
     if (!server.apiPass) throw new Error('RCON password is required.');
+    if (server.type === 'conan-exiles') return sendConanRconCommand(port, server.apiPass, command, timeoutMilliseconds);
     const rconConnection = await Rcon.connect({ host: LOOPBACK_HOST, port, password: server.apiPass, timeout: timeoutMilliseconds });
     try {
         return await rconConnection.send(command);
@@ -89,13 +134,18 @@ function sendRustWebRconCommand(port, password, command, { timeoutMilliseconds =
 
 // ── 7 Days to Die telnet console ──────────────────────────────────────────────
 
-function sendSevenDaysCommand(server, command) {
-    return sendTelnetCommand({
+// A reply also carries the end of the greeting and the server's own log lines,
+// which the log tail already shows.
+const SEVEN_DAYS_CHATTER = /^(session\.|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d [\d.]+ (INF|WRN|ERR|EXC) .*)?$/;
+
+async function sendSevenDaysCommand(server, command) {
+    const reply = await sendTelnetCommand({
         port: requirePort(server.apiPort || 8081, 'Telnet'),
         password: server.apiPass || '',
         command,
         until: command === 'listplayers' ? /Total of \d+ in the game/ : null,
     });
+    return reply.split(/\r?\n/).filter((line) => !SEVEN_DAYS_CHATTER.test(line.trim())).join('\n');
 }
 
 // ── Palworld REST API (HTTP Basic, fixed user "admin") ────────────────────────
@@ -361,7 +411,7 @@ async function sendNetworkCommand(server, command) {
         if (!server.apiPass) throw new Error('WebRCON password is required.');
         return sendRustWebRconCommand(port, server.apiPass, command);
     }
-    return sendSourceRconCommand(server, command);
+    return sendSourceRconCommand(server, command, COMMAND_TIMEOUT_MILLISECONDS);
 }
 
 // ── Graceful stop ─────────────────────────────────────────────────────────────
@@ -380,7 +430,8 @@ function wait(milliseconds) {
 //   rcon     -- Source RCON            webrcon -- Rust WebRCON
 //   palworld-rest -- save, then graceful shutdown with a short countdown
 //   vrage-remote  -- Space Engineers DELETE /v1/server
-async function requestGracefulStop(server, plan, { standardInput = null } = {}) {
+//   ctrl-c        -- Ctrl+C to the server's own console (needs `pid`)
+async function requestGracefulStop(server, plan, { standardInput = null, pid = null } = {}) {
     const commands = plan.commands || [];
 
     switch (plan.transport) {
@@ -426,6 +477,10 @@ async function requestGracefulStop(server, plan, { standardInput = null } = {}) 
         case 'palworld-rest': {
             await palworldRequest(server, 'post', '/save');
             await palworldRequest(server, 'post', '/shutdown', { waittime: 5, message: 'Server is shutting down (Ronin Server Manager).' });
+            return true;
+        }
+        case 'ctrl-c': {
+            await sendCtrlC(Number(pid));
             return true;
         }
         case 'vrage-remote': {

@@ -18,15 +18,16 @@ export const vRising = {
         // Not yet verified against a real log file -- add patterns here once
         // someone's actually run this server and seen what's noisy.
         logNoisePatterns: [],
-        // No verified graceful-stop route for this game yet, so RSM closes the
-        // process directly. See ServerTemplate.js for the supported transports.
-        gracefulStop: null,
+        // There is no save command: "shutdown <minutes> <message>" saves and exits.
+        // Killing the process loses everything since the last autosave.
+        gracefulStop: { transport: 'rcon', commands: ['shutdown 1 Server is shutting down'], timeoutSeconds: 150 },
     },
     gameFiles: {
         configPath: 'VRisingServer_Data\\StreamingAssets\\Settings',
         configs: [
-            { label: 'ServerHostSettings.json',  file: 'ServerHostSettings.json' },
-            { label: 'ServerGameSettings.json',  file: 'ServerGameSettings.json' },
+            // The game's guide says not to edit the shipped defaults: a copy in <data folder>\Settings wins.
+            { label: 'ServerHostSettings.json',  file: 'ServerHostSettings.json', overrideFile: 'Settings\\ServerHostSettings.json' },
+            { label: 'ServerGameSettings.json',  file: 'ServerGameSettings.json', overrideFile: 'Settings\\ServerGameSettings.json' },
         ],
     },
     label: 'SERVER EXECUTABLE (VRisingServer.exe)',
@@ -44,7 +45,7 @@ export const vRising = {
         workingDir: 'C:\\Servers\\VRising',
         // -logFile is required -- V Rising does not write a log file at all
         // unless explicitly told to (unlike Ark/Conan, which log by default).
-        customArgs: '-persistentDataPath "." -serverPort 9876 -rconEnabled -rconPort 25575 -logFile ".\\logs\\VRisingServer.log"',
+        customArgs: '-persistentDataPath "." -gamePort 9876 -rconEnabled true -rconPort 25575 -logFile ".\\logs\\VRisingServer.log"',
         logPath: 'C:\\Path\\To\\VRising\\logs\\VRisingServer.log',
         portId: 'RCON Port',
         portPass: 'RCON Password',
@@ -67,14 +68,14 @@ export const vRising = {
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['ServerHostSettings.json'] || '{}';
         let cfg = {};
-        try { cfg = JSON.parse(content); } catch {}
+        try { cfg = JSON.parse(content.replace(/^\uFEFF/, '')); } catch {}
         const rcon    = cfg.Rcon || {};
         const apiPort = String(rcon.Port     || 25575);
         const apiPass = String(rcon.Password || '');
         const gamePort = String(cfg.Port     || 9876);
         const logPath = installDir ? `${installDir}\\logs\\VRisingServer.log` : '';
         return {
-            args: `-persistentDataPath "${installDir}" -serverPort ${gamePort} -rconEnabled -rconPort ${apiPort} -logFile "${logPath}"`,
+            args: `-persistentDataPath "${installDir}" -gamePort ${gamePort} -rconEnabled true -rconPort ${apiPort} -logFile "${logPath}"`,
             apiPort,
             apiPass,
             logPath,

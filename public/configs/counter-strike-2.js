@@ -1,0 +1,71 @@
+// Counter-Strike 2 dedicated server. Steam app 730 ships the server inside the game files.
+export const counterStrike2 = {
+    meta: {
+        displayName: 'Counter-Strike 2',
+        icon: '🎯',
+    },
+    forge: {
+        appId: '730',
+        relExe: 'game\\bin\\win64\\cs2.exe',
+    },
+    backend: {
+        category: 'POWERSHELL_BRIDGE',
+        // Sent over Source RCON; needs -usercon and rcon_password in server.cfg.
+        playerListCommand: 'status',
+        // "status" (sent for every player count) lists each loaded map chunk.
+        logNoisePatterns: ['loaded spawngroup('],
+        gracefulStop: { transport: 'rcon', commands: ['quit'], timeoutSeconds: 60 },
+    },
+    gameFiles: {
+        configPath: 'game\\csgo\\cfg',
+        configs: [
+            { label: 'server.cfg', file: 'server.cfg' },
+        ],
+    },
+    label: 'SERVER EXECUTABLE (cs2.exe)',
+    blocks: {
+        path: 'block',
+        workingDir: 'block',
+        args: 'block',
+        log: 'block',
+        port: 'block',
+        portPass: 'block',
+    },
+    defaults: {
+        newName: 'e.g. Counter-Strike 2 - Dust II',
+        exePath: '...\\game\\bin\\win64\\cs2.exe',
+        workingDir: 'C:\\Servers\\CounterStrike2',
+        // +ip 0.0.0.0 lets RSM reach RCON on 127.0.0.1.
+        // A public server also needs +sv_setsteamaccount <token> (Steam game server account).
+        customArgs: '-dedicated -console -condebug -usercon +ip 0.0.0.0 -port 27015 -maxplayers 10 +game_type 0 +game_mode 1 +map de_dust2',
+        logPath: '...\\game\\csgo\\console.log',
+        portId: 'RCON Port',
+        portPass: 'RCON Password',
+    },
+    varInputs: {
+        newName: 'placeholder',
+        exePath: 'placeholder',
+        workingDir: 'placeholder',
+        customArgs: 'value',
+        logPath: 'placeholder',
+        portId: 'placeholder',
+        portPass: 'placeholder',
+    },
+    firewallPorts: [
+        { id: 'game', label: 'Game Port', default: 27015, tcp: false, udp: true, description: 'Player connections and server browser' },
+        { id: 'rcon', label: 'RCON', default: 27015, tcp: false, udp: false, description: 'Admin console (RCON, TCP) -- closed by default -- RSM reaches it over localhost' },
+    ],
+    quickActions: [
+        { label: 'List Players', command: 'status' },
+    ],
+    parseForRsm(fileContentsMap, { installDir }) {
+        const content = fileContentsMap['server.cfg'] || '';
+        const password = content.match(/^\s*rcon_password\s+"?([^"\r\n]*)"?/m);
+        return {
+            args: '',
+            apiPort: '27015',
+            apiPass: password ? password[1].trim() : '',
+            logPath: installDir ? `${installDir}\\game\\csgo\\console.log` : '',
+        };
+    },
+};

@@ -37,11 +37,11 @@ export const arkSurvivalAscended = {
         newName: 'e.g. ARK ASA - The Island',
         exePath: '...\\ShooterGame\\Binaries\\Win64\\ArkAscendedServer.exe',
         workingDir: 'C:\\Servers\\ARK-ASA',
-        customArgs: 'TheIsland_WP?listen?RCONEnabled=True?RCONPort=27020?ServerAdminPassword=changeme -server -log',
+        customArgs: 'TheIsland_WP?listen?RCONEnabled=True?RCONPort=27020?ServerAdminPassword=changeme -server -log -forcelogflush',
         // -log (already in customArgs above) writes here -- required for RSM's
         // PowerShell-bridge log tailing to show any console output at all.
         // Same Saved-folder convention as Ark: Survival Evolved.
-        logPath: 'C:\\Path\\To\\ShooterGame\\Saved\\Logs',
+        logPath: 'C:\\Path\\To\\ShooterGame\\Saved\\Logs\\ShooterGame.log',
         portId: 'RCON Port',
         portPass: 'Admin Password',
     },
@@ -75,12 +75,12 @@ export const arkSurvivalAscended = {
         const apiPass = parseIni('ServerSettings', 'ServerAdminPassword') || '';
         const apiPort = parseIni('ServerSettings', 'RCONPort') || '27020';
         return {
-            args: `TheIsland_WP?listen?RCONEnabled=True?RCONPort=${apiPort}?ServerAdminPassword=${apiPass} -server -log`,
+            args: `TheIsland_WP?listen?RCONEnabled=True?RCONPort=${apiPort}?ServerAdminPassword=${apiPass} -server -log -forcelogflush`,
             apiPort,
             apiPass,
             // -log writes here. Auto-filled since the path is fixed relative to
             // the install dir -- won't exist until the server has run once.
-            logPath: installDir ? `${installDir}\\ShooterGame\\Saved\\Logs` : '',
+            logPath: installDir ? `${installDir}\\ShooterGame\\Saved\\Logs\\ShooterGame.log` : '',
         };
     },
 };

@@ -7,7 +7,7 @@ export const projectZomboid = {
     },
     forge: {
         appId: '380870',
-        relExe: 'StartServer64.bat',
+        relExe: 'jre64\\bin\\java.exe',
     },
     backend: {
         category: 'DIRECT_CONSOLE',
@@ -25,10 +25,11 @@ export const projectZomboid = {
         // config-schema consistency.
         logNoisePatterns: [],
         // How RSM asks this game to save and quit before closing the process.
-        // "quit" saves and shuts the server down.
-        gracefulStop: { transport: 'stdin', commands: ['save', 'quit'], timeoutSeconds: 60 },
+        // "quit" saves and shuts the server down. Java can then linger after
+        // "Server exited", so the wait before closing it is short.
+        gracefulStop: { transport: 'stdin', commands: ['save', 'quit'], timeoutSeconds: 30 },
     },
-    label: 'SERVER BATCH FILE (StartServer64.bat)',
+    label: 'JAVA RUNTIME (jre64\\bin\\java.exe)',
     blocks: {
         path: 'block',
         workingDir: 'block',
@@ -39,9 +40,12 @@ export const projectZomboid = {
     },
     defaults: {
         newName: 'e.g. Project Zomboid - Knox County',
-        exePath: '...\\StartServer64.bat',
+        exePath: '...\\jre64\\bin\\java.exe',
         workingDir: 'C:\\Servers\\ProjectZomboid',
-        customArgs: '-servername "pzserver" -adminpassword "changeme" -port 16261 -rcon.port 27015 -rcon.password "changeme"',
+        // The shipped StartServer64.bat only passes on two arguments (%1 %2), so RSM
+        // starts its bundled Java with the same options instead. -Xmx is the memory limit.
+        // RCON is set up in %USERPROFILE%\\Zomboid\\Server\\<servername>.ini, not here.
+        customArgs: '-Djava.awt.headless=true -Dzomboid.steam=1 -Dzomboid.znetlog=1 -XX:+UseZGC -XX:-CreateCoredumpOnCrash -XX:-OmitStackTraceInFastThrow -Xms4g -Xmx8g -Djava.library.path=natives/ -cp java/;java/projectzomboid.jar zombie.network.GameServer -servername "pzserver" -adminpassword "changeme" -port 16261',
         portId: 'RCON Port',
         portPass: 'RCON Password',
     },

@@ -25,7 +25,7 @@
 | `-name "My Server"` | Server name shown in the server browser. |
 | `-port 2456` | Game port. Valheim also needs the two ports above it (2457, 2458) open. |
 | `-world "Dedicated"` | World save name. |
-| `-password "..."` | Join password (10+ characters, required by Valheim). |
+| `-password "..."` | Join password (at least 5 characters, required by Valheim). |
 | `-public 1` | Lists the server in the public browser. Use `0` for private/whitelist-only. |
 | `-logFile "..."` | **Required for console output.** Valheim writes nothing to disk without this. |
 
@@ -36,7 +36,7 @@
 1.  **Open Manager:** Click **Add Server** and select the **Valheim** card.
 2.  **Fill Fields:** Paste your `valheim_server.exe` path. RSM will attempt to auto-fill the Working Directory for you.
 3.  **Set the Log Path:** Point RSM at your `-logFile` destination.
-4.  **Save & Start:** Once saved, hit **Start**.
+4.  **Save & Start:** Once saved, hit **Start**. **Stop** sends Ctrl+C, the way the official server guide says to close it, so the world is saved.
 
 ---
 

@@ -63,7 +63,12 @@ function requestVrageRemote({ port = DEFAULT_PORT, securityKey, method = 'GET', 
             }
         );
         request.on('timeout', () => request.destroy(new Error('Space Engineers Remote API timed out.')));
-        request.on('error', reject);
+        request.on('error', (error) => {
+            // The dedicated server only opens this port when it runs with admin rights.
+            reject(error.code === 'ECONNREFUSED'
+                ? new Error(`Space Engineers Remote API is not listening on port ${port}. Run the server as administrator (or run AllowRemoteHttp.bat once) and check RemoteApiEnabled.`)
+                : error);
+        });
         if (payloadText !== null) request.write(payloadText);
         request.end();
     });

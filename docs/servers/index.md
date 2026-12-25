@@ -203,6 +203,22 @@ The dedicated **Firewall Manager** view (*🛡️ Firewall Manager* in the sideb
 
     [:octicons-arrow-right-24: View Guide](sons-of-the-forest.md)
 
+-   :material-wrench: **Counter-Strike 2**
+
+    ---
+
+    PowerShell bridge. Source RCON for commands and player count, `server.cfg` editor, and firewall ports (Game 27015 UDP; RCON closed by default).
+
+    [:octicons-arrow-right-24: View Guide](counter-strike-2.md)
+
+-   :material-wrench: **Garry's Mod**
+
+    ---
+
+    PowerShell bridge. Source RCON for commands and player count, `server.cfg` editor, and firewall ports (Game 27015 UDP; RCON closed by default).
+
+    [:octicons-arrow-right-24: View Guide](garrys-mod.md)
+
 -   ![Soulmask](../assets/images/soulmsk-steps/soulmsk-logo.png){: .rsm-card-logo } **Soulmask**
 
     ---
@@ -216,6 +232,14 @@ The dedicated **Firewall Manager** view (*🛡️ Firewall Manager* in the sideb
     Native Windows binary via PowerShell bridge. Headless background launch, HMAC-signed VRage Remote API for Quick Actions and console commands (save, status, players, grids, floating objects, delete/stop, power, chat, kick/ban), player names and a clean save-and-stop, config editor, and firewall ports (Game 27016 UDP, Steam 8766 UDP; API 8080 closed by default).
 
     [:octicons-arrow-right-24: View Guide](space-engineers.md)
+
+-   :material-wrench: **Team Fortress 2**
+
+    ---
+
+    PowerShell bridge. Source RCON for commands and player count, `server.cfg` editor, and firewall ports (Game 27015 UDP; RCON closed by default).
+
+    [:octicons-arrow-right-24: View Guide](team-fortress-2.md)
 
 -   ![Terraria](../assets/images/terraria-steps/trLogo.png){: .rsm-card-logo } **Terraria**
 

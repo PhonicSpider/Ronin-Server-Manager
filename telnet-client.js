@@ -22,10 +22,19 @@ function sendTelnetCommand({ port, password, command, until = null, timeoutMilli
         let quietTimer = null;
         const socket = net.createConnection({ host: '127.0.0.1', port });
 
+        let finished = false;
         const finish = (error) => {
+            if (finished) return;
+            finished = true;
             clearTimeout(quietTimer);
             clearTimeout(deadline);
-            socket.destroy();
+            if (commandSent && socket.writable) {
+                // Leaving politely keeps a network exception out of the game's log.
+                socket.end('exit\r\n');
+                setTimeout(() => socket.destroy(), 1000).unref();
+            } else {
+                socket.destroy();
+            }
             if (error) reject(error); else resolve(reply.trim());
         };
         const deadline = setTimeout(

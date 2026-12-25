@@ -19,7 +19,7 @@ Ascended requires specific launch flags to be active before RSM can communicate 
     1.  __Server EXE:__ Usually located at `...\ShooterGame\Binaries\Win64\ArkAscendedServer.exe`
     2.  __Working Directory:__ The install root containing `ShooterGame`.
     3.  __Config Files:__ `GameUserSettings.ini` and `Game.ini`, under `ShooterGame\Saved\Config\WindowsServer`.
-    4.  __Log Folder:__ `ShooterGame\Saved\Logs`. **Required for console output** -- Ascended is a PowerShell-bridge game, so RSM tails this folder for the log panel rather than reading stdout directly. Without a Log Path set, the Console tab will stay empty even while the server is running fine. Make sure `-log` is in your Arguments (it's included by default in RSM's preset).
+    4.  __Log File:__ `ShooterGame\Saved\Logs\ShooterGame.log`. **Required for console output** -- Ascended is a PowerShell-bridge game, so RSM tails this file for the log panel rather than reading stdout directly. Without a Log Path set, the Console tab will stay empty even while the server is running fine. Make sure `-log` is in your Arguments (it's included by default in RSM's preset).
     5.  __RCON Port:__ Default is `27020`, set via `RCONPort=27020` under `[ServerSettings]` in `GameUserSettings.ini`.
     6.  __Admin Password:__ The password set via `ServerAdminPassword` in the same section.
 
@@ -36,6 +36,7 @@ When using the Ark: Survival Ascended preset in RSM, your **Arguments** field sh
 | `?RCONPort=27020` | Defines the port RSM uses to send commands. |
 | `?ServerAdminPassword=...` | Sets the credentials for RSM to log in. |
 | `-server -log` | Standard dedicated-server flags. |
+| `-forcelogflush` | Writes the log as things happen so the RSM console stays current. |
 
 RSM's config editor can also parse an existing `GameUserSettings.ini` and auto-fill the RCON port and admin password when you add an existing install rather than a fresh one.
 
@@ -46,15 +47,15 @@ RSM's config editor can also parse an existing `GameUserSettings.ini` and auto-f
 1.  **Open Manager:** Click **Add Server** and select the **Ark: Survival Ascended** card.
 2.  **Fill Fields:** Paste your `ArkAscendedServer.exe` path. RSM will attempt to auto-fill the Working Directory for you.
 3.  **Verify RCON:** Double-check that the `RCON Port` and `Admin Password` in RSM match `GameUserSettings.ini`.
-4.  **Set the Log Path:** Point RSM at `...\ShooterGame\Saved\Logs`. If you're adding an existing install with the config files already parsed, RSM auto-fills this for you; for a fresh install via the wizard, it's pre-filled based on the install location.
+4.  **Set the Log Path:** Point RSM at `...\ShooterGame\Saved\Logs\ShooterGame.log`, not the folder: ARK writes other logs there and the console would jump between them. If you're adding an existing install with the config files already parsed, RSM auto-fills this for you; for a fresh install via the wizard, it's pre-filled based on the install location.
 5.  **Save & Start:** Once saved, hit **Start**.
-    * *Note: Ascended servers can take a minute or more to finish loading on first start. If Quick Actions or the player count don't respond right away, give it time before assuming something's wrong. The Logs folder also won't exist until the server has run once -- the console will stay empty on the very first launch until it's created.*
+    * *Note: Ascended takes a few minutes to load. Commands time out until the console shows "advertising for join". The Logs folder also won't exist until the server has run once.*
 
 ---
 
 ## 🔍 Troubleshooting {: .rsm-header }
 
-* **Console is empty:** Confirm `-log` is in your Arguments (included by default in RSM's preset) and that the **Log Path** field points to `ShooterGame\Saved\Logs`. Ascended is a PowerShell-bridge game -- RSM reads console output from this log folder, not from the process directly.
+* **Console is empty:** Confirm `-log` is in your Arguments (included by default in RSM's preset) and that the **Log Path** field points to `ShooterGame\Saved\Logs\ShooterGame.log`. Ascended is a PowerShell-bridge game -- RSM reads console output from this log file, not from the process directly.
 * **Commands don't work / player count stays blank:** Verify the `Admin Password` in RSM matches `ServerAdminPassword` exactly, and that the RCON port isn't blocked by a firewall or antivirus.
 * **Server won't start:** Confirm the Working Directory points to the folder containing `ShooterGame`, not a subfolder inside it.
 * **Wrong exe selected:** Ascended's server binary is `ArkAscendedServer.exe` -- if you accidentally pointed RSM at `ShooterGameServer.exe` (Evolved's binary) it won't launch correctly even if the path resolves.

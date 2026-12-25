@@ -3,7 +3,10 @@ import { abioticFactor }        from './abiotic-factor.js';
 import { arkSurvivalAscended }  from './ark-survival-ascended.js';
 import { ark }                  from './ark-survival.js';
 import { conanExiles }          from './conan-exiles.js';
+import { counterStrike2 }       from './counter-strike-2.js';
 import { enshrouded }           from './enshrouded.js';
+import { garrysMod }            from './garrys-mod.js';
+import { teamFortress2 }        from './team-fortress-2.js';
 import { minecraft }            from './minecraft.js';
 import { palworld }             from './palworld.js';
 import { projectZomboid }       from './project-zomboid.js';
@@ -26,7 +29,9 @@ export const ServerTypeRegistry = {
     'ark-survival-ascended': arkSurvivalAscended,   // "ARK: Survival Ascended"
     'ark':                   ark,                   // "ARK: Survival Evolved"
     'conan-exiles':          conanExiles,           // "Conan Exiles"
+    'counter-strike-2':      counterStrike2,        // "Counter-Strike 2"
     'enshrouded':            enshrouded,            // "Enshrouded"
+    'garrys-mod':            garrysMod,             // "Garry's Mod"
     'minecraft':             minecraft,             // "Minecraft"
     'palworld':              palworld,              // "Palworld"
     'project-zomboid':       projectZomboid,        // "Project Zomboid"
@@ -35,6 +40,7 @@ export const ServerTypeRegistry = {
     'sons-of-the-forest':    sonsOfTheForest,       // "Sons of the Forest"
     'soulmask':              soulmask,              // "Soulmask"
     'space-engineers':       spaceEngineers,        // "Space Engineers"
+    'team-fortress-2':       teamFortress2,         // "Team Fortress 2"
     'terraria':              terraria,              // "Terraria"
     'v-rising':              vRising,               // "V Rising"
     'valheim':               valheim,               // "Valheim"

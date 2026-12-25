@@ -37,8 +37,8 @@ export const ark = {
         newName: 'e.g. Ark - Island Survival',
         exePath: 'C:\\Servers\\Ark\\ShooterGame\\Binaries\\Win64\\ShooterGameServer.exe',
         workingDir: 'C:\\Servers\\Ark\\ShooterGame',
-        customArgs: 'TheIsland?listen?SessionName=RoninServer -RCONEnabled -RCONPort=27020 -ServerAdminPassword= -NoBattlEye -servergamelog',
-        logPath: 'C:\\Path\\To\\log\\Folder',
+        customArgs: 'TheIsland?listen?SessionName=RoninServer -RCONEnabled -RCONPort=27020 -ServerAdminPassword= -NoBattlEye -servergamelog -forcelogflush',
+        logPath: 'C:\\Path\\To\\ShooterGame\\Saved\\Logs\\ShooterGame.log',
         portId: 'RCON Port',
         portPass: 'RCON Password',
     },
@@ -62,7 +62,7 @@ export const ark = {
         { label: 'Save World',         command: 'SaveWorld' },
         { label: 'Destroy Wild Dinos', command: 'DestroyWildDinos' },
     ],
-    parseForRsm(fileContentsMap) {
+    parseForRsm(fileContentsMap, { installDir } = {}) {
         const content = fileContentsMap['GameUserSettings.ini'] || '';
         function parseIni(section, key) {
             const secM = content.match(new RegExp(`\\[${section}\\]([\\s\\S]*?)(?=\\[|$)`));
@@ -73,10 +73,11 @@ export const ark = {
         const apiPass = parseIni('ServerSettings', 'ServerAdminPassword') || '';
         const apiPort = parseIni('ServerSettings', 'RCONPort')            || '27020';
         return {
-            args: `TheIsland?listen?RCONEnabled=True?RCONPort=${apiPort}?ServerAdminPassword=${apiPass} -server -log`,
+            args: `TheIsland?listen?RCONEnabled=True?RCONPort=${apiPort}?ServerAdminPassword=${apiPass} -server -log -forcelogflush`,
             apiPort,
             apiPass,
-            logPath: '',
+            // -log writes here; -forcelogflush keeps it current (ARK otherwise holds it in memory).
+            logPath: installDir ? `${installDir}\\ShooterGame\\Saved\\Logs\\ShooterGame.log` : '',
         };
     },
 };

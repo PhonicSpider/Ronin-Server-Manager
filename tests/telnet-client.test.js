@@ -56,3 +56,21 @@ test('reports a wrong password', async () => {
 test('refuses a command containing a line break', async () => {
     await assert.rejects(sendTelnetCommand({ port: 1, password: '', command: 'say a\nshutdown' }), /single line/);
 });
+
+// Dropping the socket makes the game log a network exception.
+test('says exit before hanging up', async (t) => {
+    const net = require('node:net');
+    let received = '';
+    const server = net.createServer((socket) => {
+        socket.on('error', () => {});
+        socket.write("Press 'help' to get a list of all commands.\r\n");
+        socket.on('data', (data) => { received += data; if (/gettime/.test(data)) socket.write('Day 1\r\n'); });
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+
+    await require('../telnet-client').sendTelnetCommand({ port: server.address().port, password: '', command: 'gettime' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    assert.strictEqual(received, 'gettime\r\nexit\r\n');
+});

@@ -92,7 +92,8 @@ export const spaceEngineers = {
             args: `-path "${installDir}" -console`,
             apiPort,
             apiPass,
-            logPath: '',
+            // The server writes a new dated log into its data folder on every start.
+            logPath: installDir || '',
         };
     },
 };
