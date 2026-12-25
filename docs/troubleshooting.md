@@ -4,7 +4,7 @@ Find the line that matches what you see. Problems that belong to one game are at
 
 ??? question "I click Launch Server and it goes offline again at once"
     1. Read the **Live Console** and the log on **Network Home**. The last lines usually say why.
-    2. Check you finished step 2 on your game's page (passwords, settings files, a first run).
+    2. Check the settings your game's page lists. If you added the server yourself with the full settings screen, make sure passwords and settings files are in place.
     3. Click the gear next to the server, **Edit Launch Settings**, and check that the program and folder still exist.
     4. Undo recent changes to the arguments. A missing quote mark is enough to stop a server.
     5. Run RSM as Administrator.

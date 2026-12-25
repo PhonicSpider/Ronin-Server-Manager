@@ -5,69 +5,44 @@ This page takes you from nothing to a running 7 Days to Die server. You do not n
 !!! success "Tested"
     Tested on a real server, with crossplay turned off (see "If something goes wrong").
 
-## Step 1: Get the server files
+## Set it up
 
-A game server is a separate program from the game. It runs on your computer and your friends connect to it.
+1. Click **+ Add New Server** at the bottom left.
+2. Choose **Install New Server**, then click **7 Days to Die**.
+3. Fill in the few boxes below, or leave them as they are.
 
-=== "Let RSM download it (easiest)"
+    | Box | What it is |
+    | :--- | :--- |
+    | Server name | The name players see |
+    | Join password | What friends type to join. Leave it empty for no password |
+    | Max players | How many can play at once (starts at 8) |
+    | World | A made-by-hand map or one of the ready-made ones |
 
-    1. Click **+ Add New Server** at the bottom left.
-    2. Choose **Install New Server**.
-    3. Click **7 Days to Die**.
-    4. Type a name for your server, then click **Begin Install**.
-    5. Wait for the progress bar to finish. The next screen is the one in step 3.
+4. Click **Create server**.
 
-    RSM uses SteamCMD, Valve's free download tool (Steam app `294420`). You do not need to own the game or sign in.
+![The setup form for 7 Days to Die](../assets/images/app/quick-7-days-to-die.png){ width="420" }
 
-=== "I already have the files"
+RSM downloads the server (free, no sign-in needed), writes its settings, picks ports that nothing else on your computer is using, opens Windows Firewall (when RSM runs as Administrator) and starts it. **Ready to play** appears when the server is up. The first start can take several minutes. That screen tells you exactly what your friends type to join.
 
-    1. Click **+ Add New Server**, then **Add Existing Files**.
-    2. Click **7 Days to Die**.
-    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+A new server keeps its saves in a `UserData` folder inside the server folder, with crossplay turned off. An existing server keeps both as they were.
 
-The program RSM runs for this game is:
+!!! tip "Already have the server files?"
+    Choose **Add Existing Files** instead, pick the server folder and click **Next**. The same short form appears, filled in from your files where possible.
 
-`7DaysToDieServer.exe`
+??? note "More settings"
+    The **More settings** button on that form shows every start-up argument and port before the server is added. You do not need it to get playing. The program RSM runs for this game is `7DaysToDieServer.exe`.
 
-RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+## Start and stop it
 
-## Step 2: Settings to change before the first start
+Click your server in the list on the left. **Launch Server** starts it and **Shutdown** stops it. The dot next to the name is green while it runs, and the **Live Console** shows what it is saying.
 
-1. Open `serverconfig.xml` (in the server folder, or in the box on the Add screen). Set `ServerName` to the name players should see, and `ServerPassword` if you want only friends to join.
-2. Leave `TelnetEnabled` set to `true`. Telnet is how RSM sends commands to the game. `TelnetPort` is normally `8081`. With `TelnetPassword` empty, only this computer can use it, which is what you want.
+## If friends outside your home cannot join
 
-## Step 3: Check the Add screen
+Friends on your home network only need the Windows Firewall to be open. If the Ready to play screen says it was not, close RSM, right-click it, choose **Run as administrator**, open your server and click **Apply Rules** under **Firewall Ports**.
 
-This screen appears after step 1. Most of it is filled in for you.
+Friends elsewhere also need your router to forward the game ports to this computer. The Ready to play screen lists the numbers for your server. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
-![The Add screen for 7 Days to Die](../assets/images/app/add-7-days-to-die.png){ width="420" }
-
-*The pictured paths are examples. Yours will show your own folders.*
-
-| Box | What to put in it |
-| :--- | :--- |
-| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
-| Launch Arguments | Start-up options. Change only what this page tells you to |
-| Telnet Port | `8081`, the same as `TelnetPort` in `serverconfig.xml` |
-| Telnet Password | Leave empty unless you set `TelnetPassword` |
-| Firewall Ports | Leave as they are |
-
-Click **Add to RSM**. Your server now appears in the list on the left.
-
-## Step 4: Start it
-
-1. Click your server in the list on the left.
-2. Click **Launch Server**.
-3. The console shows the world loading. The first start creates the world and can take several minutes.
-
-The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
-
-## Step 5: Let friends join
-
-Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
-
-1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
-2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+These are the usual ports. A second server gets different ones:
 
 | Port | Number | Type | Forward on router? |
 | :--- | :--- | :--- | :--- |

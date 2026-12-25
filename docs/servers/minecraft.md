@@ -1,71 +1,45 @@
 # Minecraft (Java Edition)
 
-This page takes you from nothing to a running Minecraft (Java Edition) server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
+This page takes you from nothing to a running Minecraft server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
 !!! warning "Partly tested"
     Partly tested: the first start was checked. Commands, player count and shutdown have not been tested on a real server yet.
 
-## Step 1: Get the server files
+## Set it up
 
-A game server is a separate program from the game. It runs on your computer and your friends connect to it.
-
-1. Install Java (version 21 suits current Minecraft).
+1. Install Java (version 21 or newer suits current Minecraft), free from [adoptium.net](https://adoptium.net/).
 2. Make a new folder, for example `C:\Servers\Minecraft`.
 3. Download `server.jar` from the [official Minecraft page](https://www.minecraft.net/en-us/download/server) into that folder.
 4. In RSM, click **+ Add New Server**, **Add Existing Files**, then **Minecraft**.
 5. Type a name, click **Browse** to choose the folder, then **Next**.
+6. Fill in the short form.
 
-The program RSM runs for this game is:
+    | Box | What it is |
+    | :--- | :--- |
+    | Server message | The line shown under your server in the game's list |
+    | Max players | How many can play at once (starts at 20) |
+    | I accept the Minecraft licence | Minecraft will not run a server until you agree to its [licence (EULA)](https://aka.ms/MinecraftEULA). Read it, then tick the box yourself |
 
-`java.exe (from Java) and server.jar`
+Then click **Create server**.
 
-RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+![The setup form for Minecraft](../assets/images/app/quick-minecraft.png){ width="420" }
 
-## Step 2: Settings to change before the first start
+RSM finds Java, writes the settings and your licence answer, picks free ports, opens Windows Firewall (when RSM runs as Administrator) and starts the server. Minecraft has no join password: to limit who can join, type `whitelist on` and `whitelist add PlayerName` in the console.
 
-1. Read the [Minecraft EULA](https://aka.ms/MinecraftEULA). Start the server once; it closes and creates `eula.txt`. If you agree to the EULA, open `eula.txt` and change `eula=false` to `eula=true`.
-2. To change the world name or player limit, click **Edit Config** and edit `server.properties`.
+??? note "More settings"
+    The **More settings** button on that form shows every start-up argument and port before the server is added. The program RSM runs for this game is `java.exe (from Java) and server.jar`.
 
-## Step 3: Check the Add screen
+## Start and stop it
 
-This screen appears after step 1. Most of it is filled in for you.
+Click your server in the list on the left. **Launch Server** starts it and **Shutdown** stops it. The dot next to the name is green while it runs, and the **Live Console** shows what it is saying.
 
-![The Add screen for Minecraft (Java Edition)](../assets/images/app/add-minecraft.png){ width="420" }
+## If friends outside your home cannot join
 
-*The pictured paths are examples. Yours will show your own folders.*
+Friends on your home network only need the Windows Firewall to be open. If the Ready to play screen says it was not, close RSM, right-click it, choose **Run as administrator**, open your server and click **Apply Rules** under **Firewall Ports**.
 
-| Box | What to put in it |
-| :--- | :--- |
-| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
-| Launch Arguments | Start-up options. Change only what this page tells you to |
-| Executable Path | The `java.exe` from your Java install, for example `C:\Program Files\Java\jdk-21\bin\java.exe`. Not the `.jar` file |
-| Firewall Ports | Leave as they are |
+Friends elsewhere also need your router to forward the game ports to this computer. The Ready to play screen lists the numbers for your server. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
-The arguments worth knowing:
-
-| Argument | Meaning |
-| :--- | :--- |
-| `-Xmx4G` | The most memory the server may use (4 GB here) |
-| `-Xms4G` | Memory reserved at start |
-| `-jar server.jar` | The server file. Change the name if yours differs |
-| `nogui` | Keep this. Without it the console stays empty |
-
-Click **Add to RSM**. Your server now appears in the list on the left.
-
-## Step 4: Start it
-
-1. Click your server in the list on the left.
-2. Click **Launch Server**.
-3. The console says `Done` followed by a time.
-
-The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
-
-## Step 5: Let friends join
-
-Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
-
-1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
-2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+These are the usual ports. A second server gets different ones:
 
 | Port | Number | Type | Forward on router? |
 | :--- | :--- | :--- | :--- |
@@ -85,7 +59,7 @@ Click **Shutdown**. RSM types `stop` into the server, so the world is saved. Use
 ## If something goes wrong
 
 ??? question "The server starts and stops at once"
-    `eula.txt` still says `eula=false`, or your Java is too old for this Minecraft version.
+    Your Java is too old for this Minecraft version, or the licence box was not ticked.
 
 ??? question "It says it cannot access the jar file"
     The name after `-jar` must match the file in the folder exactly.

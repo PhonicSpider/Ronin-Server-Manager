@@ -5,72 +5,44 @@ This page takes you from nothing to a running ARK: Survival Ascended server. You
 !!! success "Tested"
     Tested on a real server: start, console, commands, player count, save and shutdown.
 
-## Step 1: Get the server files
+## Set it up
 
-A game server is a separate program from the game. It runs on your computer and your friends connect to it.
+1. Click **+ Add New Server** at the bottom left.
+2. Choose **Install New Server**, then click **ARK: Survival Ascended**.
+3. Fill in the few boxes below, or leave them as they are.
 
-=== "Let RSM download it (easiest)"
+    | Box | What it is |
+    | :--- | :--- |
+    | Server name | The name players see |
+    | Join password | What friends type to join. No spaces. Leave it empty for none |
+    | Max players | How many can play at once (starts at 20) |
+    | Map | The world to play |
 
-    1. Click **+ Add New Server** at the bottom left.
-    2. Choose **Install New Server**.
-    3. Click **ARK: Survival Ascended**.
-    4. Type a name for your server, then click **Begin Install**.
-    5. Wait for the progress bar to finish. The next screen is the one in step 3.
+4. Click **Create server**.
 
-    RSM uses SteamCMD, Valve's free download tool (Steam app `2430930`). You do not need to own the game or sign in.
+![The setup form for ARK: Survival Ascended](../assets/images/app/quick-ark-survival-ascended.png){ width="420" }
 
-=== "I already have the files"
+RSM downloads the server (free, no sign-in needed), writes its settings, picks ports that nothing else on your computer is using, opens Windows Firewall (when RSM runs as Administrator) and starts it. **Ready to play** appears when the server is up. The first start can take several minutes. That screen tells you exactly what your friends type to join.
 
-    1. Click **+ Add New Server**, then **Add Existing Files**.
-    2. Click **ARK: Survival Ascended**.
-    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+A folder you already had starts on the map it has a save for.
 
-The program RSM runs for this game is:
+!!! tip "Already have the server files?"
+    Choose **Add Existing Files** instead, pick the server folder and click **Next**. The same short form appears, filled in from your files where possible.
 
-`ShooterGame\Binaries\Win64\ArkAscendedServer.exe`
+??? note "More settings"
+    The **More settings** button on that form shows every start-up argument and port before the server is added. You do not need it to get playing. The program RSM runs for this game is `ShooterGame\Binaries\Win64\ArkAscendedServer.exe`.
 
-RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+## Start and stop it
 
-## Step 2: Settings to change before the first start
+Click your server in the list on the left. **Launch Server** starts it and **Shutdown** stops it. The dot next to the name is green while it runs, and the **Live Console** shows what it is saying.
 
-1. Choose an admin password and type it in the **Admin Password** box. RSM adds it to the **Launch Arguments** for you.
-2. The settings files (`GameUserSettings.ini` and `Game.ini`) are empty until the server has been started and shut down once. That is normal.
+## If friends outside your home cannot join
 
-## Step 3: Check the Add screen
+Friends on your home network only need the Windows Firewall to be open. If the Ready to play screen says it was not, close RSM, right-click it, choose **Run as administrator**, open your server and click **Apply Rules** under **Firewall Ports**.
 
-This screen appears after step 1. Most of it is filled in for you.
+Friends elsewhere also need your router to forward the game ports to this computer. The Ready to play screen lists the numbers for your server. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
-![The Add screen for ARK: Survival Ascended](../assets/images/app/add-ark-survival-ascended.png){ width="420" }
-
-*The pictured paths are examples. Yours will show your own folders.*
-
-| Box | What to put in it |
-| :--- | :--- |
-| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
-| Launch Arguments | Start-up options. Change only what this page tells you to |
-| RCON Port | `27020` |
-| Admin Password | Your admin password |
-| Firewall Ports | Leave as they are |
-
-Click **Add to RSM**. Your server now appears in the list on the left.
-
-## Step 4: Start it
-
-1. Click your server in the list on the left.
-2. Click **Launch Server**.
-3. Wait for the console to say the server is **advertising for join**. It took about 2 minutes in testing. Commands do not answer before that.
-
-The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
-
-!!! warning
-    The console shows the start command, which includes your admin password. Do not post screenshots of it.
-
-## Step 5: Let friends join
-
-Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
-
-1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
-2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+These are the usual ports. A second server gets different ones:
 
 | Port | Number | Type | Forward on router? |
 | :--- | :--- | :--- | :--- |

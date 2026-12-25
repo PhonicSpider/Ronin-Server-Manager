@@ -5,41 +5,37 @@ This page takes you from nothing to a running Space Engineers server. You do not
 !!! success "Tested"
     Tested on a real server. **RSM must be run as Administrator for this game.**
 
-## Step 1: Get the server files
+## Set it up
 
-A game server is a separate program from the game. It runs on your computer and your friends connect to it.
+1. Click **+ Add New Server** at the bottom left.
+2. Choose **Install New Server**, then click **Space Engineers**.
+3. Fill in the few boxes below, or leave them as they are.
 
-=== "Let RSM download it (easiest)"
+    | Box | What it is |
+    | :--- | :--- |
+    | Server name | The name players see |
+    | Join password | What friends type to join. Leave it empty for no password |
+    | Max players | How many can play at once (starts at 8) |
+    | Starting world | The scenario a new world is made from |
 
-    1. Click **+ Add New Server** at the bottom left.
-    2. Choose **Install New Server**.
-    3. Click **Space Engineers**.
-    4. Type a name for your server, then click **Begin Install**.
-    5. Wait for the progress bar to finish. The next screen is the one in step 3.
+4. Click **Create server**.
 
-    RSM uses SteamCMD, Valve's free download tool (Steam app `298740`). You do not need to own the game or sign in.
+![The setup form for Space Engineers](../assets/images/app/quick-space-engineers.png){ width="420" }
 
-=== "I already have the files"
+RSM downloads the server (free, no sign-in needed), writes its settings, picks ports that nothing else on your computer is using, opens Windows Firewall (when RSM runs as Administrator) and starts it. **Ready to play** appears when the server is up. The first start can take several minutes. That screen tells you exactly what your friends type to join. Space Engineers also needs RSM to be running as Administrator for commands and shutdown.
 
-    1. Click **+ Add New Server**, then **Add Existing Files**.
-    2. Click **Space Engineers**.
-    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+RSM writes the settings file in an `Instance` folder inside the server folder, turns the Remote API on and gives it a key of its own. You do not need the game's settings tool.
 
-The program RSM runs for this game is:
+??? note "More settings"
+    The **More settings** button on that form shows every start-up argument and port before the server is added. You do not need it to get playing. The program RSM runs for this game is `DedicatedServer64\SpaceEngineersDedicated.exe`.
 
-`DedicatedServer64\SpaceEngineersDedicated.exe`
+## Adding a server you already have
 
-RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
-
-## Step 2: Settings to change before the first start
+A server you set up before keeps its saves somewhere of its own, so **Add Existing Files** shows the full settings screen instead of the short form. Click **+ Add New Server**, **Add Existing Files**, pick the game, then browse to the server folder and click **Next**.
 
 1. Set up the world with the game's own tool first: run `SpaceEngineersDedicated.exe` once by hand, create your world, start it, add any mods and wait until the window says `Game is Ready`. Then close it.
 2. In that tool, make sure the **Remote API** is turned on, and copy its port and security key.
 3. Note the folder the tool used to keep the world (the instance folder). It is usually under `C:\ProgramData\SpaceEngineersDedicated`. Put it after `-path` in the arguments, and in the log box.
-
-## Step 3: Check the Add screen
-
-This screen appears after step 1. Most of it is filled in for you.
 
 ![The Add screen for Space Engineers](../assets/images/app/add-space-engineers.png){ width="420" }
 
@@ -63,20 +59,17 @@ The arguments worth knowing:
 
 Click **Add to RSM**. Your server now appears in the list on the left.
 
-## Step 4: Start it
+## Start and stop it
 
-1. Click your server in the list on the left.
-2. Click **Launch Server**.
-3. The console says `Game ready...`.
+Click your server in the list on the left. **Launch Server** starts it and **Shutdown** stops it. The dot next to the name is green while it runs, and the **Live Console** shows what it is saying.
 
-The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
+## If friends outside your home cannot join
 
-## Step 5: Let friends join
+Friends on your home network only need the Windows Firewall to be open. If the Ready to play screen says it was not, close RSM, right-click it, choose **Run as administrator**, open your server and click **Apply Rules** under **Firewall Ports**.
 
-Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
+Friends elsewhere also need your router to forward the game ports to this computer. The Ready to play screen lists the numbers for your server. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
-1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
-2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+These are the usual ports. A second server gets different ones:
 
 | Port | Number | Type | Forward on router? |
 | :--- | :--- | :--- | :--- |

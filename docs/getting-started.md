@@ -37,24 +37,20 @@ Click **+ Add New Server**. You have two choices.
 - **Install New Server**: you do not have the server yet. RSM downloads it.
 - **Add Existing Files**: you already have a server folder.
 
-!!! success "Valheim, Rust and Palworld set themselves up"
-    For these three there are no start-up commands or settings files to edit. Answer two or three questions, click **Create server**, and wait for **Ready to play**. Their guides show each step: [Valheim](servers/valheim.md), [Rust](servers/rust.md), [Palworld](servers/palworld.md).
-
-For the other games, follow the steps below.
+!!! success "Servers set themselves up"
+    There are no start-up commands or settings files to edit. Answer a few questions, click **Create server**, and wait for **Ready to play**. **Your game's page shows each step**: see [Server guides](servers/index.md).
 
 === "Install New Server"
 
-    Pick the game, give your server a name, check where it will be installed, and click **Begin Install**. Big games can take a long time.
-
-    ![Naming a new server](assets/images/app/install-name.png){ width="420" }
+    Pick the game, fill in the short form (the server's name, a password if you want one, and a few others) and click **Create server**. Big games can take a long time to download.
 
 === "Add Existing Files"
 
-    Pick the game, give your server a name, **Browse** to the server folder and click **Next**.
+    Pick the game, type a name, **Browse** to the server folder and click **Next**.
 
     ![Pointing RSM at an existing server](assets/images/app/existing-folder.png){ width="420" }
 
-For these other games a review screen follows. **Your game's page explains exactly what to type there**: see [Server guides](servers/index.md). Finish with **Add to RSM**.
+    Most games then show the same short form, filled in from your files. Space Engineers, Project Zomboid, Sons of the Forest and Satisfactory keep an existing server's saves somewhere else, so for those a review screen with every setting follows. Their pages explain it.
 
 ## 4. Run it
 
@@ -89,7 +85,7 @@ Friends on your home network connect to your computer's local address. Friends e
 
 ## Running several servers
 
-You can run as many servers as your computer can handle, of the same game or different games. Each one needs **its own folder** and **its own ports**. Valheim, Rust and Palworld get both automatically. For other games, check that no two servers share a port number, including the RCON or API port.
+You can run as many servers as your computer can handle, of the same game or different games. Each one needs **its own folder** and **its own ports**. Servers set up with the short form get both automatically. If you add one with the full settings screen, check that no two servers share a port number, including the RCON or API port.
 
 If you close or restart RSM while servers are running, it finds them again and matches each one to its own entry. If it cannot be sure which program is which, it says so in the log on **Network Home** and leaves them unlinked instead of guessing.
 
