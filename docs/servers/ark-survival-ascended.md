@@ -1,67 +1,100 @@
-# :material-paw: Ark: Survival Ascended {: .rsm-header }
+# ARK: Survival Ascended
 
-!!! abstract "RCON & PowerShell Integration"
-    Ark: Survival Ascended runs as a persistent Windows process. Because it does not stream its console output to a standard window, RSM uses a **PowerShell Bridge** to tail the latest log files and the **RCON Protocol** (unchanged from Ark: Survival Evolved) to send administrative commands like kicks, bans, and broadcasts.
+This page takes you from nothing to a running ARK: Survival Ascended server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! note "Not the same server as Ark: Survival Evolved"
-    Survival Ascended is a separate Steam app (`2430930`) with its own executable, `ArkAscendedServer.exe`, and its own install folder. If you're running the original Ark: Survival Evolved, use the [Ark: Survival Evolved guide](ark-survival.md) instead -- the two are not interchangeable in RSM.
+!!! success "Tested"
+    Tested on a real server: start, console, commands, player count, save and shutdown.
 
----
+## Step 1: Get the server files
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-Ascended requires specific launch flags to be active before RSM can communicate with it via RCON.
+=== "Let RSM download it (easiest)"
 
-1.  **First Run Required:** `GameUserSettings.ini` and `Game.ini` do **not** exist until the server has been started and *gracefully* stopped at least once -- Ascended writes them on shutdown, not startup. If you install via RSM's Forge wizard and immediately try to open **Edit Config**, you'll see a "Could not read file: ENOENT" placeholder -- that's expected. Start the server, let it fully boot, then stop it cleanly (not Force Kill) so it actually writes the files to disk.
-2.  **RCON Activation:** Ensure `RCONEnabled=True` is set (either via `?RCONEnabled=True` in the map string, or in `GameUserSettings.ini` under `[ServerSettings]`). Without this, the Console tab in RSM will be "Read-Only."
-3.  **Firewall Rules:** Ensure your RCON Port (default `27020`) is open in your Windows Firewall. RSM connects to this port locally to execute commands.
-4.  **File Location:** Locate these paths before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\ShooterGame\Binaries\Win64\ArkAscendedServer.exe`
-    2.  __Working Directory:__ The install root containing `ShooterGame`.
-    3.  __Config Files:__ `GameUserSettings.ini` and `Game.ini`, under `ShooterGame\Saved\Config\WindowsServer`.
-    4.  __Log File:__ `ShooterGame\Saved\Logs\ShooterGame.log`. **Required for console output** -- Ascended is a PowerShell-bridge game, so RSM tails this file for the log panel rather than reading stdout directly. Without a Log Path set, the Console tab will stay empty even while the server is running fine. Make sure `-log` is in your Arguments (it's included by default in RSM's preset).
-    5.  __RCON Port:__ Default is `27020`, set via `RCONPort=27020` under `[ServerSettings]` in `GameUserSettings.ini`.
-    6.  __Admin Password:__ The password set via `ServerAdminPassword` in the same section.
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **ARK: Survival Ascended**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
----
+    RSM uses SteamCMD, Valve's free download tool (Steam app `2430930`). You do not need to own the game or sign in.
 
-## ⚙️ Startup Arguments {: .rsm-header }
+=== "I already have the files"
 
-When using the Ark: Survival Ascended preset in RSM, your **Arguments** field should look similar to this:
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **ARK: Survival Ascended**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
 
-| Flag | Function |
+The program RSM runs for this game is:
+
+`ShooterGame\Binaries\Win64\ArkAscendedServer.exe`
+
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. Choose an admin password. Type it in **two places** on the Add screen: straight after `ServerAdminPassword=` in the **Launch Arguments** box, and in the **Admin Password** box.
+2. The settings files (`GameUserSettings.ini` and `Game.ini`) are empty until the server has been started and shut down once. That is normal.
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for ARK: Survival Ascended](../assets/images/app/add-ark-survival-ascended.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `TheIsland_WP?listen` | Sets the map and starts the listener. Note the `_WP` suffix -- Ascended's map names differ from Evolved's. |
-| `?RCONEnabled=True` | **Required.** Opens the RCON communication channel. |
-| `?RCONPort=27020` | Defines the port RSM uses to send commands. |
-| `?ServerAdminPassword=...` | Sets the credentials for RSM to log in. |
-| `-server -log` | Standard dedicated-server flags. |
-| `-forcelogflush` | Writes the log as things happen so the RSM console stays current. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| RCON Port | `27020` |
+| Admin Password | The same password you put in the arguments |
+| Firewall Ports | Leave as they are |
 
-RSM's config editor can also parse an existing `GameUserSettings.ini` and auto-fill the RCON port and admin password when you add an existing install rather than a fresh one.
+Click **Add to RSM**. Your server now appears in the list on the left.
 
----
+## Step 4: Start it
 
-## 🚀 Adding to RSM {: .rsm-header }
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. Wait for the console to say the server is **advertising for join**. It took about 2 minutes in testing. Commands do not answer before that.
 
-1.  **Open Manager:** Click **Add Server** and select the **Ark: Survival Ascended** card.
-2.  **Fill Fields:** Paste your `ArkAscendedServer.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Verify RCON:** Double-check that the `RCON Port` and `Admin Password` in RSM match `GameUserSettings.ini`.
-4.  **Set the Log Path:** Point RSM at `...\ShooterGame\Saved\Logs\ShooterGame.log`, not the folder: ARK writes other logs there and the console would jump between them. If you're adding an existing install with the config files already parsed, RSM auto-fills this for you; for a fresh install via the wizard, it's pre-filled based on the install location.
-5.  **Save & Start:** Once saved, hit **Start**.
-    * *Note: Ascended takes a few minutes to load. Commands time out until the console shows "advertising for join". The Logs folder also won't exist until the server has run once.*
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
----
+!!! warning
+    The console shows the start command, which includes your admin password. Do not post screenshots of it.
 
-## 🔍 Troubleshooting {: .rsm-header }
+## Step 5: Let friends join
 
-* **Console is empty:** Confirm `-log` is in your Arguments (included by default in RSM's preset) and that the **Log Path** field points to `ShooterGame\Saved\Logs\ShooterGame.log`. Ascended is a PowerShell-bridge game -- RSM reads console output from this log file, not from the process directly.
-* **Commands don't work / player count stays blank:** Verify the `Admin Password` in RSM matches `ServerAdminPassword` exactly, and that the RCON port isn't blocked by a firewall or antivirus.
-* **Server won't start:** Confirm the Working Directory points to the folder containing `ShooterGame`, not a subfolder inside it.
-* **Wrong exe selected:** Ascended's server binary is `ArkAscendedServer.exe` -- if you accidentally pointed RSM at `ShooterGameServer.exe` (Evolved's binary) it won't launch correctly even if the path resolves.
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
 
----
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
-<p align="center">
-  <i><b>Note:</b> RCON on Ascended uses the same Source RCON protocol as Evolved, so any external RCON tool that worked with your old Ark server will also work here.</i>
-</p>
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 7777 | UDP | Yes |
+| Peer port | 7778 | UDP | Yes |
+| Query port | 27015 | UDP | Yes |
+| RCON | 27020 | Only used on this computer | **No**, keep it closed |
+
+## Using your server
+
+### Commands
+
+**List Players** and **Save World** buttons. In the command box you can type `ServerChat hello` or `DestroyWildDinos`.
+
+### Shutting down
+
+Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "Buttons do nothing"
+    The admin password in the **Launch Arguments** box and in the password box must be exactly the same, and commands only work once the server has finished loading.
+
+??? question "The console stays empty"
+    Keep `-forcelogflush` in the arguments, and point the log box at the file `ShooterGame.log`, not at the folder.
+
+More help: [Troubleshooting](../troubleshooting.md).

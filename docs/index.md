@@ -1,9 +1,9 @@
-﻿# <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">Ronin Server Manager (RSM)</p>
+# <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">Ronin Server Manager (RSM)</p>
 
 !!! abstract "The Ultimate Server Orchestrator"
     **Ronin Server Manager** is a high-performance, lightweight management suite designed for gamers who host their own dedicated servers. Built on Electron and powered by PowerShell, RSM provides a professional-grade interface for controlling, monitoring, and maintaining game servers without the overhead of heavy enterprise software.
 
-    [Download Latest Release](https://github.com/PhonicSpider/Ronin-Server-Manager){ .md-button .md-button--primary }
+    [Download Latest Release](https://github.com/PhonicSpider/Ronin-Server-Manager/releases){ .md-button .md-button--primary }
     [Setup Guide](getting-started.md){ .md-button }
 
 ---
@@ -65,39 +65,13 @@
 
 ---
 
-## <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🛠️ Supported Game Engines</p>
+## <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🎮 Supported Games</p>
 
-While RSM is a "Universal Launcher," it is specifically optimized for these environments. Select an engine below to see details:
+7 Days to Die, Abiotic Factor, ARK: Survival Ascended, ARK: Survival Evolved, Conan Exiles, Counter-Strike 2, Enshrouded, Garry's Mod, Minecraft, Palworld, Project Zomboid, Rust, Satisfactory, Sons of the Forest, Soulmask, Space Engineers, Team Fortress 2, Terraria, V Rising and Valheim. Anything else that runs as a Windows program can be added as **Custom / Other**.
 
-=== ":material-minecraft: Minecraft"
+![The list of games in RSM](assets/images/app/game-grid.png){ width="420" }
 
-    **Full support for Java & Bedrock editions.**
-    
-    * :material-check-circle: Memory allocation (`-Xmx`) support.
-    * :material-check-circle: Automatic `.jar` execution.
-    * :material-alert-decagram: **EULA Note:** Requires one manual run to accept terms.
-
-    [Minecraft Setup Guide](servers/minecraft.md){ .md-button .md-button--primary }
-
-=== ":material-rocket-launch: Space Engineers"
-
-    **Optimized for Keen Software House dedicated servers.**
-    
-    * :material-check-circle: Console log scraping for real-time monitoring.
-    * :material-check-circle: Specialized tracking for `SpaceEngineersDedicated.exe`.
-    * :material-check-circle: Automatic process tree attachment.
-
-    [Space Engineers Guide](servers/space-engineers.md){ .md-button .md-button--primary }
-
-=== ":material-steam: SteamCMD & Universal"
-
-    **Manage any server that runs as a Windows process.**
-    
-    * :material-check-circle: **SteamCMD:** Compatible with Ark, Rust, DayZ, etc.
-    * :material-check-circle: **Universal:** Supports `.bat`, `.exe`, `.ps1`, and `.jar`.
-    * :material-information: Console output varies by game engine.
-
-    [Universal Setup Guide](servers/index.md){ .md-button .md-button--primary }
+[Pick your game](servers/index.md){ .md-button .md-button--primary }
 
 ---
 

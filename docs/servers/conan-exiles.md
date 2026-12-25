@@ -1,72 +1,101 @@
-# :material-sword-cross: Conan Exiles {: .rsm-header }
+# Conan Exiles
 
-!!! abstract "RCON & PowerShell Integration"
-    Conan Exiles runs as a persistent Windows process. RSM uses a **PowerShell Bridge** to launch and track it, and the **RCON Protocol** to send administrative commands and list connected players.
+This page takes you from nothing to a running Conan Exiles server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! warning "RCON commands are lowercase"
-    Unlike Ark (which uses PascalCase commands like `ListPlayers`), Conan Exiles' RCON plugin uses lowercase command names -- `listplayers`, not `ListPlayers`. RSM's built-in Quick Actions already use the correct casing; if you're sending commands manually through the console, keep this in mind.
+!!! success "Tested"
+    Tested on a real server: start, commands, player count and shutdown.
 
----
+## Step 1: Get the server files
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-Conan Exiles requires its RCON plugin to be enabled before RSM can communicate with it.
+=== "Let RSM download it (easiest)"
 
-1.  **First Run Required:** `Engine.ini`, `Game.ini`, and `ServerSettings.ini` do **not** exist until the server has been launched at least once -- Conan generates them itself on first startup. If you install via RSM's Forge wizard and immediately try to open **Edit Config**, you'll see a "Could not read file: ENOENT" placeholder for each tab -- that's expected, not a bug. Start the server once, let it fully boot, stop it cleanly, and the config files will exist for RSM (or you) to edit.
-2.  **RCON Activation:** RCON settings live in **`Game.ini`**, not `Engine.ini` or `ServerSettings.ini`. Under a `[RconPlugin]` section, set:
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **Conan Exiles**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
+
+    RSM uses SteamCMD, Valve's free download tool (Steam app `443030`). You do not need to own the game or sign in.
+
+=== "I already have the files"
+
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **Conan Exiles**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+
+The program RSM runs for this game is:
+
+`ConanSandbox\Binaries\Win64\ConanSandboxServer-Win64-Shipping.exe`
+
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. Start the server once and shut it down, so it creates its settings files.
+2. Turn on remote control (RCON). Open `Game.ini` (in `ConanSandbox\Saved\Config\WindowsServer`, or with **Edit Config** in RSM) and add:
+
     ```ini
     [RconPlugin]
     RconEnabled=1
-    RconPassword=YourPasswordHere
+    RconPassword=ChooseAPassword
     RconPort=25575
     ```
-    You can also pass these as launch arguments (`-RconEnabled=1 -RconPassword=... -RconPort=25575`) instead of editing the file directly.
-3.  **Firewall Rules:** Ensure your RCON Port (default `25575`) is open in your Windows Firewall.
-4.  **File Location:** Locate these paths before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\ConanSandbox\Binaries\Win64\ConanSandboxServer-Win64-Shipping.exe`
-    2.  __Working Directory:__ The install root containing `ConanSandbox`.
-    3.  __Config Files:__ `Engine.ini`, `Game.ini`, and `ServerSettings.ini`, under `ConanSandbox\Saved\Config\WindowsServer`.
-    4.  __Log Folder:__ `ConanSandbox\Saved\Logs`. **Required for console output** -- Conan Exiles is a PowerShell-bridge game, so RSM tails this folder for the log panel rather than reading stdout directly. Without a Log Path set, the Console tab will stay empty even while the server is running fine. Make sure `-log` is in your Arguments (it's included by default in RSM's preset).
-    5.  __RCON Port:__ Default is `25575`, set via `RconPort` under `[RconPlugin]` in `Game.ini`.
-    6.  __RCON Password:__ The password set via `RconPassword` in the same section -- separate from the server's `AdminPassword`.
 
----
+## Step 3: Check the Add screen
 
-## ⚙️ Startup Arguments {: .rsm-header }
+This screen appears after step 1. Most of it is filled in for you.
 
-When using the Conan Exiles preset in RSM, your **Arguments** field should look similar to this:
+![The Add screen for Conan Exiles](../assets/images/app/add-conan-exiles.png){ width="420" }
 
-| Flag | Function |
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `/Game/Maps/ConanSandbox/ConanSandbox` | The map to load. |
-| `-log` | Enables console/log output. |
-| `-Port=7777` | The game connection port. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| RCON Port | `25575` |
+| RCON Password | The `RconPassword` you chose. This is not the in-game admin password |
+| Firewall Ports | Leave as they are |
 
-RCON is configured separately in `Game.ini` rather than as a launch flag (unless you're passing `-RconEnabled`/`-RconPassword`/`-RconPort` explicitly). RSM's config editor can parse an existing `Game.ini` and auto-fill the RCON port and password when adding an existing install.
+Click **Add to RSM**. Your server now appears in the list on the left.
 
----
+## Step 4: Start it
 
-## 🚀 Adding to RSM {: .rsm-header }
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console fills with log lines and then settles down.
 
-1.  **Open Manager:** Click **Add Server** and select the **Conan Exiles** card.
-2.  **Fill Fields:** Paste your `ConanSandboxServer-Win64-Shipping.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Verify RCON:** Double-check that the `RCON Port` and `RCON Password` in RSM match `Game.ini`'s `[RconPlugin]` section -- not `ServerSettings.ini`'s admin password, which is a separate credential.
-4.  **Set the Log Path:** Point RSM at `...\ConanSandbox\Saved\Logs`. If you're adding an existing install with the config files already parsed, RSM auto-fills this for you; for a fresh install via the wizard, it's pre-filled based on the install location.
-5.  **Save & Start:** Once saved, hit **Start**.
-    * *Note: the Logs folder won't exist until the server has run at least once (see Pre-Configuration Steps above) -- the console will stay empty on the very first launch until that folder is created.*
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
----
+## Step 5: Let friends join
 
-## 🔍 Troubleshooting {: .rsm-header }
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
 
-* **Console is empty:** Confirm `-log` is in your Arguments (included by default in RSM's preset) and that the **Log Path** field points to `ConanSandbox\Saved\Logs`. Conan Exiles is a PowerShell-bridge game -- RSM reads console output from this log folder, not from the process directly.
-* **Commands don't work / player count stays blank:** Verify the RCON password in RSM matches `RconPassword` in `Game.ini` -- not the server's general `AdminPassword`, which is a different setting entirely.
-* **RCON port looks right but nothing responds:** Confirm `RconEnabled=1` is actually set in `Game.ini`. RCON is off by default.
-* **There is no save command:** The server's own `help` lists none. It saves continuously, and **Stop** sends `shutdown`, which saves before exiting. The process can stay open afterwards, so RSM closes it after 45 seconds.
-* **Useful typed commands:** `help`, `listplayers`, `broadcast <message>`, `kickplayer`, `banplayer`, `listbans`.
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
----
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 7777 | UDP | Yes |
+| Peer port | 7778 | UDP | Yes |
+| Query port | 27015 | UDP | Yes |
+| RCON | 25575 | Only used on this computer | **No**, keep it closed |
 
-<p align="center">
-  <i><b>Note:</b> Conan Exiles' RCON implementation is a third-party-style plugin bundled with the dedicated server, not a native Unreal Engine feature -- command availability can vary slightly by server build. Send <code>help</code> via RCON to see the full command list for your version.</i>
-</p>
+## Using your server
+
+### Commands
+
+**List Players** button. In the command box, type commands in lower case, for example `broadcast hello` or `help`.
+
+### Shutting down
+
+Click **Shutdown**. RSM sends `shutdown`, which saves first. The program can stay open afterwards, so RSM closes it after 45 seconds. There is no separate save command: the game saves by itself. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "Buttons do nothing or there is no player count"
+    Check `RconEnabled=1` is in `Game.ini`, the password matches, and you restarted the server after adding it.
+
+More help: [Troubleshooting](../troubleshooting.md).

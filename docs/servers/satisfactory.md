@@ -1,56 +1,97 @@
-# :material-factory: Satisfactory {: .rsm-header }
+# Satisfactory
 
-!!! abstract "PowerShell Integration, In-Game Configuration"
-    Satisfactory runs as a persistent Windows process. RSM uses a **PowerShell Bridge** to launch and track it. Most settings are configured in-game after connecting, not via a config file or launch arguments.
+This page takes you from nothing to a running Satisfactory server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! abstract "Player count via HTTPS API"
-    RSM queries Satisfactory's HTTPS API for player count -- a two-step flow: log in first (with your password, or passwordless if the server allows insecure local access) to get a bearer token, then query server state with that token. The server's self-signed TLS certificate is accepted automatically; you don't need to do anything special about it.
+!!! success "Tested"
+    Tested on a real server: start, console, player count and shutdown.
 
-!!! danger "Corrected: the API port is the same as the game port"
-    An earlier version of this config incorrectly listed a separate "Manager Port" (7778). Satisfactory's HTTPS API actually runs on the **same port number as the game itself** (`7777` by default) -- confirmed against the official Satisfactory wiki. If you previously opened a firewall rule for 7778 thinking it was needed for the API, it wasn't; only the game port needs to be open.
+## Step 1: Get the server files
 
----
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+=== "Let RSM download it (easiest)"
 
-1.  **File Location:** Locate these before starting the RSM Wizard:
-    1.  __Server EXE:__ Located at `...\Engine\Binaries\Win64\FactoryServer-Win64-Shipping-Cmd.exe`. Do not pick `FactoryServer.exe`: it is a windowless launcher that cannot be asked to shut down cleanly.
-    2.  __Working Directory:__ The install root containing `Engine`.
-    3.  __Port:__ Default is `7777` -- used for both the game connection and the HTTPS API.
-    4.  __Password:__ The server's admin/client password, set in-game. Leave RSM's password field blank only if you've enabled `FG.DedicatedServer.AllowInsecureLocalAccess=1` on the server -- otherwise RSM's login call will fail and player count will show blank.
-2.  Most server settings (session name, admin password, game rules) are configured through the in-game server manager UI after first connecting, not through a file RSM can parse ahead of time.
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **Satisfactory**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
----
+    RSM uses SteamCMD, Valve's free download tool (Steam app `1690800`). You do not need to own the game or sign in.
 
-## ⚙️ Startup Arguments {: .rsm-header }
+=== "I already have the files"
 
-| Flag | Function |
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **Satisfactory**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+
+The program RSM runs for this game is:
+
+`Engine\Binaries\Win64\FactoryServer-Win64-Shipping-Cmd.exe`
+
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. Nothing to edit first. You set the server name and password from inside the game.
+2. After the first start, open Satisfactory, go to **Server Manager**, add your server (use `127.0.0.1` if you play on the same computer), claim it and set an admin password.
+3. Then in RSM, click the gear next to the server, choose **Edit Launch Settings**, and enter that password so RSM can read the player count.
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for Satisfactory](../assets/images/app/add-satisfactory.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `FactoryGame` | Required launch identifier. |
-| `-log` | Enables logging. |
-| `-NoSteamClient` | Runs without requiring a local Steam client. |
-| `-unattended` | Skips interactive prompts, needed for a true dedicated/headless server. |
-| `-Port=7777` | Game connection port -- also serves the HTTPS API on this same port. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| API Port | `7777` |
+| Admin/Client Password | Leave empty the first time |
+| Firewall Ports | Leave as they are |
 
----
+Click **Add to RSM**. Your server now appears in the list on the left.
 
-## 🚀 Adding to RSM {: .rsm-header }
+## Step 4: Start it
 
-1.  **Open Manager:** Click **Add Server** and select the **Satisfactory** card.
-2.  **Fill Fields:** Paste the `FactoryServer-Win64-Shipping-Cmd.exe` path and set the Working Directory to the install root. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Save & Start:** Once saved, hit **Start**. RSM shows `FactoryGame\Saved\Logs\FactoryGame.log` in its console, and **Stop** sends Ctrl+C so the server shuts down cleanly.
-4.  **Finish Setup In-Game:** Connect and complete server configuration (session name, password, game rules) through Satisfactory's own server manager UI.
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console fills with log lines and then settles down. The game's Server Manager shows the server as online.
 
----
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
-## 🔍 Troubleshooting {: .rsm-header }
+## Step 5: Let friends join
 
-* **Player count doesn't show:** Almost always an auth mismatch. Confirm the password in RSM matches the server's actual admin/client password, or that you've explicitly enabled `FG.DedicatedServer.AllowInsecureLocalAccess=1` if you're leaving the password blank.
-* **Opened port 7778 (or the old 15000 beacon port) but it didn't help:** Neither is used. Since Satisfactory 1.0 the server needs **UDP 7777**, **TCP 7777** (HTTPS API) and **TCP 8888** (reliable messaging). A missing 8888 is the classic "server shows in the browser but players time out joining".
-* **Server appears to hang on "unattended" startup:** Give it a minute -- the first boot after install can take a while to finish initializing before it's joinable.
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
 
----
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
-<p align="center">
-  <i><b>Note:</b> Satisfactory's official documentation notes a real quirk here -- the passwordless and password-based login calls return the token under differently-cased field names (<code>authenticationToken</code> vs <code>AuthenticationToken</code>). RSM checks both, but if you're scripting against this API yourself, watch for it.</i>
-</p>
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 7777 | UDP | Yes |
+| API | 7777 | TCP | Yes |
+| Reliable messaging | 8888 | TCP | Yes |
+
+## Using your server
+
+### Commands
+
+No typed commands. Manage the server from the game's Server Manager.
+
+### Shutting down
+
+Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C would. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "Friends see the server but time out"
+    Port `8888` (TCP) is missing from your router or firewall.
+
+??? question "Do not choose `FactoryServer.exe`"
+    It is only a launcher and cannot be shut down safely.
+
+More help: [Troubleshooting](../troubleshooting.md).

@@ -1,71 +1,97 @@
-# :material-bat: V Rising {: .rsm-header }
+# V Rising
 
-!!! abstract "PowerShell Integration"
-    V Rising runs as a persistent Windows process with no interactive console of its own. RSM uses a **PowerShell Bridge** to launch and track it, and tails a log file on disk for console output.
+This page takes you from nothing to a running V Rising server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! warning "RCON exists, but has no player-list command"
-    V Rising's RCON is a deliberately small, server-management-only command set: `announce`, `shutdown`, `cancelshutdown`, `name`, `description`, `password`, `version`, `time`, and `help`. There is **no** command to list connected players over RCON. Player listing (`listusers`) only works through the in-game console after `adminauth`, which RSM has no access to -- so RSM cannot show a player count for V Rising. Everything else (start/stop, console log, RCON-based commands you send manually, firewall) works normally.
+!!! success "Tested"
+    Tested on a real server: start, console, commands and shutdown.
 
----
+## Step 1: Get the server files
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-V Rising needs explicit flags to enable both logging and RCON -- neither is on by default.
+=== "Let RSM download it (easiest)"
 
-1.  **Enable Logging:** V Rising does **not** write a log file unless told to. Add `-logFile ".\logs\VRisingServer.log"` to your Arguments (RSM's preset includes this by default). Without it, the Console tab in RSM will stay empty even while the server runs fine.
-2.  **RCON Activation:** Add `-rconEnabled true -rconPort 25575` to your Arguments, or set it directly in `ServerHostSettings.json` under the `Rcon` section:
-    ```json
-    "Rcon": {
-      "Enabled": true,
-      "Port": 25575,
-      "Password": "YourPasswordHere"
-    }
-    ```
-3.  **Firewall Rules:** RSM reaches the RCON port (default `25575`) on this computer only, so leave it closed to the network.
-4.  **File Location:** Locate these paths before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\VRisingServer.exe`, directly in the install root.
-    2.  __Working Directory:__ The install root containing `VRisingServer.exe` and `VRisingServer_Data`.
-    3.  __Config Files:__ `ServerHostSettings.json` and `ServerGameSettings.json`. The game ships defaults in `VRisingServer_Data\StreamingAssets\Settings` and says not to edit them: a copy in the data folder's `Settings` folder wins, and RSM's config editor uses that copy.
-    4.  __Log File:__ Wherever you pointed `-logFile` -- RSM's preset uses `logs\VRisingServer.log` inside the install directory.
-    5.  __RCON Port:__ Default is `25575`, set via `Rcon.Port` in `ServerHostSettings.json`.
-    6.  __RCON Password:__ The password set via `Rcon.Password` in the same section.
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **V Rising**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
----
+    RSM uses SteamCMD, Valve's free download tool (Steam app `1829350`). You do not need to own the game or sign in.
 
-## ⚙️ Startup Arguments {: .rsm-header }
+=== "I already have the files"
 
-When using the V Rising preset in RSM, your **Arguments** field should look similar to this:
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **V Rising**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
 
-| Flag | Function |
+The program RSM runs for this game is:
+
+`VRisingServer.exe`
+
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. Do not edit the files in `VRisingServer_Data\StreamingAssets\Settings`: updates replace them. Make a folder called `Settings` in the server folder and copy `ServerHostSettings.json` and `ServerGameSettings.json` into it.
+2. In your copy of `ServerHostSettings.json`, set `Name`, and inside `Rcon` set `"Password"` to a password of your choice.
+3. Type that same password in the **RCON Password** box.
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for V Rising](../assets/images/app/add-v-rising.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `-persistentDataPath "..."` | Where save data is stored. RSM fills this with the install directory. |
-| `-gamePort 9876` | The game connection port. |
-| `-rconEnabled true` | **Required for RCON.** Off by default. |
-| `-rconPort 25575` | Defines the RCON port. |
-| `-logFile "...\logs\VRisingServer.log"` | **Required for console output.** V Rising writes nothing to disk without this. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| RCON Port | `25575` |
+| RCON Password | The password from the `Rcon` section |
+| Firewall Ports | Leave as they are |
 
-RSM's config editor can parse an existing `ServerHostSettings.json` and auto-fill the RCON port and password when adding an existing install.
+Click **Add to RSM**. Your server now appears in the list on the left.
 
----
+## Step 4: Start it
 
-## 🚀 Adding to RSM {: .rsm-header }
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console shows the world loading and then settles down.
 
-1.  **Open Manager:** Click **Add Server** and select the **V Rising** card.
-2.  **Fill Fields:** Paste your `VRisingServer.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Verify RCON:** Double-check that the `RCON Port` and `RCON Password` in RSM match `ServerHostSettings.json`'s `Rcon` section.
-4.  **Set the Log Path:** Point RSM at `...\logs\VRisingServer.log` (a specific file, not a folder -- V Rising logs to one file per the `-logFile` argument). If you're adding an existing install with config already parsed, RSM auto-fills this for you.
-5.  **Save & Start:** Once saved, hit **Start**. **Stop** sends `shutdown 1` over RCON, so the server saves and closes about a minute later.
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
----
+## Step 5: Let friends join
 
-## 🔍 Troubleshooting {: .rsm-header }
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
 
-* **Console is empty:** Confirm `-logFile` is in your Arguments and points to the same path as RSM's **Log Path** field. Unlike Ark or Conan Exiles, V Rising never creates a log file on its own -- the flag is mandatory, not just a nice-to-have.
-* **Player count never shows:** This is expected -- see the warning above. V Rising's RCON has no player-list command, so RSM has no way to query this. It's a game limitation, not a missing setting.
-* **RCON commands do nothing:** Confirm `-rconEnabled` is in your Arguments (or `Rcon.Enabled: true` in `ServerHostSettings.json`) and that the port/password in RSM match exactly.
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
----
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 9876 | UDP | Yes |
+| Query port | 9877 | UDP | Yes |
+| RCON | 25575 | Only used on this computer | **No**, keep it closed |
 
-<p align="center">
-  <i><b>Note:</b> V Rising's RCON command set is intentionally minimal -- it's meant for server administration (announcements, scheduled shutdowns), not gameplay or player-data queries.</i>
-</p>
+## Using your server
+
+### Commands
+
+In the command box: `announce hello`, `help`, `version`, `time`. The game has no command that lists players, so there is no player count.
+
+### Shutting down
+
+Click **Shutdown**. RSM sends `shutdown 1`. The server saves and closes about a minute later. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "The console is empty"
+    Keep `-logFile` in the arguments and point the log box at the same file.
+
+??? question "Commands do nothing"
+    Keep `-rconEnabled true` in the arguments, and check the password matches.
+
+More help: [Troubleshooting](../troubleshooting.md).

@@ -1,56 +1,100 @@
-# :material-pine-tree: Sons of the Forest {: .rsm-header }
+# Sons of the Forest
 
-!!! abstract "PowerShell Integration, Arguments and Config File"
-    Sons of the Forest runs as a persistent Windows process. RSM uses a **PowerShell Bridge** to launch and track it. Settings come from launch arguments and from `dedicatedserver.cfg`.
+This page takes you from nothing to a running Sons of the Forest server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! warning "No RCON, no player count"
-    Sons of the Forest does not support RCON -- there's no `RconPassword`/`RconPort` setting and no remote console protocol at all. Server administration works entirely through the dedicated server's own config (an owner/admin account list) and in-game tools. RSM cannot show a player count or send remote commands for this game -- that's a hard limitation of the game itself.
+!!! success "Tested"
+    Tested on a real server: start, console and safe shutdown.
 
----
+## Step 1: Get the server files
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-1.  **File Location:** Locate these before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\SonsOfTheForestDS.exe`, directly in the install root.
-    2.  __Working Directory:__ The install root containing `SonsOfTheForestDS.exe`.
-2.  **First Run:** The first start only creates `dedicatedserver.cfg` and `ownerswhitelist.txt` in `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForestDS`, then asks to be restarted. Start it a second time.
-3.  **Accessibility Test:** Without port forwarding the server can wait at "Testing public accessibility". For a local-only server set `SkipNetworkAccessibilityTest` to `true` in `dedicatedserver.cfg`.
+=== "Let RSM download it (easiest)"
 
----
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **Sons of the Forest**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
-## ⚙️ Startup Arguments {: .rsm-header }
+    RSM uses SteamCMD, Valve's free download tool (Steam app `2465200`). You do not need to own the game or sign in.
 
-| Flag | Function |
+=== "I already have the files"
+
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **Sons of the Forest**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+
+The program RSM runs for this game is:
+
+`SonsOfTheForestDS.exe`
+
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. In the **Launch Arguments** box, change the name after `-name`.
+2. The first start only creates the settings files and asks to be restarted. Start it a second time. The files are in `C:\Users\YourName\AppData\LocalLow\Endnight\SonsOfTheForestDS`.
+3. Playing only on your home network? In `dedicatedserver.cfg` set `SkipNetworkAccessibilityTest` to `true`, otherwise the server can wait forever at "Testing public accessibility".
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for Sons of the Forest](../assets/images/app/add-sons-of-the-forest.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `-serverip 0.0.0.0` | Bind address. |
-| `-port 8766` | Game connection port. |
-| `-queryport 27016` | Steam server browser query port. |
-| `-blobsyncport 9700` | Used for save-file synchronization. |
-| `-maxplayers 8` | Player cap. |
-| `-name "My Server"` | Server name shown in the browser. |
-| `-saveslot 1` | Which save slot to use. |
-| `-logFile "logs\sons_of_the_forest.log"` | Writes the log RSM shows in its console. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| Firewall Ports | Leave as they are |
 
----
+The arguments worth knowing:
 
-## 🚀 Adding to RSM {: .rsm-header }
+| Argument | Meaning |
+| :--- | :--- |
+| `-name "My Server"` | The name players see |
+| `-maxplayers 8` | Player limit |
+| `-saveslot 1` | Which save to use |
 
-1.  **Open Manager:** Click **Add Server** and select the **Sons of the Forest** card.
-2.  **Fill Fields:** Paste your `SonsOfTheForestDS.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Save & Start:** Once saved, hit **Start**.
+Click **Add to RSM**. Your server now appears in the list on the left.
 
-**Stop** sends Ctrl+C, so the server saves before it exits.
+## Step 4: Start it
 
----
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console shows the server has loaded the save.
 
-## 🔍 Troubleshooting {: .rsm-header }
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
-* **No player count / no Quick Actions:** Expected -- see the warning above. Not fixable from RSM's settings.
-* **Server won't start:** Confirm the ports in your Arguments (`-port`, `-queryport`, `-blobsyncport`) aren't already in use. A busy query port stops the server with "couldn't find an open port". Space Engineers uses `27016` by default, the same as this game.
-* **Multiple instances conflict:** Each instance needs its own unique game/query/blob-sync ports and a distinct `-saveslot`.
+## Step 5: Let friends join
 
----
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
 
-<p align="center">
-  <i><b>Note:</b> Admin access on Sons of the Forest is managed entirely in-game (via the "cheatstick" command and admin panel), not remotely -- there's nothing RSM can configure to change this.</i>
-</p>
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 8766 | UDP | Yes |
+| Query port | 27016 | UDP | Yes |
+| Save sync | 9700 | UDP | Yes |
+
+## Using your server
+
+### Commands
+
+The game has no remote commands and RSM cannot show a player count.
+
+### Shutting down
+
+Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C would, so it saves. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "It says it could not find an open port"
+    Another server is using one of the ports. Space Engineers uses `27016` too: change `-queryport`.
+
+More help: [Troubleshooting](../troubleshooting.md).

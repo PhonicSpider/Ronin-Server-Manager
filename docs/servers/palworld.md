@@ -1,71 +1,96 @@
-# :material-paw: Palworld {: .rsm-header }
+# Palworld
 
-!!! abstract "REST API & PowerShell Integration"
-    Palworld runs as a persistent Windows process. RSM uses a **PowerShell Bridge** to launch and track it, and Palworld's **REST API** for player count and admin queries.
+This page takes you from nothing to a running Palworld server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! warning "RCON is deprecated -- RSM uses the REST API instead"
-    Palworld's developers have officially deprecated RCON and stated it is scheduled to stop working in a future update, recommending the REST API as the replacement. RSM's player-count feature talks to the REST API directly, not RCON -- the **REST API Port** and **Admin Password** fields in RSM are for that API (default port `8212`), not the older RCON port (`25575`, still listed in Firewall Ports for reference if you use an external RCON tool, but RSM itself doesn't touch it).
+!!! success "Tested"
+    Tested on a real server: start, player count and shutdown.
 
-!!! danger "Console output is not available for Palworld"
-    Palworld does not write a log file by default -- there's no `Pal\Saved\Logs` folder unless something external creates one. Since RSM is a PowerShell-bridge game (it tails a log file for console output, it doesn't read stdout directly), there is currently no supported way to see live Palworld console output inside RSM. Player count, start/stop, and firewall management all work normally; only the live console text does not. If you need it, community wrapper scripts exist that redirect `PalServer.exe`'s output to a file RSM's Log Path field could then point to, but this isn't something RSM sets up for you.
+## Step 1: Get the server files
 
----
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+=== "Let RSM download it (easiest)"
 
-Palworld requires the REST API to be enabled before RSM can show a player count.
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **Palworld**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
-1.  **Enable the REST API:** In `PalWorldSettings.ini`, set:
-    ```ini
-    RESTAPIEnabled=True
-    RESTAPIPort=8212
-    AdminPassword="YourPasswordHere"
-    ```
-    `AdminPassword` is shared between RCON and the REST API -- whatever you set here is what RSM uses to authenticate.
-2.  **Firewall Rules:** Ensure the REST API port (default `8212`) is open in your Windows Firewall.
-3.  **File Location:** Locate these paths before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\PalServer.exe` (directly in the install root, not a subfolder).
-    2.  __Working Directory:__ The install root containing `PalServer.exe` and the `Pal` folder.
-    3.  __Config File:__ `PalWorldSettings.ini`, under `Pal\Saved\Config\WindowsServer`.
-    4.  __REST API Port:__ Default is `8212`, set via `RESTAPIPort` in `PalWorldSettings.ini`.
-    5.  __Admin Password:__ The password set via `AdminPassword` in the same file.
+    RSM uses SteamCMD, Valve's free download tool (Steam app `2394010`). You do not need to own the game or sign in.
 
-!!! info "Config file first-run behavior"
-    Like most Unreal Engine dedicated servers, `PalWorldSettings.ini` may not exist until the server has been run at least once. If **Edit Config** shows "Could not read file: ENOENT" right after installing, start the server once and it should generate.
+=== "I already have the files"
 
----
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **Palworld**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
 
-## ⚙️ Startup Arguments {: .rsm-header }
+The program RSM runs for this game is:
 
-When using the Palworld preset in RSM, your **Arguments** field should look similar to this:
+`PalServer.exe`
 
-| Flag | Function |
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. Start the server once and shut it down, so it creates its settings folder.
+2. Open `PalWorldSettings.ini` (in `Pal\Saved\Config\WindowsServer`, or with **Edit Config**). If it is empty, copy the contents of `DefaultPalWorldSettings.ini` from the server folder into it. Then set `ServerName`, `AdminPassword`, `RESTAPIEnabled=True` and `RESTAPIPort=8212`.
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for Palworld](../assets/images/app/add-palworld.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `EpicApp=PalServer` | Required launch identifier for the Epic Games build of the server. |
-| `-port=8211` | The game connection port. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| REST API Port | `8212` |
+| Admin Password | The `AdminPassword` from the settings file |
+| Firewall Ports | Leave as they are |
 
-REST API settings (`RESTAPIEnabled`, `RESTAPIPort`) are configured in `PalWorldSettings.ini`, not as launch flags. RSM's config editor can parse an existing `PalWorldSettings.ini` and auto-fill the REST API port and password when adding an existing install.
+Click **Add to RSM**. Your server now appears in the list on the left.
 
----
+## Step 4: Start it
 
-## 🚀 Adding to RSM {: .rsm-header }
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. There is no console text for this game. The status turns **Online** and the player count appears.
 
-1.  **Open Manager:** Click **Add Server** and select the **Palworld** card.
-2.  **Fill Fields:** Paste your `PalServer.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Verify REST API:** Double-check that the `REST API Port` and `Admin Password` in RSM match `RESTAPIEnabled`/`RESTAPIPort`/`AdminPassword` in `PalWorldSettings.ini`.
-4.  **Save & Start:** Once saved, hit **Start**.
-    * *Note: remember that console output won't appear regardless of configuration -- see the warning above. This is a Palworld limitation, not a missed setting.*
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
----
+## Step 5: Let friends join
 
-## 🔍 Troubleshooting {: .rsm-header }
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
 
-* **Player count stays blank:** Confirm `RESTAPIEnabled=True` is actually set in `PalWorldSettings.ini` -- it's off by default. Also verify the `Admin Password` in RSM matches `AdminPassword` exactly.
-* **Player count worked before, now doesn't:** If Palworld removes RCON in a future update this shouldn't affect you (RSM already uses the REST API), but if Pocketpair changes the REST API itself, check for an RSM update.
-* **No console output:** Expected -- see the warning above. This isn't fixable from RSM's settings.
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
----
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 8211 | UDP | Yes |
+| Query port | 27015 | UDP | Yes |
+| REST API | 8212 | Only used on this computer | **No**, keep it closed |
 
-<p align="center">
-  <i><b>Note:</b> Pocketpair's own documentation warns the REST API was not designed to be exposed to the internet -- keep the REST API port closed to anything outside your local network.</i>
-</p>
+## Using your server
+
+### Commands
+
+No typed commands. RSM shows the player count only.
+
+### Shutting down
+
+Click **Shutdown**. RSM asks the server to save and shut down. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "The console is empty"
+    Expected. Palworld does not write a log that RSM can show.
+
+??? question "No player count"
+    `RESTAPIEnabled` must be `True`, the password must match, and the server must have been restarted.
+
+More help: [Troubleshooting](../troubleshooting.md).

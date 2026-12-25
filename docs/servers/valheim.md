@@ -1,53 +1,99 @@
-# :material-axe-battle: Valheim {: .rsm-header }
+# Valheim
 
-!!! abstract "PowerShell Integration"
-    Valheim runs as a persistent Windows process. RSM uses a **PowerShell Bridge** to launch and track it, and tails a log file on disk for console output.
+This page takes you from nothing to a running Valheim server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! warning "No player count -- Valheim has no RCON"
-    Valheim ships with no native RCON. The only way to see connected players is the in-game F2 overlay, which RSM has no access to. (A community BepInEx mod, ValheimRcon, can add RCON support, but that's outside what RSM configures for you.) Start/stop, console log, config, and firewall management all work normally -- only player count is unavailable, and that's a game limitation, not a missing setting.
+!!! success "Tested"
+    Tested on a real server: start, console and safe shutdown.
 
----
+## Step 1: Get the server files
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-1.  **Enable Logging:** Valheim writes nothing to disk unless told to. Add `-logFile "path\to\log.txt"` to your Arguments (note the capital `F` -- unlike most other games' `-logfile`). RSM's preset includes this by default. Without it, the Console tab stays empty even while the server runs fine.
-2.  **File Location:** Valheim has no config file -- everything is a launch argument. Locate these before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\valheim_server.exe`, directly in the install root.
-    2.  __Working Directory:__ The install root containing `valheim_server.exe`.
-    3.  __Log File:__ Wherever you pointed `-logFile` -- RSM's preset uses `logs\valheim_server.log` inside the install directory.
+=== "Let RSM download it (easiest)"
 
----
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **Valheim**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
-## ⚙️ Startup Arguments {: .rsm-header }
+    RSM uses SteamCMD, Valve's free download tool (Steam app `896660`). You do not need to own the game or sign in.
 
-| Flag | Function |
+=== "I already have the files"
+
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **Valheim**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+
+The program RSM runs for this game is:
+
+`valheim_server.exe`
+
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. This game has no settings file. In the **Launch Arguments** box, change the name after `-name`, the world after `-world`, and the password after `-password`.
+2. The password must be at least 5 characters and must not be part of the server name.
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for Valheim](../assets/images/app/add-valheim.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `-name "My Server"` | Server name shown in the server browser. |
-| `-port 2456` | Game port. Valheim also needs the two ports above it (2457, 2458) open. |
-| `-world "Dedicated"` | World save name. |
-| `-password "..."` | Join password (at least 5 characters, required by Valheim). |
-| `-public 1` | Lists the server in the public browser. Use `0` for private/whitelist-only. |
-| `-logFile "..."` | **Required for console output.** Valheim writes nothing to disk without this. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| Firewall Ports | Leave as they are |
 
----
+The arguments worth knowing:
 
-## 🚀 Adding to RSM {: .rsm-header }
+| Argument | Meaning |
+| :--- | :--- |
+| `-name "..."` | The name players see |
+| `-world "..."` | Your world |
+| `-password "..."` | What players type to join |
+| `-public 1` | Show in the server list. Use `0` to hide it |
+| `-port 2456` | Game port |
 
-1.  **Open Manager:** Click **Add Server** and select the **Valheim** card.
-2.  **Fill Fields:** Paste your `valheim_server.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Set the Log Path:** Point RSM at your `-logFile` destination.
-4.  **Save & Start:** Once saved, hit **Start**. **Stop** sends Ctrl+C, the way the official server guide says to close it, so the world is saved.
+Click **Add to RSM**. Your server now appears in the list on the left.
 
----
+## Step 4: Start it
 
-## 🔍 Troubleshooting {: .rsm-header }
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console says `Game server connected`.
 
-* **Console is empty:** Confirm `-logFile` (capital F) is in your Arguments and matches RSM's **Log Path** field exactly.
-* **Player count never shows:** Expected -- see the warning above. Valheim has no RCON to query.
-* **Server rejects the password:** Valheim requires passwords to be at least 5 characters and not contained in the server name.
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
----
+## Step 5: Let friends join
 
-<p align="center">
-  <i><b>Note:</b> Valheim's logs are notably sparse compared to other dedicated servers -- don't expect the same level of detail you'd see from an Ark or Conan Exiles log.</i>
-</p>
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
+
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game ports | 2456 to 2458 | UDP | Yes |
+
+## Using your server
+
+### Commands
+
+The game has no server commands, so RSM cannot show a player count. Admin commands are used from inside the game.
+
+### Shutting down
+
+Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C would, which saves the world. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "The console is empty"
+    Keep `-logFile` (capital F) in the arguments.
+
+More help: [Troubleshooting](../troubleshooting.md).

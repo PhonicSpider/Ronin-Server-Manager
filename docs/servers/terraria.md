@@ -1,120 +1,87 @@
-﻿# :material-tree: Terraria {: .rsm-header }
+# Terraria
 
-!!! abstract "Direct Console Integration"
-    Terraria runs as a native Windows executable. RSM utilizes a "Direct Console" approach, piping the standard input and output streams directly into the dashboard. This allows for real-time interaction with the server's startup prompts and world-management commands without needing external log files or APIs.
+This page takes you from nothing to a running Terraria server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! abstract "Player count via stdin"
-    RSM sends the `playing` command over the same stdin pipe used for Quick Actions, then parses its response ("No players connected.", "1 player connected.", or "N players connected.") to update the player count badge.
+!!! warning "Not tested yet"
+    Not tested on a real server yet. The server needs Microsoft XNA 4.0, which the test computer does not have.
 
-[Get Terraria Server Files :material-download:](https://terraria.org/){ .md-button .md-button--primary }
+## Step 1: Get the server files
 
----
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+1. Download the **PC Dedicated Server** from the bottom of [terraria.org](https://terraria.org/) and unzip it into a new folder. If you own Terraria on Steam, the game folder already contains `TerrariaServer.exe`.
+2. In RSM, click **+ Add New Server**, **Add Existing Files**, then **Terraria**.
+3. Type a name, click **Browse** to choose the folder, then **Next**.
 
-Before adding the server to RSM, ensure the host environment is prepared for the XNA Framework.
+Use **Add Existing Files** for this game. Steam does not give the Terraria server to people who are not signed in, so the automatic install may fail.
 
-1.  **System Dependencies:** Terraria requires the **Microsoft XNA Framework Redistributable 4.0**. If the `redist` folder is missing from your server files, download it directly from Microsoft: [XNA 4.0 Redistributable Refresh](https://www.microsoft.com/en-us/download/details.aspx?id=27598).
-2.  **World Generation:** While RSM can handle the startup prompts, it is recommended to run `TerrariaServer.exe` manually once to generate your initial world and set the max players/port settings.
-3.  **Config Files:** For a fully automated "One-Click" startup, create a `serverconfig.txt` file in your server directory. This allows the server to skip interactive questions and go straight to "Online" status.
-4.  **File Location:** Identify the following paths for the RSM Wizard:
-    1.  __Server EXE:__ Usually `TerrariaServer.exe`.
-    2.  __Working Directory:__ The root folder containing your server files and config.
+The program RSM runs for this game is:
 
----
+`TerrariaServer.exe`
 
-## 🛠️ Troubleshooting Dependency Errors {: .rsm-header }
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
 
-If the server fails to launch or the console displays a `FileNotFoundException` immediately after starting, follow these steps:
+## Step 2: Settings to change before the first start
 
-### Missing XNA Framework
-The most common error is a missing `Microsoft.Xna.Framework` assembly. 
-* **Fix:** Run the XNA 4.0 Refresh installer linked above. 
-* **Note:** You may also need the [.NET Framework 3.5 Runtime](https://www.microsoft.com/en-us/download/details.aspx?id=21) enabled on your system for older versions of the Terraria server.
+1. Install [Microsoft XNA Framework 4.0](https://www.microsoft.com/en-us/download/details.aspx?id=27598) if the server will not start.
+2. In the server folder, create a text file called `serverconfig.txt`, or run `TerrariaServer.exe` once by hand to create a world.
 
-### Legacy Component Support (DirectPlay)
-On Windows Server or fresh Windows 10/11 installs, legacy network components may be disabled by default.
-1.  Open **Control Panel** > **Programs and Features**.
-2.  Select **Turn Windows features on or off**.
-3.  Expand **Legacy Components** and check **DirectPlay**.
-4.  Click **OK** and restart the server through RSM.
+## Step 3: Check the Add screen
 
----
+This screen appears after step 1. Most of it is filled in for you.
 
-## 📂 Required Pathing {: .rsm-header }
+![The Add screen for Terraria](../assets/images/app/add-terraria.png){ width="420" }
 
-<div class="grid cards" markdown>
+*The pictured paths are examples. Yours will show your own folders.*
 
--   :material-file-document-edit-outline: __Executable Path__
-
-    ---
-
-    Points directly to the Terraria binary.
-    `...\Terraria\TerrariaServer.exe`
-
-    ![Adding Terraria Server - glow](../assets/images/terraria-steps/terraria-files-needed-exe.png)
-
--   :material-folder-zip: __Working Directory__
-
-    ---
-
-    The folder where your config files and world data live.
-    `C:\Servers\Terraria`
-
-    ![Adding Working Directory - glow](../assets/images/terraria-steps/terraria-files-needed-dir.png)
-
--   :material-console: __Direct Console__
-
-    ---
-
-    **Standard Out.** Unlike SE, Terraria does not require a Log Path. RSM captures the window output directly.
-
-    ![Console Capture - glow](../assets/images/terraria-steps/terraria-files-needed-console.png)
-
--   :material-shield-check: __Admin Privileges__
-
-    ---
-
-    **Recommended.** Required if the server needs to automatically open ports via UPnP or bind to protected network sockets.
-
-    ![Admin Badge - glow](../assets/images/terraria-steps/terraria-files-needed-admin.png)
-
-</div>
-
----
-
-## ⚙️ Startup Arguments {: .rsm-header }
-
-When using the Terraria preset in the RSM Wizard, these flags are commonly used to automate the launch process:
-
-| Flag | Function |
+| Box | What to put in it |
 | :--- | :--- |
-| `-config serverconfig.txt` | Loads server settings from a text file to skip manual prompts. |
-| `-port 7777` | Specifies the listening port (Default is 7777). |
-| `-players 8` | Sets the maximum number of simultaneous players. |
-| `-world "..."` | Points to a specific `.wld` file to load automatically. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| Firewall Ports | Leave as they are |
 
----
+The arguments worth knowing:
 
-## <p style="text-align: center; text-shadow: 0 0 15px rgba(34,139,34,0.5);">🌳 Adding to RSM</p>
+| Argument | Meaning |
+| :--- | :--- |
+| `-config serverconfig.txt` | Use your settings file |
+| `-port 7777` | Game port |
+| `-players 8` | Player limit |
 
-1.  **Open Manager:** Click **Add Server** and select the **Terraria** card.
-<div class="rsm-screenshot" markdown>
-![Adding Terraria Server](../assets/images/terraria-steps/adding-terraria-server-step-1.png)
-<i>Figure 1: Selecting Terraria in the RSM Wizard</i>
-</div>
+Click **Add to RSM**. Your server now appears in the list on the left.
 
-2.  **Fill Fields:** Fill in the fields with the appropriate paths and settings for your Terraria server. Replace the "serverconfig.txt" argument with your actual config file if you created one in the pre-configuration steps, or just leave it alone for the default server set-up. Rsm will automatically suggest common Terraria arguments.
-<div class="rsm-screenshot" markdown>
-![Adding Terraria Server](../assets/images/terraria-steps/adding-terraria-server-step-2.png)
-<i>Figure 2: Inputting Executable and Working Directory</i>
-</div>
+## Step 4: Start it
 
-3.  **Save:** Click **Save Server**. Your server will appear in the sidebar with the :material-tree: icon.
-4.  **Launch:** Select the server and hit **Start**. You can respond to any startup prompts directly through the RSM Console Input.
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console says the server has started. If it asks a question instead, type the answer in the command box.
 
----
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
-<p align="center">
-  <i><b>Note:</b> If the console stays blank but the CPU gauge is active, ensure you are not running the server in a "GUI" mode that detaches the process from the terminal.</i>
-</p>
+## Step 5: Let friends join
+
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
+
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 7777 | TCP | Yes |
+
+## Using your server
+
+### Commands
+
+**List Players** and **Save World** buttons.
+
+### Shutting down
+
+Click **Shutdown**. RSM types `exit` into the server, which saves. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "It closes immediately with `FileNotFoundException`"
+    XNA 4.0 is missing. Install it from the link in step 2.
+
+More help: [Troubleshooting](../troubleshooting.md).

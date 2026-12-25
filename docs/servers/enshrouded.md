@@ -1,45 +1,89 @@
-# :material-weather-fog: Enshrouded {: .rsm-header }
+# Enshrouded
 
-!!! abstract "PowerShell Integration, Config-File Only"
-    Enshrouded runs as a persistent Windows process. RSM uses a **PowerShell Bridge** to launch and track it. There are no launch arguments to speak of -- everything is configured through `enshrouded_server.json`.
+This page takes you from nothing to a running Enshrouded server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! warning "No RCON, no console commands, no player count"
-    Enshrouded ships with **no developer console, no chat commands, and no RCON** on either the client or the dedicated server -- confirmed against community server-hosting documentation. Everything an admin controls lives in `enshrouded_server.json` and the in-game player list (kick/ban happen there). RSM cannot show a player count or send remote commands for this game -- that's a hard limitation of Enshrouded itself, not a missing RSM feature or a misconfiguration.
+!!! success "Tested"
+    Tested on a real server: start, console and safe shutdown.
 
----
+## Step 1: Get the server files
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-1.  **Configure via JSON, not Arguments:** The server name, query port and player slots are set in `enshrouded_server.json`. Join passwords are set per role under `userGroups`. RSM's Arguments field is hidden for this game.
-2.  **File Location:** Locate these before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\enshrouded_server.exe`, directly in the install root.
-    2.  __Working Directory:__ The install root containing `enshrouded_server.exe`.
-    3.  __Config File:__ `enshrouded_server.json`, directly in the install root.
-    4.  __Log Folder:__ `...\logs` (RSM fills this in and follows it in the console).
-3.  **First Run Required:** `enshrouded_server.json` is created the first time the server runs. Start it once, stop it, then set your passwords.
-4.  **Port:** Players connect through the query port (default `15637`, UDP). Older guides that mention port `15636` are out of date.
+=== "Let RSM download it (easiest)"
 
----
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **Enshrouded**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
-## 🚀 Adding to RSM {: .rsm-header }
+    RSM uses SteamCMD, Valve's free download tool (Steam app `2278520`). You do not need to own the game or sign in.
 
-1.  **Open Manager:** Click **Add Server** and select the **Enshrouded** card.
-2.  **Fill Fields:** Paste your `enshrouded_server.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Review the Config Tab:** Check `enshrouded_server.json` for the query port and the role passwords.
+=== "I already have the files"
 
-**Stop** sends Ctrl+C, so the server saves the world before it exits.
-4.  **Save & Start:** Once saved, hit **Start**.
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **Enshrouded**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
 
----
+The program RSM runs for this game is:
 
-## 🔍 Troubleshooting {: .rsm-header }
+`enshrouded_server.exe`
 
-* **No player count / no Quick Actions:** Expected -- see the warning above. Not fixable from RSM's settings; Enshrouded simply doesn't expose this remotely.
-* **Config values look wrong:** Confirm the server has actually run at least once so `enshrouded_server.json` has real values, not just the game's own defaults.
-* **Can't kick/ban remotely:** Use the in-game player list as an admin -- Enshrouded has no remote moderation path outside the game itself.
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
 
----
+## Step 2: Settings to change before the first start
 
-<p align="center">
-  <i><b>Note:</b> If you need remote administration beyond what's possible here, that would require a community-made proxy or plugin -- nothing built into Enshrouded or RSM supports it today.</i>
-</p>
+1. Start the server once and shut it down. That creates the settings file `enshrouded_server.json`.
+2. Click **Edit Config**. Change `name`, and set the join passwords under `userGroups`. Keep the quote marks and commas as they are.
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for Enshrouded](../assets/images/app/add-enshrouded.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
+| :--- | :--- |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| Firewall Ports | Leave as they are |
+
+Click **Add to RSM**. Your server now appears in the list on the left.
+
+## Step 4: Start it
+
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console shows the server has started. The first start also builds the world.
+
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
+
+## Step 5: Let friends join
+
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
+
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Query port (players connect here) | 15637 | UDP | Yes |
+
+## Using your server
+
+### Commands
+
+The game has no server commands, so there is no player count. Kick and ban from the player list inside the game.
+
+### Shutting down
+
+Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C would, so the world is saved. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "Friends cannot connect"
+    Only port `15637` is needed. Older guides that mention `15636` are out of date.
+
+More help: [Troubleshooting](../troubleshooting.md).

@@ -1413,6 +1413,16 @@ textarea:focus {
     column-gap: 14px;
 }
 
+/* Without this the browser paints a white box under the light text. */
+.wizard-fw-input {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.35);
+    color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
 .wizard-fw-note {
     font-size: 11px;
     color: var(--dim);

@@ -1,58 +1,93 @@
-# :material-pickaxe: Rust {: .rsm-header }
+# Rust
 
-!!! abstract "PowerShell Integration"
-    Rust runs as a persistent Windows process. RSM uses a **PowerShell Bridge** to launch and track it, and tails a log file on disk for console output.
+This page takes you from nothing to a running Rust server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
-!!! abstract "RCON via WebRCON -- a WebSocket protocol, not Source RCON"
-    Rust's remote console is **WebRCON**, a WebSocket-based JSON protocol -- not the classic Source RCON protocol most other RSM-supported games use. RSM speaks WebRCON natively for Rust (a dedicated client, separate from the Source RCON path used elsewhere), so player count and RCON-based Quick Actions both work. Start/stop, console log tailing, config editing, and firewall management all work the same as any other title.
+!!! success "Tested"
+    Tested on a real server: start, commands, player count, save and shutdown.
 
----
+## Step 1: Get the server files
 
-## ⚠️ Pre-Configuration Steps {: .rsm-header }
+A game server is a separate program from the game. It runs on your computer and your friends connect to it.
 
-1.  **Enable Logging:** Rust (Unity) no longer writes a log file by default as of a recent engine update. Add `-logfile "path\to\log.txt"` to your Arguments (RSM's preset includes this by default). Without it, the Console tab stays empty even while the server runs fine.
-2.  **RCON Port/Password:** Rust's `server.cfg` or launch args (`+rcon.port`, `+rcon.password`, `+rcon.web 1`) configure WebRCON. Fill in RSM's Port/Password fields with the same values -- RSM connects to `ws://127.0.0.1:{port}/{password}` to issue commands and fetch the player list.
-3.  **File Location:** Locate these paths before starting the RSM Wizard:
-    1.  __Server EXE:__ Usually located at `...\RustDedicated.exe`, directly in the install root.
-    2.  __Working Directory:__ The install root containing `RustDedicated.exe`.
-    3.  __Config File:__ `server.cfg`, under `server\server1\cfg` (or whatever identity name you use in place of `server1`).
-    4.  __Log File:__ Wherever you pointed `-logfile` -- RSM's preset uses `rust-console.log` inside the install directory.
+=== "Let RSM download it (easiest)"
 
----
+    1. Click **+ Add New Server** at the bottom left.
+    2. Choose **Install New Server**.
+    3. Click **Rust**.
+    4. Type a name for your server, then click **Begin Install**.
+    5. Wait for the progress bar to finish. The next screen is the one in step 3.
 
-## ⚙️ Startup Arguments {: .rsm-header }
+    RSM uses SteamCMD, Valve's free download tool (Steam app `258550`). You do not need to own the game or sign in.
 
-| Flag | Function |
+=== "I already have the files"
+
+    1. Click **+ Add New Server**, then **Add Existing Files**.
+    2. Click **Rust**.
+    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+
+The program RSM runs for this game is:
+
+`RustDedicated.exe`
+
+RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+
+## Step 2: Settings to change before the first start
+
+1. Choose a password for remote control (RCON). Type it in **two places** on the Add screen: between the quotes after `+rcon.password` in the **Launch Arguments** box, and in the **RCON Password** box.
+2. To name your server, add `+server.hostname "My Server"` to the arguments.
+
+## Step 3: Check the Add screen
+
+This screen appears after step 1. Most of it is filled in for you.
+
+![The Add screen for Rust](../assets/images/app/add-rust.png){ width="420" }
+
+*The pictured paths are examples. Yours will show your own folders.*
+
+| Box | What to put in it |
 | :--- | :--- |
-| `+server.identity "server1"` | Names this instance's save/config folder. Must be unique per instance. |
-| `+server.port 28015` | The game connection port. |
-| `+rcon.port 28016` | WebRCON port -- must match RSM's Port field. |
-| `+rcon.password "..."` | WebRCON password -- must match RSM's Password field. |
-| `+rcon.web 1` | Enables the WebRCON listener. Required -- without it, RSM's player count and Quick Actions have nothing to connect to. |
-| `-logfile "..."` | **Required for console output.** Rust writes nothing to disk without this. |
+| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
+| Launch Arguments | Start-up options. Change only what this page tells you to |
+| RCON Port | `28016` |
+| RCON Password | The same password you put in the arguments |
+| Firewall Ports | Leave as they are |
 
-RSM's config editor can parse an existing `server.cfg` and auto-fill the port/password fields when adding an existing install.
+Click **Add to RSM**. Your server now appears in the list on the left.
 
----
+## Step 4: Start it
 
-## 🚀 Adding to RSM {: .rsm-header }
+1. Click your server in the list on the left.
+2. Click **Launch Server**.
+3. The console says `Server startup complete`. The first start builds the map and takes a long time.
 
-1.  **Open Manager:** Click **Add Server** and select the **Rust** card.
-2.  **Fill Fields:** Paste your `RustDedicated.exe` path. RSM will attempt to auto-fill the Working Directory for you.
-3.  **Set the Log Path:** Point RSM at your `-logfile` destination. If adding an existing install with config already parsed, RSM auto-fills this.
-4.  **Set the RCON Port/Password:** Match whatever `+rcon.port`/`+rcon.password` you launch with -- this is what powers player count and Quick Actions.
-5.  **Save & Start:** Once saved, hit **Start**.
+The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
 
----
+## Step 5: Let friends join
 
-## 🔍 Troubleshooting {: .rsm-header }
+Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
 
-* **Console is empty:** Confirm `-logfile` is in your Arguments and points to the same path as RSM's **Log Path** field.
-* **Player count / Quick Actions show nothing:** Confirm `+rcon.web 1` is in your Arguments (WebRCON is off without it) and that RSM's Port/Password fields exactly match `+rcon.port`/`+rcon.password`.
-* **Multiple instances conflict:** Each instance needs a unique `+server.identity` value and its own set of ports (game, query, RCON).
+1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
+2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
----
+| Port | Number | Type | Forward on router? |
+| :--- | :--- | :--- | :--- |
+| Game port | 28015 | UDP | Yes |
+| Query port | 28017 | UDP | Yes |
+| WebRCON | 28016 | Only used on this computer | **No**, keep it closed |
 
-<p align="center">
-  <i><b>Note:</b> RSM's WebRCON client connects fresh for each command/player-count poll rather than holding a persistent socket open. For heavy scripted use beyond what Quick Actions cover, a dedicated WebRCON tool (rustadmin, or a browser-based WebRCON client) is still a reasonable choice.</i>
-</p>
+## Using your server
+
+### Commands
+
+**List Players** and **Save** buttons. In the command box: `say hello`, `status`.
+
+### Shutting down
+
+Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force Kill** only if the server is frozen: it closes without saving.
+
+## If something goes wrong
+
+??? question "Buttons do nothing"
+    The two passwords must match, and `+rcon.web 1` must stay in the arguments.
+
+More help: [Troubleshooting](../troubleshooting.md).
