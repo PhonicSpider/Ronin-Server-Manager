@@ -67,7 +67,7 @@
 
 ## <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🎮 Supported Games</p>
 
-7 Days to Die, Abiotic Factor, ARK: Survival Ascended, ARK: Survival Evolved, Conan Exiles, Counter-Strike 2, Enshrouded, Garry's Mod, Minecraft, Palworld, Project Zomboid, Rust, Satisfactory, Sons of the Forest, Soulmask, Space Engineers, Team Fortress 2, Terraria, V Rising and Valheim. Anything else that runs as a Windows program can be added as **Custom / Other**.
+7 Days to Die, Abiotic Factor, ARK: Survival Ascended, ARK: Survival Evolved, Conan Exiles, Core Keeper, Counter-Strike 2, Don't Starve Together, Enshrouded, Garry's Mod, Left 4 Dead 2, Minecraft, Palworld, Project Zomboid, Rust, Satisfactory, Sons of the Forest, Soulmask, Space Engineers, Team Fortress 2, Terraria, Unturned, V Rising and Valheim. Anything else that runs as a Windows program can be added as **Custom / Other**.
 
 ![The list of games in RSM](assets/images/app/game-grid.png){ width="420" }
 

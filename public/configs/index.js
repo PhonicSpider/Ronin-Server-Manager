@@ -3,10 +3,13 @@ import { abioticFactor }        from './abiotic-factor.js';
 import { arkSurvivalAscended }  from './ark-survival-ascended.js';
 import { ark }                  from './ark-survival.js';
 import { conanExiles }          from './conan-exiles.js';
+import { coreKeeper }           from './core-keeper.js';
 import { counterStrike2 }       from './counter-strike-2.js';
+import { dontStarveTogether }   from './dont-starve-together.js';
 import { enshrouded }           from './enshrouded.js';
 import { garrysMod }            from './garrys-mod.js';
 import { teamFortress2 }        from './team-fortress-2.js';
+import { left4Dead2 }           from './left-4-dead-2.js';
 import { minecraft }            from './minecraft.js';
 import { palworld }             from './palworld.js';
 import { projectZomboid }       from './project-zomboid.js';
@@ -17,6 +20,7 @@ import { soulmask }             from './soulmask.js';
 import { spaceEngineers }       from './space-engineers.js';
 import { terraria }             from './terraria.js';
 import { vRising }              from './v-rising.js';
+import { unturned }             from './unturned.js';
 import { valheim }              from './valheim.js';
 
 // Registry order is alphabetical by meta.displayName -- both the Add Server
@@ -29,9 +33,12 @@ export const ServerTypeRegistry = {
     'ark-survival-ascended': arkSurvivalAscended,   // "ARK: Survival Ascended"
     'ark':                   ark,                   // "ARK: Survival Evolved"
     'conan-exiles':          conanExiles,           // "Conan Exiles"
+    'core-keeper':           coreKeeper,            // "Core Keeper"
     'counter-strike-2':      counterStrike2,        // "Counter-Strike 2"
+    'dont-starve-together':  dontStarveTogether,    // "Don't Starve Together"
     'enshrouded':            enshrouded,            // "Enshrouded"
     'garrys-mod':            garrysMod,             // "Garry's Mod"
+    'left-4-dead-2':         left4Dead2,            // "Left 4 Dead 2"
     'minecraft':             minecraft,             // "Minecraft"
     'palworld':              palworld,              // "Palworld"
     'project-zomboid':       projectZomboid,        // "Project Zomboid"
@@ -42,6 +49,7 @@ export const ServerTypeRegistry = {
     'space-engineers':       spaceEngineers,        // "Space Engineers"
     'team-fortress-2':       teamFortress2,         // "Team Fortress 2"
     'terraria':              terraria,              // "Terraria"
+    'unturned':              unturned,              // "Unturned"
     'v-rising':              vRising,               // "V Rising"
     'valheim':               valheim,               // "Valheim"
 };

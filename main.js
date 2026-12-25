@@ -31,6 +31,7 @@ const { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplet
 const { tailLog } = require('./log-tail');
 const { ALLOW_CTRL_C_SCRIPT } = require('./console-signal');
 const { guardIpc } = require('./ipc-guard');
+const { createSecretSource } = require('./secret-mask');
 
 // Before any handler is registered: only RSM's own page may call them.
 guardIpc(ipcMain, path.join(__dirname, 'public/index.html'));
@@ -107,8 +108,29 @@ apiServer.init({
     noteServerCommand:  noteServerCommand,
 });
 
+// Passwords hidden from console and log text before it goes to Citadel.
+let maskRegistry = null;
+const getServerSecrets = createSecretSource({
+    getRegistry: () => maskRegistry,
+    // Space Engineers keeps its remote key in the server's data folder.
+    getExtra: (srv) => {
+        if (srv.type !== 'space-engineers') return [];
+        try {
+            const { securityKey } = serverProtocols.resolveSpaceEngineersRemoteSettings(srv);
+            return [{ name: 'Remote API key', value: securityKey || '' }];
+        } catch {
+            return [];
+        }
+    },
+});
+
 roninAgent.init({
     getManagedServers:  () => managedServers,
+    getServerSecrets,
+    report: (message) => {
+        console.warn(message);
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('system-info', message);
+    },
     getServerListState: () => serverListState(),
     getActiveProcesses: () => activeProcesses,
     getServerStats:     () => serverStats,
@@ -462,6 +484,8 @@ app.on('web-contents-created', (_event, contents) => {
 
 app.whenReady().then(async () => {
     if (!hasSingleInstanceLock) return;
+    // Names each game's settings files, where its passwords are.
+    loadRegistry().then(registry => { maskRegistry = registry; }).catch(error => console.warn(`[RSM] Game list not loaded for password hiding: ${error.message}`));
     console.log('[RSM] app.whenReady -- Electron app is ready, starting up...');
     createWindow();
     createTray();
@@ -1650,6 +1674,7 @@ ipcMain.on('open-docs', (event, page) => {
         eula: 'https://aka.ms/MinecraftEULA',
         java: 'https://adoptium.net/',
         steamtoken: 'https://steamcommunity.com/dev/managegameservers',
+        kleitoken: 'https://accounts.klei.com/account/game/servers?game=DontStarveTogether',
     };
     shell.openExternal(Object.hasOwn(pages, page) ? pages[page] : docs);
 });

@@ -52,6 +52,7 @@ export const gameName = {
         //              'palworld-rest'  Palworld REST API: save, then shutdown with a short countdown
         //              'vrage-remote'   Space Engineers VRage Remote API: DELETE /v1/server
         //              'ctrl-c'         Ctrl+C to the server's console (no commands needed)
+        //              'close'          ask the process to close, as taskkill without /F does
         //   commands:  sent in order (ignored by the REST/VRage transports)
         //   timeoutSeconds: how long to wait for the process to exit before RSM closes it anyway
         gracefulStop: { transport: 'stdin', commands: ['save', 'stop'], timeoutSeconds: 60 },

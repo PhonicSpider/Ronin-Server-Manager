@@ -33,9 +33,12 @@ nav:
       - 🦖 Ark Survival Ascended: servers/ark-survival-ascended.md
       - 🦕 Ark Survival: servers/ark-survival.md
       - ⚔️ Conan Exiles: servers/conan-exiles.md
+      - ⛏️ Core Keeper: servers/core-keeper.md
       - 🎯 Counter-Strike 2: servers/counter-strike-2.md
+      - 🔥 Don't Starve Together: servers/dont-starve-together.md
       - 🌫️ Enshrouded: servers/enshrouded.md
       - 🔧 Garry's Mod: servers/garrys-mod.md
+      - 🧟 Left 4 Dead 2: servers/left-4-dead-2.md
       - 🟩 Minecraft: servers/minecraft.md
       - 👹 PalWorld: servers/palworld.md
       - 🧠 Project Zomboid: servers/project-zomboid.md
@@ -46,6 +49,7 @@ nav:
       - 🚀 Space Engineers: servers/space-engineers.md
       - 🔧 Team Fortress 2: servers/team-fortress-2.md
       - 🌳 Terraria: servers/terraria.md
+      - 😐 Unturned: servers/unturned.md
       - 🧛 V Rising: servers/v-rising.md
       - 🛡️ Valheim: servers/valheim.md
   - 🎮 Discord Integration: discord-int.md

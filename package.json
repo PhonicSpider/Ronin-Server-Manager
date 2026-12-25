@@ -54,6 +54,7 @@
       "preload.js",
       "api-server.js",
       "ronin-agent.js",
+      "secret-mask.js",
       "powershell-safety.js",
       "firewall-service.js",
       "config-file-guard.js",

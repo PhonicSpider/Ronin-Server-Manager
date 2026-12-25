@@ -13,9 +13,12 @@ If you have never used Ronin Server Manager (RSM), read [Getting Started](../get
 | [ARK: Survival Evolved](ark-survival.md) | Yes | Tested |
 | [Abiotic Factor](abiotic-factor.md) | Yes | Tested |
 | [Conan Exiles](conan-exiles.md) | Yes | Tested |
+| [Core Keeper](core-keeper.md) | Yes | Tested |
 | [Counter-Strike 2](counter-strike-2.md) | Yes | Tested |
+| [Don't Starve Together](dont-starve-together.md) | Yes | Tested |
 | [Enshrouded](enshrouded.md) | Yes | Tested |
 | [Garry's Mod](garrys-mod.md) | Yes | Tested |
+| [Left 4 Dead 2](left-4-dead-2.md) | Yes | Tested |
 | [Minecraft (Java Edition)](minecraft.md) | No, you download it | Partly tested |
 | [Palworld](palworld.md) | Yes | Tested |
 | [Project Zomboid](project-zomboid.md) | Yes | Tested |
@@ -26,6 +29,7 @@ If you have never used Ronin Server Manager (RSM), read [Getting Started](../get
 | [Space Engineers](space-engineers.md) | Yes | Tested |
 | [Team Fortress 2](team-fortress-2.md) | Yes | Known problem |
 | [Terraria](terraria.md) | No, you download it | Not tested |
+| [Unturned](unturned.md) | Yes | Tested |
 | [V Rising](v-rising.md) | Yes | Tested |
 | [Valheim](valheim.md) | Yes | Tested |
 

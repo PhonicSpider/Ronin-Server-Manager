@@ -3,7 +3,7 @@ import { setJson } from './config-writers.js';
 export const enshrouded = {
     meta: {
         displayName: 'Enshrouded',
-        icon: '🌫',
+        icon: 'logos/enshroudedLogo.png',
     },
     forge: {
         appId: '2278520',

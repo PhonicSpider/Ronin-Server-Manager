@@ -3,19 +3,20 @@ import { readCfg, setCfg } from './config-writers.js';
 
 // options: cfg (path of server.cfg), maps [[id, label]], players, maxPlayers,
 // start(port, players) -> the start-up line up to the map, console (how to open it).
-export function sourceQuickSetup({ title, cfg, log, maps, players, maxPlayers, start, console }) {
+// Leave out `players` when the game mode decides it; `token: false` hides the Steam token box.
+export function sourceQuickSetup({ title, cfg, log, maps, players, maxPlayers, token: asksToken = true, start, console }) {
     return {
         fields: [
             { id: 'name', label: 'Server name', default: `My ${title} Server` },
             { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
-            { id: 'players', label: 'Max players', default: players, min: 2, max: maxPlayers },
+            ...(players ? [{ id: 'players', label: 'Max players', default: players, min: 2, max: maxPlayers }] : []),
             { id: 'map', label: 'Map', type: 'select', default: maps[0][0], options: maps.map(([value, label]) => ({ value, label })) },
-            {
+            ...(asksToken ? [{
                 id: 'token', label: 'Steam server token (only for friends outside your home)', default: '',
                 forbid: /[^A-Za-z0-9]/, forbidText: 'anything but letters and numbers',
                 note: 'Steam gives this out for free. Sign in on the Steam page, make a token and paste it here.',
                 link: { page: 'steamtoken', text: 'Get a token' },
-            },
+            }] : []),
         ],
         files: [cfg],
         read({ files }) {

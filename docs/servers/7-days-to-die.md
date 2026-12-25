@@ -1,5 +1,9 @@
 # 7 Days to Die
 
+![7 Days to Die](../assets/images/banners/7-days-to-die.jpg)
+
+<small>Image from The Fun Pimps's press kit.</small>
+
 This page takes you from nothing to a running 7 Days to Die server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
 !!! success "Tested"

@@ -60,6 +60,10 @@
 | **Conan Exiles** | PowerShell bridge | `Engine.ini`, `Game.ini`, `ServerSettings.ini` | ✅ | Game (7777 TCP/UDP), Peer (7778 TCP/UDP), RCON (25575 TCP) |
 | **V Rising** | PowerShell bridge | `ServerHostSettings.json`, `ServerGameSettings.json` |--| Game (9876 UDP), Query (9877 UDP), RCON (25575 TCP) |
 | **Satisfactory** | PowerShell bridge |--|--| Game/API (7777 TCP+UDP), Beacon (15000 UDP) |
+| **Unturned** | PowerShell bridge | `Commands.dat` |--| Game (27015 UDP), +1 (27016 UDP) |
+| **Core Keeper** | PowerShell bridge |--|--| Game (27100 UDP) |
+| **Don't Starve Together** | Direct console | `cluster.ini` |--| Game (10999 UDP), Steam (27018, 8768 UDP) |
+| **Left 4 Dead 2** | PowerShell bridge | `server.cfg` | ✅ | Game (27015 UDP) |
 | **Enshrouded** | PowerShell bridge | `enshrouded_server.json` |--| Game (15636 UDP), Query (15637 UDP) |
 | **7 Days to Die** | Direct console | `serverconfig.xml` | ✅ | Game (26900 TCP/UDP), Telnet (8081 TCP), Control Panel (8080 TCP) |
 | **Project Zomboid** | Direct console |--| ✅ | Game (16261 TCP/UDP), RCON (27015 TCP) |

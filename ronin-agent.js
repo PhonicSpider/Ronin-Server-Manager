@@ -5,6 +5,7 @@
 // then start() / stop() to connect / disconnect.
 
 const crypto = require('crypto');
+const { mask, unfinishedLength } = require('./secret-mask');
 const { commandProblem } = require('./command-limits');
 const fs     = require('fs');
 
@@ -43,6 +44,11 @@ const COMMAND_RESULT_WAIT = 10_000;
 // character limits stay well under that even after JSON escaping.
 const MAX_CONSOLE_CHARACTERS = 32 * 1024;
 const MAX_LOG_CHARACTERS     = 48 * 1024;
+const HELD_OUTPUT_MILLISECONDS = 300;
+const _heldOutput    = new Map(); // serverId -> { text, timer }
+const _reportedShort = new Set();
+let _getServerSecrets = null;
+let _report = () => {};
 const MAX_FRAME_BYTES        = 1024 * 1024;
 
 // Close codes from the portal gateway that retrying cannot fix.
@@ -57,6 +63,8 @@ const SERVER_LIST_ERROR_MESSAGE = 'Ronin Server Manager could not read its serve
 
 function init(deps) {
     _getManagedServers  = deps.getManagedServers;
+    _getServerSecrets   = deps.getServerSecrets || null;
+    _report             = deps.report || (() => {});
     _getServerListState = deps.getServerListState || (() => 'ok');
     _getActiveProcesses = deps.getActiveProcesses;
     _getServerStats     = deps.getServerStats;
@@ -152,7 +160,36 @@ function notifyPerfUpdate(serverId, cpu, ramMB) {
 // console panel can stream it live. No-op when disconnected.
 function notifyConsoleOutput(serverId, line) {
     if (!_ws || _ws.readyState !== _ws.OPEN) return;
-    _send({ type: 'console_output', serverId, line: String(line).slice(-MAX_CONSOLE_CHARACTERS) });
+    const secrets = _secretsFor(serverId);
+    const earlier = _heldOutput.get(serverId);
+    if (earlier) { clearTimeout(earlier.timer); _heldOutput.delete(serverId); }
+    let text = mask((earlier ? earlier.text : '') + String(line), secrets);
+    // Output arrives in pieces: keep back an ending that may be half a password.
+    const unfinished = unfinishedLength(text, secrets);
+    if (unfinished) {
+        const held = text.slice(-unfinished);
+        const timer = setTimeout(() => { _heldOutput.delete(serverId); _sendConsoleText(serverId, held); }, HELD_OUTPUT_MILLISECONDS);
+        _heldOutput.set(serverId, { text: held, timer });
+        text = text.slice(0, -unfinished);
+    }
+    if (text) _sendConsoleText(serverId, text);
+}
+
+// Cut to size only after masking, so no password is ever cut in half.
+function _sendConsoleText(serverId, text) {
+    _send({ type: 'console_output', serverId, line: text.slice(-MAX_CONSOLE_CHARACTERS) });
+}
+
+// The passwords to hide for a server. Ones too short to hide are named once.
+function _secretsFor(serverId) {
+    const server = _getManagedServers().find(managedServer => managedServer.id === serverId);
+    if (!server || !_getServerSecrets) return [];
+    const { secrets, skipped } = _getServerSecrets(server);
+    for (const name of skipped) {
+        const notice = `[RSM-WARN] "${server.name}": ${name} is too short to hide in text sent to Citadel (use 4 characters or more).`;
+        if (!_reportedShort.has(notice)) { _reportedShort.add(notice); _report(notice); }
+    }
+    return secrets;
 }
 
 // Sent on connect and whenever the list changes. The portal removes servers a
@@ -365,7 +402,7 @@ function _handleMessage(msg) {
         case 'logs': {
             const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
             if (!srv) { respond(null, 'Server not found'); break; }
-            const raw   = srv.logs || '';
+            const raw   = mask(srv.logs || '', _secretsFor(srv.id));
             const lines = raw.split('\n');
             respond({ log: lines.slice(-200).join('\n').slice(-MAX_LOG_CHARACTERS), totalLines: lines.length });
             break;

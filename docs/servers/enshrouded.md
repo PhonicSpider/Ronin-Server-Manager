@@ -1,5 +1,9 @@
 # Enshrouded
 
+![Enshrouded](../assets/images/banners/enshrouded.jpg)
+
+<small>Image from Keen Games's press kit.</small>
+
 This page takes you from nothing to a running Enshrouded server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
 !!! success "Tested"

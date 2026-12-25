@@ -17,6 +17,7 @@ const WebSocket = require('ws');
 const net = require('net');
 const { Rcon } = require('rcon-client');
 const { sendCtrlC } = require('./console-signal');
+const { execFile } = require('child_process');
 
 const { parsePortNumber } = require('./powershell-safety');
 const { parsePlayerListOutput } = require('./player-list-parser');
@@ -422,6 +423,18 @@ function wait(milliseconds) {
     return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
+// For servers with no console to take Ctrl+C. Never forces: without /F the
+// program gets to run its own shutdown.
+function closeProcess(pid) {
+    if (!Number.isInteger(pid) || pid <= 0) return Promise.reject(new Error('A process id is required.'));
+    return new Promise((resolve, reject) => {
+        execFile('taskkill.exe', ['/PID', String(pid)], { windowsHide: true, timeout: 15000 }, (error) => {
+            if (error) reject(new Error(`Could not ask process ${pid} to close.`));
+            else resolve(true);
+        });
+    });
+}
+
 // Asks the server to save and shut itself down, using the transport the game's
 // config declares (backend.gracefulStop.transport). Resolves true when the
 // request was delivered. It does NOT wait for the process to exit -- the caller
@@ -431,6 +444,7 @@ function wait(milliseconds) {
 //   palworld-rest -- save, then graceful shutdown with a short countdown
 //   vrage-remote  -- Space Engineers DELETE /v1/server
 //   ctrl-c        -- Ctrl+C to the server's own console (needs `pid`)
+//   close         -- asks the process to close, as taskkill without /F does (needs `pid`)
 async function requestGracefulStop(server, plan, { standardInput = null, pid = null } = {}) {
     const commands = plan.commands || [];
 
@@ -483,6 +497,10 @@ async function requestGracefulStop(server, plan, { standardInput = null, pid = n
             await sendCtrlC(Number(pid));
             return true;
         }
+        case 'close': {
+            await closeProcess(Number(pid));
+            return true;
+        }
         case 'vrage-remote': {
             await vrageRemote.stopServer(resolveSpaceEngineersRemoteSettings(server));
             return true;
@@ -498,4 +516,5 @@ module.exports = {
     sendSourceRconCommand,
     sendRustWebRconCommand,
     requestGracefulStop,
+    resolveSpaceEngineersRemoteSettings,
 };

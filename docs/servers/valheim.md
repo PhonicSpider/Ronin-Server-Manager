@@ -1,5 +1,9 @@
 # Valheim
 
+![Valheim](../assets/images/banners/valheim.jpg)
+
+<small>Image from Iron Gate's press kit.</small>
+
 This page takes you from nothing to a running Valheim server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
 !!! success "Tested"

@@ -5,7 +5,7 @@ import { sourceQuickSetup } from './source-quick-setup.js';
 export const garrysMod = {
     meta: {
         displayName: "Garry's Mod",
-        icon: '🔧',
+        icon: 'logos/gmodLogo.png',
     },
     forge: {
         appId: '4020',
