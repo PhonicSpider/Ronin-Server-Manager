@@ -21,6 +21,7 @@ const { autoUpdater } = require('electron-updater');
 const apiServer  = require('./api-server');
 const roninAgent = require('./ronin-agent');
 const firewallService = require('./firewall-service');
+const quickSetup = require('./quick-setup-service');
 const { createConfigFileGuard } = require('./config-file-guard');
 const serverProtocols = require('./server-protocols');
 const { createSecretStore } = require('./secret-store');
@@ -2095,7 +2096,10 @@ ipcMain.handle('forge:get-install-root', () => {
 });
 
 // --- INSTALL SERVER (streams forge:log / forge:phase / forge:progress) ---
-ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoot }) => {
+// Folders this run of RSM created, so a failed download can be tried again.
+const createdInstallFolders = new Set();
+
+ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoot, resume }) => {
     console.log(`[RSM] forge:install -- game: ${gameSlug} | name: "${serverName}" | root: ${installRoot}`);
 
     const desktop     = app.getPath('desktop');
@@ -2115,9 +2119,10 @@ ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoo
         if (!game.forge || !game.forge.appId || game.forge.autoInstall === false) throw new Error(`${game.meta.displayName} does not support auto-install.`);
 
         send('forge:phase', 'validate');
-        if (fs.existsSync(installDir) && fs.readdirSync(installDir).length > 0) {
+        if (!quickSetup.canInstallInto(installDir, resume, createdInstallFolders)) {
             throw new Error(`Install folder already exists and is not empty: ${installDir}`);
         }
+        createdInstallFolders.add(installDir);
         configFileGuard.trustDirectory(installDir);
         send('forge:log', `[RSM] Installing ${game.meta.displayName} to ${installDir}`);
 
@@ -2183,6 +2188,107 @@ ipcMain.handle('forge:parse-config', async (event, { gameSlug, installDir }) => 
     }
 });
 
+// Adds an installed server to the list. Shared by the Add screen and quick setup.
+function addManagedServer(game, { gameSlug, serverName, installDir, exePath, args, apiPort, apiPass, logPath, firewallPorts }) {
+    const entry = normalizeServer({
+        id:                `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name:              serverName,
+        type:              gameSlug,
+        category:          (game.backend && game.backend.category) || 'POWERSHELL_BRIDGE',
+        playerListCommand: (game.backend && game.backend.playerListCommand) || null,
+        logNoisePatterns:  (game.backend && game.backend.logNoisePatterns) || [],
+        path:              exePath,
+        workingDir:        installDir,
+        args,
+        apiPort,
+        apiPass,
+        logPath,
+        firewallPorts,
+    });
+
+    managedServers.push(entry);
+    writeServers(DATA_FILE, managedServers);
+    publishServerList({ refreshWindow: true });
+    console.log(`[RSM] addManagedServer -- registered "${entry.name}" (id: ${entry.id})`);
+    return entry;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  IPC: QUICK SETUP
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function quickSetupGame (gameSlug) {
+    const game = (await loadRegistry())[gameSlug];
+    if (!game || !game.quickSetup) throw new Error(`Quick setup is not available for ${gameSlug}.`);
+    return game;
+}
+
+function quickSetupContext (game, installDir, extra) {
+    return { installDir, ...quickSetup.readFolder(installDir, game.quickSetup), newPassword: quickSetup.newPassword, ...extra };
+}
+
+ipcMain.handle('quick-setup:describe', async (event, { gameSlug, installDir } = {}) => {
+    try {
+        const game = await quickSetupGame(gameSlug);
+        const { currentValues } = await import('./public/configs/quick-setup.js');
+        const values = currentValues(game, quickSetupContext(game, installDir || ''));
+        values.name = quickSetup.uniqueName(values.name, managedServers);
+        return { success: true, fields: game.quickSetup.fields, values };
+    } catch (err) {
+        console.error(`[RSM] quick-setup:describe -- ${err.message}`);
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serverName, answers } = {}) => {
+    console.log(`[RSM] quick-setup:create -- game: ${gameSlug} | name: "${serverName}" | dir: ${installDir}`);
+    try {
+        const game = await quickSetupGame(gameSlug);
+        const registry = await loadRegistry();
+        const { validate, buildSetup } = await import('./public/configs/quick-setup.js');
+
+        const errors = validate(game, answers);
+        if (errors.length) return { success: false, error: errors.join(' ') };
+        if (!String(serverName || '').trim()) return { success: false, error: 'The server needs a name.' };
+        if (managedServers.some(server => server.name.toLowerCase() === serverName.toLowerCase())) {
+            return { success: false, error: `A server named "${serverName}" already exists. Pick another name.` };
+        }
+        const exePath = path.join(installDir, game.forge.relExe);
+        if (!fs.existsSync(exePath)) return { success: false, error: `The server files are missing (${game.forge.relExe} was not found in ${installDir}).` };
+
+        // Ports the folder already uses are kept, unless another server has them.
+        const context = quickSetupContext(game, installDir);
+        const found = game.quickSetup.ports ? game.quickSetup.ports(context) : {};
+        const portDefs = game.firewallPorts.map(def => ({ ...def, default: Number(found[def.id]) || def.default }));
+        const others = managedServers.map(server => Object.keys(server.firewallPorts || {}).length ? server : {
+            ...server,
+            firewallPorts: Object.fromEntries((registry[server.type]?.firewallPorts || []).map(def => [def.id, { port: def.default }])),
+        });
+        context.ports = quickSetup.pickPorts(portDefs, others);
+
+        const setup = buildSetup(game, answers, context);
+        configFileGuard.trustDirectory(installDir);
+        quickSetup.applyWrites(installDir, setup.writes);
+        const ports = portDefs.map(def => ({ ...def, default: context.ports[def.id] }));
+        const entry = addManagedServer(game, {
+            gameSlug, serverName, installDir, exePath,
+            args: setup.args, apiPort: setup.apiPort, apiPass: setup.apiPass, logPath: setup.logPath,
+            firewallPorts: ports,
+        });
+
+        // A refused firewall step does not undo the setup.
+        const rules = ports.map(def => ({ id: def.id, label: def.label, port: def.default, tcp: def.tcp, udp: def.udp }));
+        const firewall = await _isElevated()
+            ? await firewallService.applyServerRules(serverName, rules)
+            : { success: false, error: 'RSM is not running as administrator.' };
+
+        return { success: true, entry, ports: context.ports, firewall: { ...firewall, rules }, address: quickSetup.lanAddress(os.networkInterfaces()) };
+    } catch (err) {
+        console.error(`[RSM] quick-setup:create -- error: ${err.message}`);
+        return { success: false, error: err.message };
+    }
+});
+
 // --- REGISTER SERVER (step 4 "Add to RSM") ---
 ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverName, exePath, launchArgs, apiPort, apiPass, logPath, userFirewallPorts }) => {
     console.log(`[RSM] forge:register -- game: ${gameSlug} | name: "${serverName}" | dir: ${installDir}`);
@@ -2218,26 +2324,15 @@ ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverNam
         });
         if (rcon.error) return { success: false, error: rcon.error };
 
-        const entry = normalizeServer({
-            id:                `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            name:              serverName,
-            type:              gameSlug,
-            category:          (game.backend && game.backend.category) || 'POWERSHELL_BRIDGE',
-            playerListCommand: (game.backend && game.backend.playerListCommand) || null,
-            logNoisePatterns:  (game.backend && game.backend.logNoisePatterns) || [],
-            path:              resolvedExe,
-            workingDir:        installDir,
-            args:              rcon.args,
-            apiPort:           rcon.apiPort,
-            apiPass:           rcon.apiPass,
-            logPath:           logPath  || parsed.logPath  || '',
-            firewallPorts:     userFirewallPorts || game.firewallPorts || [],
+        const entry = addManagedServer(game, {
+            gameSlug, serverName, installDir,
+            exePath:       resolvedExe,
+            args:          rcon.args,
+            apiPort:       rcon.apiPort,
+            apiPass:       rcon.apiPass,
+            logPath:       logPath || parsed.logPath || '',
+            firewallPorts: userFirewallPorts || game.firewallPorts || [],
         });
-
-        managedServers.push(entry);
-        writeServers(DATA_FILE, managedServers);
-        publishServerList({ refreshWindow: true });
-        console.log(`[RSM] forge:register -- registered "${entry.name}" (id: ${entry.id})`);
         return { success: true, entry };
 
     } catch (err) {

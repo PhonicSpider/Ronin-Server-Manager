@@ -85,6 +85,10 @@ export const palworld = {
                 players: readPalworldOption(ini, 'ServerPlayerMaxNum'),
             };
         },
+        ports({ files }) {
+            const ini = files[SETTINGS] || '';
+            return { game: readPalworldOption(ini, 'PublicPort'), restapi: readPalworldOption(ini, 'RESTAPIPort') };
+        },
         build({ name, password, players }, { ports, files, newPassword }) {
             const existing = files[SETTINGS] || '';
             // Palworld leaves this file empty until someone fills it, so fall

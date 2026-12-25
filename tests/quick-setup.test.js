@@ -80,3 +80,11 @@ test('palworld with neither file says to start the download again', async () => 
     const { buildSetup, games } = await setup();
     assert.throws(() => buildSetup(games.palworld, {}, context('palworld', { files: {} })), /DefaultPalWorldSettings/);
 });
+
+test('ports already in the settings files are reported, so they can be kept', async () => {
+    const { games } = await setup();
+    const found = games.palworld.quickSetup.ports({ files: { [INI]: sample.replace('PublicPort=8211', 'PublicPort=9000') } });
+    assert.deepStrictEqual(found, { game: '9000', restapi: '8212' });
+    const rust = games.rust.quickSetup.ports({ files: { 'server\\server1\\cfg\\server.cfg': 'server.port 29000\r\nrcon.port "29001"' } });
+    assert.deepStrictEqual(rust, { game: '29000', query: null, rcon: '29001' });
+});

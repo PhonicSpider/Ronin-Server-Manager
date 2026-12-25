@@ -67,6 +67,7 @@
       "console-signal.js",
       "log-tail.js",
       "telnet-client.js",
+      "quick-setup-service.js",
       "icon.png",
       "public/**/*",
       "node_modules/**/*"

@@ -1,0 +1,74 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const service = require('../quick-setup-service');
+
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-qs-'));
+const DEFS = [{ id: 'game', default: 8211 }, { id: 'restapi', default: 8212 }];
+
+test('a second server of the same game gets ports of its own', () => {
+    assert.deepStrictEqual(service.pickPorts(DEFS, []), { game: 8211, restapi: 8212 });
+    assert.deepStrictEqual(service.pickPorts(DEFS, [{ firewallPorts: { game: { port: 8211 } } }]), { game: 8221, restapi: 8222 });
+    assert.deepStrictEqual(service.pickPorts(DEFS, [{ apiPort: '8212' }]), { game: 8221, restapi: 8222 });
+});
+
+test('writes keep a backup and stay inside the server folder', () => {
+    const dir = tempDir();
+    fs.writeFileSync(path.join(dir, 'a.ini'), 'old');
+    service.applyWrites(dir, [{ relPath: 'a.ini', content: 'new' }, { relPath: 'sub\\b.ini', content: 'b' }]);
+    assert.strictEqual(fs.readFileSync(path.join(dir, 'a.ini'), 'utf8'), 'new');
+    assert.strictEqual(fs.readFileSync(path.join(dir, 'sub', 'b.ini'), 'utf8'), 'b');
+    const backups = fs.readdirSync(dir).filter(name => name.startsWith('a.ini.bak-'));
+    assert.strictEqual(backups.length, 1);
+    assert.strictEqual(fs.readFileSync(path.join(dir, backups[0]), 'utf8'), 'old');
+    assert.throws(() => service.applyWrites(dir, [{ relPath: '..\\x', content: '' }]), /outside/);
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('existing settings and folder listings are read, missing ones are left out', () => {
+    const dir = tempDir();
+    fs.mkdirSync(path.join(dir, 'w'));
+    fs.writeFileSync(path.join(dir, 'w', 'map.sav'), '');
+    fs.writeFileSync(path.join(dir, 'a.cfg'), 'x');
+    assert.deepStrictEqual(service.readFolder(dir, { files: ['a.cfg', 'none.cfg'], lists: ['w', 'none'] }),
+        { files: { 'a.cfg': 'x' }, lists: { w: ['map.sav'] } });
+    assert.deepStrictEqual(service.readFolder('', { files: ['a.cfg'] }), { files: {}, lists: {} });
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('passwords are 16 safe characters and differ', () => {
+    const first = service.newPassword();
+    assert.match(first, /^[A-Za-z0-9]{16}$/);
+    assert.notStrictEqual(first, service.newPassword());
+});
+
+test('the LAN address skips loopback and IPv6 and prefers the home network', () => {
+    const v4 = (address, internal = false) => ({ family: 'IPv4', address, internal });
+    assert.strictEqual(service.lanAddress({
+        lo: [v4('127.0.0.1', true)],
+        'vEthernet (WSL)': [v4('172.20.0.1')],
+        vpn: [v4('100.90.1.2')],
+        Ethernet: [{ family: 'IPv6', address: 'fe80::1', internal: false }, v4('192.168.1.20')],
+    }), '192.168.1.20');
+    assert.strictEqual(service.lanAddress({ lo: [v4('127.0.0.1', true)] }), null);
+});
+
+test('a name already in use gets a number', () => {
+    assert.strictEqual(service.uniqueName('My Server', []), 'My Server');
+    assert.strictEqual(service.uniqueName('My Server', [{ name: 'my server' }, { name: 'My Server 2' }]), 'My Server 3');
+});
+
+test('a download can be resumed only into a folder this run created', () => {
+    const dir = tempDir();
+    const created = new Set();
+    assert.strictEqual(service.canInstallInto(dir, false, created), true);
+    fs.writeFileSync(path.join(dir, 'half.bin'), '');
+    assert.strictEqual(service.canInstallInto(dir, true, created), false);
+    created.add(dir);
+    assert.strictEqual(service.canInstallInto(dir, true, created), true);
+    assert.strictEqual(service.canInstallInto(dir, false, created), false);
+    fs.rmSync(dir, { recursive: true, force: true });
+});

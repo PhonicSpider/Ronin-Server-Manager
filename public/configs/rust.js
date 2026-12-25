@@ -84,6 +84,10 @@ export const rust = {
             const cfg = files['server\\server1\\cfg\\server.cfg'] || '';
             return { name: cfgValue(cfg, 'server.hostname'), players: cfgValue(cfg, 'server.maxplayers') };
         },
+        ports({ files }) {
+            const cfg = files['server\\server1\\cfg\\server.cfg'] || '';
+            return { game: cfgValue(cfg, 'server.port'), query: cfgValue(cfg, 'server.queryport'), rcon: cfgValue(cfg, 'rcon.port') };
+        },
         build({ name, players }, { installDir, ports, files, lists, newPassword }) {
             const cfgPath = 'server\\server1\\cfg\\server.cfg';
             const cfg = files[cfgPath] || '';

@@ -1,0 +1,96 @@
+'use strict';
+
+// The main-process side of quick setup: passwords, ports, and the files in the
+// server folder. What goes into them is decided by public/configs/.
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const PASSWORD_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const PORT_STEP = 10;
+
+function newPassword() {
+    return Array.from({ length: 16 }, () => PASSWORD_CHARACTERS[crypto.randomInt(PASSWORD_CHARACTERS.length)]).join('');
+}
+
+// All of a game's ports move together, because some games expect them in a row.
+function pickPorts(portDefs, servers) {
+    const used = new Set();
+    for (const server of servers) {
+        for (const entry of Object.values(server.firewallPorts || {})) used.add(Number(entry.port));
+        if (server.apiPort) used.add(Number(server.apiPort));
+    }
+    for (let offset = 0; ; offset += PORT_STEP) {
+        if (portDefs.every(def => !used.has(def.default + offset))) {
+            return Object.fromEntries(portDefs.map(def => [def.id, def.default + offset]));
+        }
+    }
+}
+
+function insideFolder(folder, relPath) {
+    const full = path.resolve(folder, relPath);
+    const relative = path.relative(path.resolve(folder), full);
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+        throw new Error(`Refusing to write outside the server folder: ${relPath}`);
+    }
+    return full;
+}
+
+function readFolder(installDir, { files = [], lists = [] } = {}) {
+    const result = { files: {}, lists: {} };
+    if (!installDir) return result;
+    for (const relPath of files) {
+        const full = path.join(installDir, relPath);
+        if (fs.existsSync(full)) result.files[relPath] = fs.readFileSync(full, 'utf8');
+    }
+    for (const relPath of lists) {
+        const full = path.join(installDir, relPath);
+        if (fs.existsSync(full)) result.lists[relPath] = fs.readdirSync(full);
+    }
+    return result;
+}
+
+// Writes the settings files, keeping a copy of any it replaces.
+function applyWrites(installDir, writes) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    // Check every path before touching any file.
+    const planned = writes.map(write => ({ full: insideFolder(installDir, write.relPath), content: write.content }));
+    for (const { full, content } of planned) {
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        if (fs.existsSync(full)) fs.copyFileSync(full, `${full}.bak-${stamp}`);
+        fs.writeFileSync(full, content, 'utf8');
+    }
+    return planned.map(write => write.full);
+}
+
+// The address other computers on the same network use to reach this one.
+function lanAddress(interfaces) {
+    const found = [];
+    for (const [name, addresses] of Object.entries(interfaces)) {
+        for (const address of addresses || []) {
+            if (address.internal || address.family !== 'IPv4') continue;
+            const virtual = /vethernet|virtual|vmware|wsl|hyper-v|loopback/i.test(name);
+            const home = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address.address);
+            found.push({ address: address.address, rank: (virtual ? 2 : 0) + (home ? 0 : 1) });
+        }
+    }
+    found.sort((a, b) => a.rank - b.rank);
+    return found[0]?.address || null;
+}
+
+function uniqueName(name, servers) {
+    const taken = new Set(servers.map(server => String(server.name).toLowerCase()));
+    let candidate = name;
+    for (let number = 2; taken.has(candidate.toLowerCase()); number++) candidate = `${name} ${number}`;
+    return candidate;
+}
+
+// An install folder must be new or empty, unless this run of RSM created it and
+// the user is trying a failed download again.
+function canInstallInto(installDir, resume, createdFolders) {
+    if (!fs.existsSync(installDir) || fs.readdirSync(installDir).length === 0) return true;
+    return Boolean(resume) && createdFolders.has(installDir);
+}
+
+module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto };
