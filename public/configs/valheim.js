@@ -54,7 +54,7 @@ export const valheim = {
     quickSetup: {
         fields: [
             { id: 'name', label: 'Server name', default: 'My Valheim Server' },
-            { id: 'password', label: 'Join password', required: true, generate: true, minLength: 5, secret: true },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', generate: true, minLength: 5, secret: true },
             { id: 'world', label: 'World name', default: 'Dedicated' },
         ],
         // Valheim refuses to start when the password is inside either name.
@@ -75,7 +75,7 @@ export const valheim = {
         joinHelp: (address, port, password) => [
             'Start Valheim, choose Start Game, then Join Game.',
             `Choose Add server (or Join IP) and type ${address}:${port}`,
-            `Password: ${password}`,
+            ...(password ? [`Password: ${password}`] : []),
         ],
     },
     parseForRsm(fileContentsMap, { installDir }) {

@@ -89,8 +89,17 @@ test('ports already in the settings files are reported, so they can be kept', as
     assert.deepStrictEqual(rust, { game: '29000', query: null, rcon: '29001' });
 });
 
+test('a cleared Valheim password means no password', async () => {
+    const { validate, buildSetup, games } = await setup();
+    assert.deepStrictEqual(validate(games.valheim, { password: '' }), []);
+    const built = buildSetup(games.valheim, { password: '' }, context('valheim'));
+    assert.ok(built.args.includes('-password "" '));
+    assert.strictEqual(built.values.password, '');
+    assert.ok(!games.valheim.quickSetup.joinHelp('10.0.0.2', 2456, '').join(' ').includes('Password'));
+});
+
 test('the values actually used, generated ones included, are reported back', async () => {
     const { buildSetup, games } = await setup();
-    const built = buildSetup(games.valheim, { password: '' }, context('valheim'));
+    const built = buildSetup(games.valheim, {}, context('valheim'));
     assert.deepStrictEqual(built.values, { name: 'My Valheim Server', password: 'Gen1234567890abc', world: 'Dedicated' });
 });

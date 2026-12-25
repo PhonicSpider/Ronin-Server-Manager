@@ -1,7 +1,7 @@
 // Turns the answers from the quick setup form into everything a server needs.
 // Each game that supports it declares a `quickSetup` block:
 //
-//   fields        questions the form asks: { id, label, default, min?, max?, required?, generate?, minLength?, secret? }
+//   fields        questions the form asks: { id, label, default, min?, max?, generate?, minLength?, secret? }
 //   files, lists  files to read and folders to list, relative to the server folder
 //   read(context) answers found in existing settings
 //   check(values) extra rules, in plain words
@@ -21,8 +21,7 @@ export function currentValues(game, context) {
     return values;
 }
 
-// An empty answer means the default. An empty generated answer stays empty here
-// and is filled by buildSetup.
+// An empty answer means the default.
 function effective(field, answers) {
     const given = String(answers?.[field.id] ?? '').trim();
     return given || String(field.default ?? '');
@@ -53,7 +52,11 @@ export function validate(game, answers) {
 export function buildSetup(game, answers, context) {
     const values = {};
     for (const field of game.quickSetup.fields) {
-        values[field.id] = effective(field, answers) || (field.generate ? context.newPassword() : '');
+        // A generated value is filled in only when the question was not answered
+        // at all; a box the user cleared stays empty.
+        values[field.id] = field.generate && answers?.[field.id] === undefined
+            ? context.newPassword()
+            : effective(field, answers);
     }
     return { logPath: '', writes: [], apiPort: '', apiPass: '', values, ...game.quickSetup.build(values, context) };
 }
