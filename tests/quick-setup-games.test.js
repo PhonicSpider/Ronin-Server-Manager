@@ -329,5 +329,5 @@ test('ark: each edition has its own line for being ready', async () => {
     const evolved = games.ark.quickSetup.readyText;
     assert.match('[2026.12.25-08.16.53:685][  0]Server: "My server" has successfully started!', evolved);
     assert.doesNotMatch('BattlEye successfully started.', evolved);
-    assert.match('Server has completed startup and is now advertising for join. (7.99GB Mem)', games.asa.quickSetup.readyText);
+    assert.match('Server has completed startup and is now advertising for join. (7.99GB Mem)', games['ark-survival-ascended'].quickSetup.readyText);
 });
