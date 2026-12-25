@@ -106,3 +106,18 @@ test('the program folder counts for more than a port written in the list', () =>
     const listening = [{ pid: 111, port: 2466 }, { pid: 222, port: 2456 }];
     assert.deepStrictEqual(ids(matchServers({ servers: [one, two], processes: [running(111, one), running(222, two)], listening })), { v1: 111, v2: 222 });
 });
+
+// Added as "java.exe -jar server.jar": two of these look exactly alike.
+const javaServer = number => ({ id: `j${number}`, path: 'C:\\Java\\bin\\java.exe', workingDir: `C:\\MC\\S${number}`, args: '-jar server.jar nogui', ports: [25560 + number] });
+const javaProcess = pid => ({ pid, name: 'java.exe', commandLine: '"C:\\Java\\bin\\java.exe" -jar server.jar nogui' });
+
+test('identical Java servers are told apart by the port each one holds', () => {
+    const listening = [{ pid: 72, port: 25561 }, { pid: 71, port: 25562 }];
+    const result = matchServers({ servers: [javaServer(1), javaServer(2)], processes: [javaProcess(71), javaProcess(72)], listening });
+    assert.deepStrictEqual(ids(result), { j1: 72, j2: 71 });
+});
+
+test('a Java program holding none of the server ports is left alone', () => {
+    const result = matchServers({ servers: [javaServer(1)], processes: [javaProcess(71)] });
+    assert.deepStrictEqual(result.matches, []);
+});

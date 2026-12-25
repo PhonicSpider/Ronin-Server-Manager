@@ -401,7 +401,10 @@ async function syncActiveServers(isRescan = false) {
             servers: unlinked.map(server => ({
                 ...server,
                 workingDir: server.workingDir || path.dirname(server.path),
-                ports: [...Object.values(server.firewallPorts || {}).map(entry => entry.port), server.apiPort].filter(Boolean),
+                // server.properties is what a Minecraft server really uses.
+                ports: server.type === 'minecraft' && quickSetup.portsFromProperties(server.workingDir || path.dirname(server.path)).length
+                    ? quickSetup.portsFromProperties(server.workingDir || path.dirname(server.path))
+                    : [...Object.values(server.firewallPorts || {}).map(entry => entry.port), server.apiPort].filter(Boolean),
             })),
             processes: lists.flat().filter(found => found.pid > 0 && !claimed.has(found.pid)),
             services: (serviceList || [])

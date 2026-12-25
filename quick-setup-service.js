@@ -86,6 +86,14 @@ function uniqueName(name, servers) {
     return candidate;
 }
 
+// The ports a Minecraft server holds, which tell several of them apart.
+function portsFromProperties(folder) {
+    const file = path.join(folder, 'server.properties');
+    if (!fs.existsSync(file)) return [];
+    return [...fs.readFileSync(file, 'utf8').matchAll(/^\s*(?:server-port|rcon\.port|query\.port)\s*=\s*(\d+)/gm)]
+        .map(match => Number(match[1]));
+}
+
 // An install folder must be new or empty, unless this run of RSM created it and
 // the user is trying a failed download again.
 function canInstallInto(installDir, resume, createdFolders) {
@@ -93,4 +101,4 @@ function canInstallInto(installDir, resume, createdFolders) {
     return Boolean(resume) && createdFolders.has(installDir);
 }
 
-module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto };
+module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties };

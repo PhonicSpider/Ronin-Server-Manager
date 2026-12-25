@@ -72,3 +72,11 @@ test('a download can be resumed only into a folder this run created', () => {
     assert.strictEqual(service.canInstallInto(dir, false, created), false);
     fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('a Minecraft server\'s ports are read from its own settings', () => {
+    const dir = tempDir();
+    fs.writeFileSync(path.join(dir, 'server.properties'), '#c\r\nserver-port=25570\r\nrcon.port=25580\r\nquery.port=25570\r\nmotd=x\r\n');
+    assert.deepStrictEqual(service.portsFromProperties(dir), [25570, 25580, 25570]);
+    assert.deepStrictEqual(service.portsFromProperties(path.join(dir, 'none')), []);
+    fs.rmSync(dir, { recursive: true, force: true });
+});

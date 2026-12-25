@@ -14,6 +14,8 @@ const SCORE_PROGRAM_PATH = 300;
 const SCORE_FOLDER = 250;
 const SCORE_PORT = 100;
 
+const SHARED_PROGRAMS = new Set(['java.exe', 'javaw.exe', 'cmd.exe', 'powershell.exe']);
+
 const slashes = text => String(text || '').replace(/\\/g, '/').toLowerCase();
 
 // True when the command line names this folder or something inside it. "V" is
@@ -57,8 +59,11 @@ function score(server, processInfo, services, listening) {
 
     const tokens = splitArguments(processInfo.commandLine);
     const program = slashes(tokens[0]);
-    const wrapped = image !== path.win32.basename(server.path || '').toLowerCase();
-    const namesProgram = tokens.some(token => slashes(token) === slashes(server.path));
+    // A shared program (Java, cmd, PowerShell) says nothing about which server
+    // it is running, even when the server list names it as the program to start.
+    const wrapped = SHARED_PROGRAMS.has(image);
+    const namesProgram = !wrapped && tokens.some(token => slashes(token) === slashes(server.path))
+        || wrapped && tokens.some(token => slashes(token) === slashes(server.path) && slashes(path.win32.basename(token)) !== image);
     if (namesProgram) total += SCORE_PROGRAM_PATH;
     else if (commandLineNamesFolder(processInfo.commandLine, server.workingDir)) total += SCORE_FOLDER;
     // A full path to some other copy of the program means another server.
