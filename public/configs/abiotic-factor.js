@@ -61,11 +61,12 @@ export const abioticFactor = {
             return {
                 args: `-log -useperfthreads -MaxServerPlayers=${players} -PORT=${ports.game} -QueryPort=${ports.query} -SteamServerName="${name}" ${join}-WorldSaveName=${named} -AdminPassword=${admin}`,
                 apiPort: '',
-                apiPass: '',
+                apiPass: admin, // shown on the server card
                 logPath: `${installDir}\\AbioticFactor\\Saved\\Logs\\AbioticFactor.log`,
                 writes: [],
             };
         },
+        adminPassword: true,
         readyText: /IpNetDriver listening on port/,
         joinHelp: (address, port, password) => [
             'Start Abiotic Factor and choose Join Server.',

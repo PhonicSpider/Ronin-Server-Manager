@@ -85,3 +85,13 @@ test('JSON: only the changed values differ, and a file marker is accepted', asyn
     assert.ok(after.includes('\r\n\t"a": 2'));
     assert.throws(() => setJson('{ broken', () => {}), /could not be read/);
 });
+
+test('XML: a commented-out line is left alone', async () => {
+    const { setXmlProperty, readXmlProperty, setXmlTag, readXmlTag } = await load();
+    const props = '<S>\n<!-- <property name="A" value="x"/> -->\n</S>\n';
+    assert.strictEqual(readXmlProperty(props, 'A'), null);
+    assert.strictEqual(setXmlProperty(props, 'A', 1), props.replace('</S>', '\t<property name="A" value="1"/>\n</S>'));
+    const tags = '<R>\n<!-- <Name>x</Name> -->\n<Name>y</Name>\n</R>\n';
+    assert.strictEqual(readXmlTag(tags, 'Name'), 'y');
+    assert.strictEqual(setXmlTag(tags, 'Name', 'z'), tags.replace('<Name>y', '<Name>z'));
+});

@@ -1,3 +1,5 @@
+import { readXmlProperty, setXmlProperty } from './config-writers.js';
+
 export const sevenDaysToDie = {
     meta: {
         displayName: '7 Days to Die',
@@ -66,6 +68,70 @@ export const sevenDaysToDie = {
         { label: 'List Players', command: 'listplayers' },
         { label: 'Save',         command: 'saveworld' },
     ],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My 7 Days to Die Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '8', min: 1, max: 64 },
+            {
+                id: 'world', label: 'World', type: 'select', default: 'Navezgane',
+                options: [
+                    { value: 'Navezgane', label: 'Navezgane (the made-by-hand map)' },
+                    { value: 'Pregen06k01', label: 'Ready-made map 6k (1)' },
+                    { value: 'Pregen06k02', label: 'Ready-made map 6k (2)' },
+                    { value: 'Pregen08k01', label: 'Ready-made map 8k (1)' },
+                    { value: 'Pregen08k02', label: 'Ready-made map 8k (2)' },
+                    { value: 'keep', label: 'Keep what the settings file says' },
+                ],
+            },
+        ],
+        files: ['serverconfig.xml'],
+        read({ files }) {
+            const content = files['serverconfig.xml'] || '';
+            const world = readXmlProperty(content, 'GameWorld');
+            const listed = ['Navezgane', 'Pregen06k01', 'Pregen06k02', 'Pregen08k01', 'Pregen08k02'].includes(world);
+            return {
+                name: readXmlProperty(content, 'ServerName'),
+                password: readXmlProperty(content, 'ServerPassword'),
+                players: readXmlProperty(content, 'ServerMaxPlayerCount'),
+                world: !world || listed ? world : 'keep',
+            };
+        },
+        build({ name, password, players, world }, { installDir, ports, files, fresh, newPassword }) {
+            const existing = files['serverconfig.xml'] || '<?xml version="1.0"?>\n<ServerSettings>\n</ServerSettings>\n';
+            const telnet = readXmlProperty(existing, 'TelnetPassword') || newPassword();
+            const settings = {
+                ServerName: name,
+                ServerPassword: password,
+                ServerMaxPlayerCount: players,
+                ServerPort: ports.game,
+                ServerVisibility: '2',
+                TelnetEnabled: 'true',
+                TelnetPort: ports.telnet,
+                TelnetPassword: telnet,
+                WebDashboardEnabled: 'false',
+                ...(world === 'keep' ? {} : { GameWorld: world }),
+                // A new server keeps its saves in its own folder, and starts with
+                // crossplay off: it needs a sign-in most PCs cannot give it.
+                ...(fresh ? { UserDataFolder: `${installDir}\\UserData`, ServerAllowCrossplay: 'false' } : {}),
+            };
+            const content = Object.entries(settings).reduce((xml, [key, value]) => setXmlProperty(xml, key, value), existing);
+            return {
+                args: `-configfile="${installDir}\\serverconfig.xml" -logfile "${installDir}\\output_log.txt" -quit -batchmode -nographics -dedicated`,
+                apiPort: String(ports.telnet),
+                apiPass: telnet,
+                logPath: `${installDir}\\output_log.txt`,
+                writes: [{ relPath: 'serverconfig.xml', content }],
+            };
+        },
+        readyText: /StartGame done/,
+        adminPassword: true,
+        joinHelp: (address, port, password) => [
+            'Start 7 Days to Die and choose Join a Game.',
+            `Choose Connect to IP, then enter ${address} and port ${port}.`,
+            ...(password ? [`Type the password ${password} when asked.`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['serverconfig.xml'] || '';
         function parseProp(name) {

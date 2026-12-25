@@ -96,29 +96,34 @@ const fromXml = (value) => value.replace(/&quot;/g, '"').replace(/&lt;/g, '<').r
 const insideRoot = (content, line) =>
     content.replace(/(<\/[\w:.-]+>\s*)$/, (closing) => `${line}${eolOf(content)}${closing}`);
 
+// Finds a setting outside <!-- comments -->, with its position in the file.
+const outsideComments = (content, pattern) =>
+    pattern.exec(content.replace(/<!--[\s\S]*?-->/g, (comment) => ' '.repeat(comment.length)));
+const splice = (content, match, text) => content.slice(0, match.index) + text + content.slice(match.index + match[0].length);
+
 // 7 Days to Die: <property name="X" value="Y"/>
 const propertyPattern = (name) => new RegExp(`(<property\\s+name="${escape(name)}"\\s+value=")([^"]*)(")`, 'i');
 export const readXmlProperty = (content, name) => {
-    const match = content.match(propertyPattern(name));
+    const match = outsideComments(content, propertyPattern(name));
     return match ? fromXml(match[2]) : null;
 };
 export function setXmlProperty(content, name, value) {
-    return propertyPattern(name).test(content)
-        ? content.replace(propertyPattern(name), (_all, start, _old, end) => `${start}${toXml(value)}${end}`)
+    const match = outsideComments(content, propertyPattern(name));
+    return match
+        ? splice(content, match, `${match[1]}${toXml(value)}${match[3]}`)
         : insideRoot(content, `\t<property name="${name}" value="${toXml(value)}"/>`);
 }
 
 // Space Engineers: <Name>value</Name> or <Name />
 const tagPattern = (tag) => new RegExp(`<${escape(tag)}>([^<]*)</${escape(tag)}>|<${escape(tag)}\\s*/>`);
 export const readXmlTag = (content, tag) => {
-    const match = content.match(tagPattern(tag));
+    const match = outsideComments(content, tagPattern(tag));
     return match?.[1] ? fromXml(match[1]) : null;
 };
 export function setXmlTag(content, tag, value) {
     const written = `<${tag}>${toXml(value)}</${tag}>`;
-    return tagPattern(tag).test(content)
-        ? content.replace(tagPattern(tag), () => written)
-        : insideRoot(content, `  ${written}`);
+    const match = outsideComments(content, tagPattern(tag));
+    return match ? splice(content, match, written) : insideRoot(content, `  ${written}`);
 }
 
 // JSON settings: change the parsed values, keep the file's indent and line ends.

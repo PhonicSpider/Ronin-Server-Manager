@@ -1,3 +1,5 @@
+import { readIni, setIni } from './config-writers.js';
+
 export const conanExiles = {
     meta: {
         displayName: 'Conan Exiles',
@@ -68,6 +70,60 @@ export const conanExiles = {
         // The server's own "help" lists no save command; it saves continuously.
         // Typed commands include broadcast <message>, kickplayer and banplayer.
     ],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Conan Exiles Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '40', min: 1, max: 40 },
+            {
+                id: 'map', label: 'Map', type: 'select', default: 'exiled',
+                options: [{ value: 'exiled', label: 'The Exiled Lands' }, { value: 'siptah', label: 'Isle of Siptah (needs the Siptah add-on to join)' }],
+            },
+        ],
+        files: [
+            'ConanSandbox\\Saved\\Config\\WindowsServer\\Engine.ini',
+            'ConanSandbox\\Saved\\Config\\WindowsServer\\Game.ini',
+            'ConanSandbox\\Saved\\Config\\WindowsServer\\ServerSettings.ini',
+        ],
+        lists: ['ConanSandbox\\Saved'],
+        read({ files, lists }) {
+            const [engine, game, settings] = this.files.map(relPath => files[relPath] || '');
+            const saves = lists['ConanSandbox\\Saved'] || [];
+            return {
+                name: readIni(engine, 'OnlineSubsystem', 'ServerName'),
+                password: readIni(settings, 'ServerSettings', 'ServerPassword'),
+                players: readIni(game, '/Script/Engine.GameSession', 'MaxPlayers'),
+                map: saves.includes('dlc_siptah.db') && !saves.some(name => /^game(_\d+)?\.db$/.test(name)) ? 'siptah' : null,
+            };
+        },
+        build({ name, password, players, map }, { installDir, ports, files, newPassword }) {
+            const [engine, game, settings] = this.files.map(relPath => files[relPath] || '');
+            const admin = readIni(settings, 'ServerSettings', 'AdminPassword') || newPassword();
+            const rcon = readIni(game, 'RconPlugin', 'RconPassword') || admin;
+            let gameIni = setIni(game, '/Script/Engine.GameSession', 'MaxPlayers', players);
+            gameIni = setIni(gameIni, 'RconPlugin', 'RconEnabled', '1');
+            gameIni = setIni(gameIni, 'RconPlugin', 'RconPassword', rcon);
+            gameIni = setIni(gameIni, 'RconPlugin', 'RconPort', ports.rcon);
+            let settingsIni = setIni(settings, 'ServerSettings', 'ServerPassword', password);
+            settingsIni = setIni(settingsIni, 'ServerSettings', 'AdminPassword', admin);
+            const contents = [setIni(engine, 'OnlineSubsystem', 'ServerName', name), gameIni, settingsIni];
+            const level = map === 'siptah' ? '/Game/DLC_EXT/DLC_Siptah/Maps/DLC_Isle_of_Siptah' : '/Game/Maps/ConanSandbox/ConanSandbox';
+            return {
+                args: `${level} -log -Port=${ports.game} -QueryPort=${ports.query}`,
+                apiPort: String(ports.rcon),
+                apiPass: rcon,
+                logPath: `${installDir}\\ConanSandbox\\Saved\\Logs`,
+                writes: this.files.map((relPath, index) => ({ relPath, content: contents[index] })),
+            };
+        },
+        readyText: /Startup report/,
+        adminPassword: true,
+        joinHelp: (address, port, password) => [
+            'Start Conan Exiles, choose Play Online, then Direct Connect.',
+            `Enter ${address}:${port}${password ? ` and the password ${password}` : ''}.`,
+            'For admin powers, open Settings in the game, choose Server Settings and Make Me Admin.',
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         const engineContent = fileContentsMap['Engine.ini'] || '';
         const gameContent   = fileContentsMap['Game.ini']   || '';

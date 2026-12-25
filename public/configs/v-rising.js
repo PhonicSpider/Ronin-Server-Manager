@@ -1,3 +1,22 @@
+import { setJson } from './config-writers.js';
+
+const V_SHIPPED = 'VRisingServer_Data\\StreamingAssets\\Settings\\ServerHostSettings.json';
+const parseJson = (text) => {
+    try { return JSON.parse(String(text || '').replace(/^\uFEFF/, '')); } catch { return {}; }
+};
+
+// Which save folder this server uses, and which settings file it reads.
+// data: folder under the server folder, '' for the folder itself, null for
+// the Windows profile (where an existing server's saves already are).
+function vRisingSettings({ files, lists, fresh }) {
+    const own = (data) => (data ? `${data}\\` : '') + 'Settings\\ServerHostSettings.json';
+    const data = lists['save-data'] || files[own('save-data')] ? 'save-data'
+        : lists.Saves || files[own('')] ? ''
+        : fresh ? 'save-data' : null;
+    const relPath = data === null ? V_SHIPPED : own(data);
+    return { data, relPath, content: files[relPath] || files[V_SHIPPED] || '' };
+}
+
 export const vRising = {
     meta: {
         displayName: 'V Rising',
@@ -65,6 +84,47 @@ export const vRising = {
         { id: 'rcon', label: 'RCON', default: 25575, tcp: false, udp: false, description: 'Admin console (RCON) -- closed by default -- RSM reaches it over localhost' },
     ],
     quickActions: [],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My V Rising Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '40', min: 1, max: 128 },
+        ],
+        files: [
+            'VRisingServer_Data\\StreamingAssets\\Settings\\ServerHostSettings.json',
+            'save-data\\Settings\\ServerHostSettings.json',
+            'Settings\\ServerHostSettings.json',
+        ],
+        lists: ['save-data', 'Saves'],
+        read(context) {
+            const current = parseJson(vRisingSettings(context).content);
+            return { name: current.Name, password: current.Password, players: current.MaxConnectedUsers };
+        },
+        build({ name, password, players }, context) {
+            const { installDir, ports, newPassword } = context;
+            const { data, relPath, content } = vRisingSettings(context);
+            const rcon = parseJson(content).Rcon?.Password || newPassword();
+            const written = setJson(content, (json) => {
+                Object.assign(json, { Name: name, Password: password, MaxConnectedUsers: Number(players), Port: ports.game, QueryPort: ports.query });
+                json.Rcon = { ...json.Rcon, Enabled: true, Port: ports.rcon, Password: rcon };
+            });
+            const saves = data === null ? '' : `-persistentDataPath "${data ? `${installDir}\\${data}` : installDir}" `;
+            return {
+                args: `${saves}-gamePort ${ports.game} -queryPort ${ports.query} -logFile "${installDir}\\logs\\VRisingServer.log"`,
+                apiPort: String(ports.rcon),
+                apiPass: rcon,
+                logPath: `${installDir}\\logs\\VRisingServer.log`,
+                writes: [{ relPath, content: written }],
+            };
+        },
+        readyText: /Server Setup Complete|Startup Completed/,
+        adminPassword: false,
+        joinHelp: (address, port, password) => [
+            'Start V Rising, choose Play, then Online Play.',
+            `Choose Direct Connect and enter ${address}:${port}.`,
+            ...(password ? [`Type the password ${password} when asked.`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['ServerHostSettings.json'] || '{}';
         let cfg = {};
