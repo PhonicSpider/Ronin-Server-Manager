@@ -87,7 +87,7 @@ function sampleProcesses(processIds) {
 //   { workingSetBytes, cpuPercent }  -- process is alive (cpuPercent is null on the first tick)
 //   null                             -- the query SUCCEEDED and the process is gone
 // A failed query is skipped entirely: it must never be mistaken for a dead server.
-function createProcessSampler({ intervalMilliseconds = DEFAULT_SAMPLE_INTERVAL_MILLISECONDS, logicalCoreCount }) {
+function createProcessSampler({ intervalMilliseconds = DEFAULT_SAMPLE_INTERVAL_MILLISECONDS, logicalCoreCount, sample: query = sampleProcesses }) {
     const watchers = new Map(); // processId -> { callbacks:Set, previousCpuTime, previousSampleAt }
     let timerHandle = null;
     let isSampling = false;
@@ -96,12 +96,16 @@ function createProcessSampler({ intervalMilliseconds = DEFAULT_SAMPLE_INTERVAL_M
         if (isSampling || watchers.size === 0) return;
         isSampling = true;
         try {
-            const samples = await sampleProcesses([...watchers.keys()]);
+            // A server can start while the query is running; it is not in the answer,
+            // which says nothing about whether it is alive.
+            const queried = [...watchers];
+            const samples = await query(queried.map(([processId]) => processId));
             if (samples === null) return;
             const sampledAt = Date.now();
             const samplesByProcessId = new Map(samples.map(sample => [sample.processId, sample]));
 
-            for (const [processId, watcher] of [...watchers]) {
+            for (const [processId, watcher] of queried) {
+                if (watchers.get(processId) !== watcher) continue;
                 const sample = samplesByProcessId.get(processId);
                 let result = null;
                 if (sample) {
