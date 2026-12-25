@@ -1,14 +1,17 @@
 // Turns the answers from the quick setup form into everything a server needs.
 // Each game that supports it declares a `quickSetup` block:
 //
-//   fields        questions the form asks: { id, label, default, min?, max?, generate?, minLength?, secret? }
+//   fields        questions the form asks: { id, label, default, type?: 'select'|'checkbox', options?,
+//                 required?, note?, link?, min?, max?, minLength?, generate?, secret?, forbid?, forbidText? }
 //   files, lists  files to read and folders to list, relative to the server folder
 //   read(context) answers found in existing settings
 //   check(values) extra rules, in plain words
 //   build(values, context) -> { args, apiPort, apiPass, logPath, writes }
-//   readyText, adminPassword, joinHelp(address, port, password)
+//   installOnly   true when an existing folder keeps the full settings screen
+//   readyText, adminPassword, joinHelp(address, port, password, values)
 //
-// context: { installDir, ports, files: {relPath: content}, lists: {relPath: names}, newPassword }
+// context: { installDir, ports, files: {relPath: content}, lists: {relPath: names}, newPassword,
+//            fresh (RSM just downloaded it), memoryGB }
 
 // What the form shows: existing settings first, then the defaults.
 export function currentValues(game, context) {
@@ -45,6 +48,15 @@ export function validate(game, answers) {
             if (!/^\d+$/.test(value) || number < field.min || number > field.max) {
                 errors.push(`${field.label} must be a whole number between ${field.min} and ${field.max}.`);
             }
+        }
+        if (field.type === 'select' && !field.options.some(option => option.value === value)) {
+            errors.push(`Choose a value for ${field.label} from the list.`);
+        }
+        if (field.required && !value) {
+            errors.push(field.required);
+        }
+        if (field.forbid?.test(value)) {
+            errors.push(`${field.label} cannot contain ${field.forbidText}.`);
         }
         if (field.minLength && value && value.length < field.minLength) {
             errors.push(`${field.label} needs at least ${field.minLength} characters.`);

@@ -115,3 +115,21 @@ test('only ports a program really holds identify it', () => {
     assert.deepStrictEqual(service.matchPorts(java, [25570]), [25570]);
     assert.deepStrictEqual(service.matchPorts({ type: 'rust', path: 'C:\\r\\RustDedicated.exe', apiPort: '28016', firewallPorts: { game: { port: 28015 } } }, []), [28015, '28016']);
 });
+
+test('the newest installed Java is found, or none', () => {
+    const root = tempDir();
+    for (const name of ['jre-1.8', 'jdk-25.0.2', 'jdk-17']) {
+        fs.mkdirSync(path.join(root, name, 'bin'), { recursive: true });
+        fs.writeFileSync(path.join(root, name, 'bin', 'java.exe'), '');
+    }
+    fs.mkdirSync(path.join(root, 'jdk-99'), { recursive: true }); // no java inside
+    assert.strictEqual(service.findJava([path.join(root, 'none'), root]), path.join(root, 'jdk-25.0.2', 'bin', 'java.exe'));
+    assert.strictEqual(service.findJava([path.join(root, 'none')]), null);
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a server whose files sit inside the folder also owns the folder', () => {
+    const servers = [{ name: 'SE', workingDir: 'C:\\S\\Space\\Instance' }];
+    assert.strictEqual(service.folderOwner('C:\\S\\Space', servers), 'SE');
+    assert.strictEqual(service.folderOwner('C:\\S\\Spa', servers), null);
+});

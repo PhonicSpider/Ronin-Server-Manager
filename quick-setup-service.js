@@ -97,7 +97,33 @@ function sharedControlPort(server, servers) {
 // The server already using this folder, whose settings a second one would overwrite.
 function folderOwner(folder, servers) {
     const key = value => path.win32.resolve(String(value || '')).toLowerCase();
-    return servers.find(server => server.workingDir && key(server.workingDir) === key(folder))?.name || null;
+    const wanted = key(folder);
+    return servers.find(server => server.workingDir
+        && (key(server.workingDir) === wanted || key(server.workingDir).startsWith(`${wanted}\\`)))?.name || null;
+}
+
+// Where Java is usually installed on Windows.
+function javaRoots(env = process.env) {
+    return ['Java', 'Eclipse Adoptium', 'Microsoft', 'Zulu', 'Amazon Corretto', 'BellSoft']
+        .flatMap(vendor => [env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean).map(root => path.join(root, vendor)));
+}
+
+// The newest java.exe under these folders, or null.
+function findJava(roots = javaRoots()) {
+    const version = name => (name.match(/\d+(\.\d+)*/)?.[0] || '0').replace(/^1\./, '').split('.').map(Number);
+    const newer = (a, b) => {
+        const [left, right] = [version(a.name), version(b.name)];
+        for (let index = 0; index < Math.max(left.length, right.length); index++) {
+            const difference = (right[index] || 0) - (left[index] || 0);
+            if (difference) return difference;
+        }
+        return 0;
+    };
+    return roots
+        .filter(root => fs.existsSync(root))
+        .flatMap(root => fs.readdirSync(root).map(name => ({ name, exe: path.join(root, name, 'bin', 'java.exe') })))
+        .filter(found => fs.existsSync(found.exe))
+        .sort(newer)[0]?.exe || null;
 }
 
 // Why a new server cannot be downloaded under this name or folder, or null.
@@ -135,4 +161,4 @@ function canInstallInto(installDir, resume, createdFolders, gameSlug) {
     return Boolean(resume) && createdFolders.has(installDir) && createdFolders.get(installDir) === gameSlug;
 }
 
-module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts };
+module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts, findJava };

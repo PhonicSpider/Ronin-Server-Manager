@@ -1621,8 +1621,14 @@ ipcMain.handle('list-backups', (event, request = {}) => {
 ipcMain.on('open-docs', (event, page) => {
     console.log('[RSM] open-docs -- opening documentation in browser');
     // Only known pages: the renderer never chooses the address.
-    const anchor = page === 'connect' ? 'getting-started/#letting-friends-connect' : '';
-    shell.openExternal(`https://phonicspider.github.io/Ronin-Server-Manager/${anchor}`);
+    const docs = 'https://phonicspider.github.io/Ronin-Server-Manager/';
+    const pages = {
+        connect: `${docs}getting-started/#letting-friends-connect`,
+        eula: 'https://aka.ms/MinecraftEULA',
+        java: 'https://adoptium.net/',
+        steamtoken: 'https://steamcommunity.com/dev/managegameservers',
+    };
+    shell.openExternal(Object.hasOwn(pages, page) ? pages[page] : docs);
 });
 
 // --- WINDOW OPACITY ---
@@ -2041,7 +2047,7 @@ ipcMain.handle('forge:parse-config', async (event, { gameSlug, installDir }) => 
 });
 
 // Adds an installed server to the list. Shared by the Add screen and quick setup.
-function addManagedServer(game, { gameSlug, serverName, installDir, exePath, args, apiPort, apiPass, logPath, firewallPorts }) {
+function addManagedServer(game, { gameSlug, serverName, installDir, exePath, args, apiPort, apiPass, logPath, firewallPorts, workingDir }) {
     const entry = normalizeServer({
         id:                `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name:              serverName,
@@ -2050,7 +2056,7 @@ function addManagedServer(game, { gameSlug, serverName, installDir, exePath, arg
         playerListCommand: (game.backend && game.backend.playerListCommand) || null,
         logNoisePatterns:  (game.backend && game.backend.logNoisePatterns) || [],
         path:              exePath,
-        workingDir:        installDir,
+        workingDir:        workingDir || installDir,
         args,
         apiPort,
         apiPass,
@@ -2076,23 +2082,26 @@ async function quickSetupGame (gameSlug) {
 }
 
 function quickSetupContext (game, installDir, extra) {
-    return { installDir, ...quickSetup.readFolder(installDir, game.quickSetup), newPassword: quickSetup.newPassword, ...extra };
+    return {
+        installDir, ...quickSetup.readFolder(installDir, game.quickSetup), newPassword: quickSetup.newPassword,
+        memoryGB: Math.floor(os.totalmem() / 2 ** 30), ...extra,
+    };
 }
 
-ipcMain.handle('quick-setup:describe', async (event, { gameSlug, installDir } = {}) => {
+ipcMain.handle('quick-setup:describe', async (event, { gameSlug, installDir, mode } = {}) => {
     try {
         const game = await quickSetupGame(gameSlug);
         const { currentValues } = await import('./public/configs/quick-setup.js');
-        const values = currentValues(game, quickSetupContext(game, installDir || ''));
+        const values = currentValues(game, quickSetupContext(game, installDir || '', { fresh: mode === 'install' }));
         values.name = quickSetup.uniqueName(values.name, managedServers);
-        return { success: true, fields: game.quickSetup.fields, values };
+        return { success: true, fields: game.quickSetup.fields.map(({ forbid, ...field }) => field), values };
     } catch (err) {
         console.error(`[RSM] quick-setup:describe -- ${err.message}`);
         return { success: false, error: err.message };
     }
 });
 
-ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serverName, answers } = {}) => {
+ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serverName, answers, mode, exePath: chosenExe } = {}) => {
     console.log(`[RSM] quick-setup:create -- game: ${gameSlug} | name: "${serverName}" | dir: ${installDir}`);
     try {
         const game = await quickSetupGame(gameSlug);
@@ -2107,11 +2116,17 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
         }
         const owner = quickSetup.folderOwner(installDir, managedServers);
         if (owner) return { success: false, error: `"${owner}" already uses this folder. Each server needs a folder of its own.` };
-        const exePath = path.join(installDir, game.forge.relExe);
-        if (!fs.existsSync(exePath)) return { success: false, error: `The server files are missing (${game.forge.relExe} was not found in ${installDir}).` };
+        let exePath;
+        if (game.quickSetup.exe === 'java') {
+            exePath = chosenExe && fs.existsSync(chosenExe) ? chosenExe : quickSetup.findJava();
+            if (!exePath) return { success: false, error: 'Java is not installed. Install it from adoptium.net, then try again.' };
+        } else {
+            exePath = path.join(installDir, game.forge.relExe);
+            if (!fs.existsSync(exePath)) return { success: false, error: `The server files are missing (${game.forge.relExe} was not found in ${installDir}).` };
+        }
 
         // Ports the folder already uses are kept, unless another server has them.
-        const context = quickSetupContext(game, installDir);
+        const context = quickSetupContext(game, installDir, { fresh: mode === 'install' });
         const found = game.quickSetup.ports ? game.quickSetup.ports(context) : {};
         const portDefs = game.firewallPorts.map(def => ({ ...def, default: Number(found[def.id]) || def.default }));
         const others = managedServers.map(server => Object.keys(server.firewallPorts || {}).length ? server : {
@@ -2130,7 +2145,7 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
         const entry = addManagedServer(game, {
             gameSlug, serverName, installDir, exePath,
             args: setup.args, apiPort: setup.apiPort, apiPass: setup.apiPass, logPath: setup.logPath,
-            firewallPorts: ports,
+            firewallPorts: ports, workingDir: setup.workingDir,
         });
         createdInstallFolders.delete(installDir);
 

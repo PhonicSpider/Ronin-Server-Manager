@@ -27,7 +27,7 @@ function showStep(current) {
 
 function setBusy(busy) {
     session.busy = busy;
-    for (const element of byId('wizard-step-q').querySelectorAll('input, button')) element.disabled = busy;
+    for (const element of byId('wizard-step-q').querySelectorAll('input, select, button')) element.disabled = busy;
 }
 
 window.api.receive('forge:progress', (progress) => {
@@ -45,24 +45,52 @@ function renderFields(fields, values) {
         label.className = 'tiny-label';
         label.htmlFor = `quick-${field.id}`;
         label.textContent = field.label.toUpperCase();
-        const input = document.createElement('input');
-        input.type = 'text';
+        const input = document.createElement(field.type === 'select' ? 'select' : 'input');
         input.id = `quick-${field.id}`;
-        input.value = values[field.id] ?? '';
-        input.spellcheck = false;
-        block.append(label, input);
+        if (field.type === 'checkbox') {
+            input.type = 'checkbox';
+            input.checked = values[field.id] === 'yes';
+            label.classList.add('quick-check');
+            label.prepend(input);
+            block.append(label);
+        } else {
+            if (field.type === 'select') {
+                for (const option of field.options) input.add(new Option(option.label, option.value));
+            } else {
+                input.type = 'text';
+                input.spellcheck = false;
+            }
+            input.value = values[field.id] ?? '';
+            block.append(label, input);
+        }
+        if (field.note) {
+            const note = document.createElement('p');
+            note.className = 'quick-note';
+            note.textContent = field.note;
+            block.append(note);
+        }
+        if (field.link) {
+            const link = document.createElement('button');
+            link.className = 'btn btn-outline small';
+            link.textContent = field.link.text;
+            link.onclick = () => window.api.send('open-docs', field.link.page);
+            block.append(link);
+        }
         container.append(block);
     }
 }
 
 function readAnswers() {
-    return Object.fromEntries(session.fields.map(field => [field.id, byId(`quick-${field.id}`).value]));
+    return Object.fromEntries(session.fields.map((field) => {
+        const input = byId(`quick-${field.id}`);
+        return [field.id, field.type === 'checkbox' ? (input.checked ? 'yes' : '') : input.value];
+    }));
 }
 
-export async function openQuickSetup({ slug, mode, installDir = '', name = '', onMoreSettings }) {
+export async function openQuickSetup({ slug, mode, installDir = '', name = '', exePath = '', onMoreSettings }) {
     const game = ServerTypeRegistry[slug];
-    const described = await window.api.invoke('quick-setup:describe', { gameSlug: slug, installDir });
-    session = { slug, mode, installDir, onMoreSettings, fields: described.fields || [], busy: false };
+    const described = await window.api.invoke('quick-setup:describe', { gameSlug: slug, installDir, mode });
+    session = { slug, mode, installDir, exePath, onMoreSettings, fields: described.fields || [], busy: false };
     byId('quick-title').textContent = game.meta.displayName;
     renderFields(session.fields, { ...described.values, ...(name ? { name } : {}) });
     byId('quick-note').textContent = mode === 'install'
@@ -72,7 +100,7 @@ export async function openQuickSetup({ slug, mode, installDir = '', name = '', o
     byId('quick-create-btn').textContent = 'Create server';
     showStep(null);
     showError(described.success ? '' : described.error);
-    for (const element of byId('wizard-step-q').querySelectorAll('input, button')) element.disabled = false;
+    for (const element of byId('wizard-step-q').querySelectorAll('input, select, button')) element.disabled = false;
     window.showWizardStep('q');
 }
 
@@ -123,6 +151,7 @@ export async function runQuickSetup(onCreated) {
         byId('quick-status').textContent = 'Writing the settings and opening the firewall.';
         const created = await window.api.invoke('quick-setup:create', {
             gameSlug: current.slug, installDir: current.installDir, serverName, answers,
+            mode: current.mode, exePath: current.exePath,
         });
         if (!created.success) return fail(created.error);
 
@@ -195,7 +224,7 @@ function button(text, onClick) {
 function joinSection(panel) {
     const { created, game } = panel;
     const address = created.address || "this computer's IP address";
-    const lines = game.quickSetup.joinHelp(address, created.ports.game, created.values.password || '');
+    const lines = game.quickSetup.joinHelp(address, created.ports.game ?? created.ports.query, created.values.password || '', created.values);
     const list = element('ol', '', 'ready-list');
     for (const line of lines) list.append(element('li', line));
     const open = created.firewall.rules.filter(rule => rule.tcp || rule.udp)

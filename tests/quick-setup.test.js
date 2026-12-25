@@ -125,3 +125,17 @@ test('an existing Rust server.cfg gets the chosen ports, so it cannot override t
     const built = buildSetup(games.rust, {}, context('rust', { ports: { game: 28025, query: 28027, rcon: 28026, app: 28092 }, files: { [key]: 'server.port 28015\r\nserver.queryport 28017\r\nrcon.port 28016\r\ndecay.scale 0\r\n' } }));
     assert.strictEqual(built.writes[0].content, 'server.port 28025\r\nserver.queryport 28027\r\nrcon.port 28026\r\ndecay.scale 0\r\n');
 });
+
+test('lists, tick boxes and forbidden characters are checked in plain words', async () => {
+    const { validate, buildSetup } = await load('quick-setup.js');
+    const game = { quickSetup: { build: values => ({ args: JSON.stringify(values) }), fields: [
+        { id: 'map', label: 'Map', type: 'select', default: 'a', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] },
+        { id: 'eula', label: 'Licence', type: 'checkbox', required: 'Tick the licence box to continue.' },
+        { id: 'name', label: 'Server name', default: 'x', forbid: /[?]/, forbidText: 'a question mark' },
+    ] } };
+    assert.deepStrictEqual(validate(game, { map: 'b', eula: 'yes' }), []);
+    assert.match(validate(game, { map: 'z', eula: 'yes' }).join(), /Map/);
+    assert.deepStrictEqual(validate(game, {}), ['Tick the licence box to continue.']);
+    assert.match(validate(game, { eula: 'yes', name: 'why?' }).join(), /Server name cannot contain a question mark/);
+    assert.match(buildSetup(game, { eula: 'yes' }, {}).args, /"map":"a","eula":"yes"/);
+});

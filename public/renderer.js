@@ -2836,9 +2836,11 @@ window.proceedStep2b = async () => {
     if (!folder)     { alert('Browse to your server folder.'); return; }
     wizardInstallDir = folder;
     const slug = wizardSelectedSlug;
-    if (ServerTypeRegistry[slug]?.quickSetup) {
+    const quick = ServerTypeRegistry[slug]?.quickSetup;
+    if (quick && !quick.installOnly) {
         await openQuickSetup({
             slug, mode: 'existing', installDir: folder, name: serverName,
+            exePath: document.getElementById('step2b-exe-path')?.value.trim() || '',
             onMoreSettings: (name) => loadStep4(slug, folder, name || serverName),
         });
         return;

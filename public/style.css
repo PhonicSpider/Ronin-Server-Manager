@@ -2286,6 +2286,21 @@ textarea:focus {
     margin: 0 0 14px;
 }
 
+.quick-check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    cursor: pointer;
+}
+
+.quick-check input {
+    width: auto;
+}
+
+#quick-fields select {
+    width: 100%;
+}
+
 #quick-error {
     margin-bottom: 12px;
     padding: 10px 12px;
