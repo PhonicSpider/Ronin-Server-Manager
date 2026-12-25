@@ -1,4 +1,5 @@
 import { ServerTypeRegistry } from './configs/index.js';
+import { syncRcon } from './configs/rcon-args.js';
 
 //      ___ __  __ ____   ___  ____ _____ ____      __  ____  _____  _  _____ _____
 //     |_ _|  \/  |  _ \ / _ \|  _ |_   _/ ___|    / / / ___||_   _|/ \|_   _| ____|
@@ -1804,9 +1805,13 @@ window.saveNewServer = async () => {
     const playerListCommand = config.backend?.playerListCommand ?? null;
     const logNoisePatterns = config.backend?.logNoisePatterns ?? [];
 
-    const apiPort = document.getElementById('portId').value || "";
-    const apiPass = document.getElementById('portPass').value || "";
-    const args = document.getElementById('customArgs').value || "";
+    const rcon = syncRcon(config, {
+        apiPort: document.getElementById('portId').value || "",
+        apiPass: document.getElementById('portPass').value || "",
+        args: document.getElementById('customArgs').value || "",
+    }, servers.find(server => server.id.toString() === String(window.editingServerId)));
+    if (rcon.error) return alert(rcon.error);
+    const { apiPort, apiPass, args } = rcon;
     const workingDir = document.getElementById('workingDir').value || "";
     const logPath = document.getElementById('logPath').value || "";
     const mcRam = document.getElementById('mcRam')?.value || "";
@@ -2690,7 +2695,7 @@ window.selectWizardGame = (slug) => {
         if (nameEl) nameEl.value = '';
         window.updateStep2aPath();
         const titleEl = document.getElementById('wizard-2a-title');
-        if (titleEl) titleEl.textContent = `Install: ${wizardSelectedSlug}`;
+        if (titleEl) titleEl.textContent = `Install: ${ServerTypeRegistry[slug]?.meta.displayName || slug}`;
         window.showWizardStep('2a');
     } else {
         document.getElementById('step2b-server-name').value = '';
@@ -2861,7 +2866,7 @@ async function loadStep4 (gameSlug, installDir, serverName) {
     if (portPassLabel) portPassLabel.textContent = (gameConfig.defaults?.portPass || 'PASSWORD').toUpperCase();
     if (portPassInput) portPassInput.value = parsedPass || '';
 
-    if (lblEl) lblEl.textContent = gameSlug || '';
+    if (lblEl) lblEl.textContent = gameConfig.meta?.displayName || gameSlug || '';
 
     // Store for register step
     wizardStep4Data = { gameSlug, installDir, serverName, configFiles };

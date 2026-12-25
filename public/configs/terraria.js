@@ -5,6 +5,8 @@ export const terraria = {
     },
     forge: {
         appId: '105600',
+        // Steam reports success to an anonymous download but delivers no files.
+        autoInstall: false,
         relExe: 'TerrariaServer.exe',
     },
     backend: {

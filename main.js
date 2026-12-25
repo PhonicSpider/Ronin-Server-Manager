@@ -2080,7 +2080,7 @@ function readConfigFiles (game, installDir) {
 ipcMain.handle('forge:get-games', async (event, { mode } = {}) => {
     const registry = await loadRegistry();
     return Object.entries(registry)
-        .filter(([, game]) => mode === 'install' ? (game.forge && game.forge.appId) : !!game.forge)
+        .filter(([, game]) => mode === 'install' ? (game.forge && game.forge.appId && game.forge.autoInstall !== false) : !!game.forge)
         .map(([slug, game]) => ({
             slug,
             displayName: game.meta.displayName,
@@ -2112,7 +2112,7 @@ ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoo
         const registry = await loadRegistry();
         const game     = registry[gameSlug];
         if (!game) throw new Error(`Unknown game slug: ${gameSlug}`);
-        if (!game.forge || !game.forge.appId) throw new Error(`${game.meta.displayName} does not support auto-install.`);
+        if (!game.forge || !game.forge.appId || game.forge.autoInstall === false) throw new Error(`${game.meta.displayName} does not support auto-install.`);
 
         send('forge:phase', 'validate');
         if (fs.existsSync(installDir) && fs.readdirSync(installDir).length > 0) {
@@ -2207,6 +2207,17 @@ ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverNam
             return { success: false, error: `Server executable not found${resolvedExe ? ` at ${resolvedExe}` : ''}. Use Browse to select it.` };
         }
 
+        const { syncRcon } = await import('./public/configs/rcon-args.js');
+        const rcon = syncRcon(game, {
+            args:    launchArgs !== undefined ? launchArgs : (parsed.args || (game.defaults && game.defaults.customArgs) || ''),
+            // Step 4's Port/Password fields (when the game's config shows them
+            // via blocks.port/portPass) take priority over the auto-parsed
+            // values -- the user may have corrected them.
+            apiPort: apiPort || parsed.apiPort || '',
+            apiPass: apiPass || parsed.apiPass || '',
+        });
+        if (rcon.error) return { success: false, error: rcon.error };
+
         const entry = normalizeServer({
             id:                `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             name:              serverName,
@@ -2216,12 +2227,9 @@ ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverNam
             logNoisePatterns:  (game.backend && game.backend.logNoisePatterns) || [],
             path:              resolvedExe,
             workingDir:        installDir,
-            args:              launchArgs !== undefined ? launchArgs : (parsed.args || (game.defaults && game.defaults.customArgs) || ''),
-            // Step 4's Port/Password/Log Path fields (when the game's config
-            // shows them via blocks.port/portPass/log) take priority over the
-            // auto-parsed values -- the user may have corrected them.
-            apiPort:           apiPort  || parsed.apiPort  || '',
-            apiPass:           apiPass  || parsed.apiPass  || '',
+            args:              rcon.args,
+            apiPort:           rcon.apiPort,
+            apiPass:           rcon.apiPass,
             logPath:           logPath  || parsed.logPath  || '',
             firewallPorts:     userFirewallPorts || game.firewallPorts || [],
         });

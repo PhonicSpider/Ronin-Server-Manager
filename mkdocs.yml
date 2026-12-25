@@ -77,8 +77,6 @@ extra_css:
 plugins:
   - search:
       separator: '[\s\-\.]+'
-      suggestions: true
-      indexing: 'full'
   - glightbox
 
 repo_url: https://github.com/PhonicSpider/Ronin-Server-Manager

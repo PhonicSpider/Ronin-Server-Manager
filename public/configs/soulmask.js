@@ -21,6 +21,8 @@ export const soulmask = {
         // countdown in seconds; exit takes about another minute.
         gracefulStop: { transport: 'rcon', commands: ['SaveAndExit 5'], timeoutSeconds: 120 },
     },
+    // RCON settings that travel on the start-up line (see rcon-args.js).
+    rconArgs: { pass: { flag: '-rconpsw=', quoted: true }, port: { flag: '-rconport=' } },
     label: 'SERVER EXECUTABLE (WSServer-Win64-Shipping.exe)',
     blocks: {
         path: 'block',

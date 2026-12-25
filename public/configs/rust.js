@@ -22,6 +22,8 @@ export const rust = {
         // "quit" over WebRCON saves and stops; killing the process risks a rollback.
         gracefulStop: { transport: 'webrcon', commands: ['server.save', 'quit'], timeoutSeconds: 60 },
     },
+    // RCON settings that travel on the start-up line (see rcon-args.js).
+    rconArgs: { pass: { flag: '+rcon.password ', quoted: true }, port: { flag: '+rcon.port ' } },
     gameFiles: {
         configPath: 'server\\server1\\cfg',
         configs: [

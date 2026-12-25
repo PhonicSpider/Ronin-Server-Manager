@@ -13,7 +13,7 @@ A game server is a separate program from the game. It runs on your computer and 
 2. In RSM, click **+ Add New Server**, **Add Existing Files**, then **Terraria**.
 3. Type a name, click **Browse** to choose the folder, then **Next**.
 
-Use **Add Existing Files** for this game. Steam does not give the Terraria server to people who are not signed in, so the automatic install may fail.
+Use **Add Existing Files** for this game. It is not listed under **Install New Server**, because Steam will not send the Terraria server to a download that is not signed in.
 
 The program RSM runs for this game is:
 

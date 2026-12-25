@@ -100,7 +100,10 @@ Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is f
 ## If something goes wrong
 
 ??? question "The server closes when the map changes"
-    This happened on the test computer with both `changelevel` and `map`, inside a file belonging to its Steam install. If you see it, pick the map with `+map` in the arguments and restart.
+    This happened on the test computer with both `changelevel` and `map`, inside a file belonging to its Steam install. The fault is in the `steamclient.dll` of the Steam program installed on the computer.
+
+    - Home network only: add `+sv_lan 1` to the end of the arguments. In testing, the map then changed without crashing. Players outside your home cannot join in this mode.
+    - Internet server: pick the map with `+map` in the arguments and restart the server instead of changing map.
 
 ??? question "Commands fail or the player count is blank"
     The password in `server.cfg` and the **RCON Password** box must match. Keep `-usercon` and `0.0.0.0` in the arguments.

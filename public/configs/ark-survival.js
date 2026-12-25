@@ -17,6 +17,8 @@ export const ark = {
         // SaveWorld first, then DoExit (cleanly stops the server).
         gracefulStop: { transport: 'rcon', commands: ['SaveWorld', 'DoExit'], timeoutSeconds: 60 },
     },
+    // RCON settings that travel on the start-up line (see rcon-args.js).
+    rconArgs: { pass: { flag: 'ServerAdminPassword=' }, port: { flag: 'RCONPort=' } },
     gameFiles: {
         configPath: 'ShooterGame\\Saved\\Config\\WindowsServer',
         configs: [

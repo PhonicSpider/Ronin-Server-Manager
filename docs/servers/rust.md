@@ -33,7 +33,7 @@ RSM normally finds it by itself. If an **Executable Path** box appears, click **
 
 ## Step 2: Settings to change before the first start
 
-1. Choose a password for remote control (RCON). Type it in **two places** on the Add screen: between the quotes after `+rcon.password` in the **Launch Arguments** box, and in the **RCON Password** box.
+1. Choose a password for remote control (RCON) and type it in the **RCON Password** box. RSM adds it to the **Launch Arguments** for you.
 2. To name your server, add `+server.hostname "My Server"` to the arguments.
 
 ## Step 3: Check the Add screen
@@ -49,7 +49,7 @@ This screen appears after step 1. Most of it is filled in for you.
 | Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
 | Launch Arguments | Start-up options. Change only what this page tells you to |
 | RCON Port | `28016` |
-| RCON Password | The same password you put in the arguments |
+| RCON Password | Your remote control password |
 | Firewall Ports | Leave as they are |
 
 Click **Add to RSM**. Your server now appears in the list on the left.
@@ -88,6 +88,6 @@ Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force
 ## If something goes wrong
 
 ??? question "Buttons do nothing"
-    The two passwords must match, and `+rcon.web 1` must stay in the arguments.
+    Check that the **RCON Password** box is not empty, and `+rcon.web 1` must stay in the arguments.
 
 More help: [Troubleshooting](../troubleshooting.md).

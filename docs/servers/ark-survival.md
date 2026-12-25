@@ -33,7 +33,7 @@ RSM normally finds it by itself. If an **Executable Path** box appears, click **
 
 ## Step 2: Settings to change before the first start
 
-1. Choose an admin password. Type it in **two places** on the Add screen: straight after `ServerAdminPassword=` in the **Launch Arguments** box, and in the **RCON Password** box.
+1. Choose an admin password and type it in the **RCON Password** box. RSM adds it to the **Launch Arguments** for you.
 2. To name your server, add `?SessionName=MyServer` straight after `TheIsland?listen` (no spaces).
 
 ## Step 3: Check the Add screen
@@ -49,7 +49,7 @@ This screen appears after step 1. Most of it is filled in for you.
 | Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
 | Launch Arguments | Start-up options. Change only what this page tells you to |
 | RCON Port | `27020` |
-| RCON Password | The same password you put in the arguments |
+| RCON Password | Your admin password |
 | Firewall Ports | Leave as they are |
 
 Click **Add to RSM**. Your server now appears in the list on the left.
@@ -89,7 +89,7 @@ Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force
 ## If something goes wrong
 
 ??? question "Buttons do nothing"
-    The admin password in the **Launch Arguments** box and in the password box must be exactly the same, and commands only work once the server has finished loading.
+    Check that the password box is not empty. A password with spaces or `?` in it is refused, and commands only work once the server has finished loading.
 
 ??? question "The console stays empty"
     Keep `-forcelogflush` in the arguments, and point the log box at the file `ShooterGame.log`, not at the folder.

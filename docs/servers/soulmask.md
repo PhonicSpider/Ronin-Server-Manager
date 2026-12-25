@@ -33,8 +33,8 @@ RSM normally finds it by itself. If an **Executable Path** box appears, click **
 
 ## Step 2: Settings to change before the first start
 
-1. In the **Launch Arguments** box, change both `changeme` passwords: `-adminpsw` is your in-game admin password and `-rconpsw` is the remote control password.
-2. Type the `-rconpsw` password again in the **RCON Password** box.
+1. In the **Launch Arguments** box, change the `changeme` after `-adminpsw`. This is your in-game admin password.
+2. Choose a remote control password and type it in the **RCON Password** box. RSM puts it after `-rconpsw` for you.
 
 ## Step 3: Check the Add screen
 
@@ -49,7 +49,7 @@ This screen appears after step 1. Most of it is filled in for you.
 | Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
 | Launch Arguments | Start-up options. Change only what this page tells you to |
 | RCON Port | `19000` |
-| RCON Password | The same as `-rconpsw` |
+| RCON Password | Your remote control password |
 | Firewall Ports | Leave as they are |
 
 The arguments worth knowing:
@@ -95,6 +95,6 @@ Click **Shutdown**. RSM sends `SaveAndExit 5`. The server saves and closes in ab
 ## If something goes wrong
 
 ??? question "No player count"
-    The **RCON Password** box must match `-rconpsw`, and all three `-rcon` settings must still be in the arguments.
+    Check that the **RCON Password** box is not empty, and all three `-rcon` settings must still be in the arguments.
 
 More help: [Troubleshooting](../troubleshooting.md).
