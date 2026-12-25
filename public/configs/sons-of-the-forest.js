@@ -1,6 +1,9 @@
 // Sons of the Forest uses only launch arguments -- no config file in the install folder.
 import { setJson } from './config-writers.js';
 
+const OWNERS = 'userdata\\ownerswhitelist.txt';
+const OWNERS_TEXT = '# Add the SteamID of each server owner below, one per line, to manage the server from inside the game.\n';
+
 export const sonsOfTheForest = {
     meta: {
         displayName: 'Sons of the Forest',
@@ -55,7 +58,7 @@ export const sonsOfTheForest = {
             { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
             { id: 'players', label: 'Max players', default: '8', min: 1, max: 8 },
         ],
-        files: ['userdata\\dedicatedserver.cfg'],
+        files: ['userdata\\dedicatedserver.cfg', 'userdata\\ownerswhitelist.txt'],
         build({ name, password, players }, { installDir, ports, files }) {
             const relPath = 'userdata\\dedicatedserver.cfg';
             const content = setJson(files[relPath] || '', (json) => {
@@ -71,7 +74,9 @@ export const sonsOfTheForest = {
                 apiPort: '',
                 apiPass: '',
                 logPath: `${installDir}\\logs\\sons_of_the_forest.log`,
-                writes: [{ relPath, content }],
+                // The server writes this on its first start and then quits to be
+                // started again, so make it ahead of time.
+                writes: [{ relPath, content }, ...(files[OWNERS] === undefined ? [{ relPath: OWNERS, content: OWNERS_TEXT }] : [])],
             };
         },
         readyText: /Dedicated server loaded/,

@@ -222,6 +222,14 @@ test('sons of the forest: a new server gets its own data folder and settings', a
     assert.ok(built.args.includes(`-userdatapath "${DIR}\\userdata" `), built.args);
 });
 
+test('sons of the forest: the owner list is made ahead, or the first start quits', async () => {
+    const owners = 'userdata\\ownerswhitelist.txt';
+    const built = await build('sons-of-the-forest');
+    assert.match(built.writes.find(write => write.relPath === owners).content, /^# /);
+    const kept = await build('sons-of-the-forest', {}, { files: { [owners]: '123\n' } });
+    assert.ok(!kept.writes.some(write => write.relPath === owners));
+});
+
 test('satisfactory: saves inside the server folder, the rest is done in the game', async () => {
     const built = await build('satisfactory');
     assert.strictEqual(built.args, `FactoryGame -log -unattended -Port=7877 -ReliablePort=8988 -UserDir="${DIR}\\userdata"`);
