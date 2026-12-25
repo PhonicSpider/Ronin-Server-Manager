@@ -4,18 +4,12 @@
 //
 // rconArgs: { pass: { flag: '+rcon.password ', quoted: true }, port: { flag: '+rcon.port ' } }
 
+import { argPattern, readArg } from './config-writers.js';
+
 const FIELDS = [
     { rule: 'pass', key: 'apiPass' },
     { rule: 'port', key: 'apiPort' },
 ];
-
-const pattern = (flag) =>
-    new RegExp(`(${flag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})("[^"]*"|[^?\\s"]*)`);
-
-const readArg = (args, flag) => {
-    const match = args.match(pattern(flag));
-    return match ? match[2].replace(/^"|"$/g, '') : null;
-};
 
 // `previous` is the stored entry when editing. Returns { args, apiPort, apiPass },
 // or { error } when the password cannot be written to the start-up line.
@@ -39,7 +33,7 @@ export function syncRcon(game, values, previous) {
         if (!spec.quoted && /[\s?]/.test(value)) {
             return { error: 'The RCON password cannot contain a space or a question mark for this game.' };
         }
-        result.args = result.args.replace(pattern(spec.flag), (_all, flag) =>
+        result.args = result.args.replace(argPattern(spec.flag), (_all, flag) =>
             spec.quoted ? `${flag}"${value}"` : `${flag}${value}`);
     }
     return result;
