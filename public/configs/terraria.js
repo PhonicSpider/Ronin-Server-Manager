@@ -1,5 +1,10 @@
 import { readLine, setLine } from './config-writers.js';
 
+// Where the game itself keeps worlds, under Documents.
+const WORLDS = 'My Games\\Terraria\\Worlds';
+const profileWorlds = ({ documentLists }) => (documentLists?.[WORLDS] || []).filter(file => /\.wld$/i.test(file));
+const configuredWorld = ({ files }) => Boolean(readLine(files['serverconfig.txt'] || '', 'world'));
+
 export const terraria = {
     meta: {
         displayName: 'Terraria',
@@ -63,11 +68,28 @@ export const terraria = {
                 id: 'size', label: 'World size (for a new world)', type: 'select', default: '2',
                 options: [{ value: '1', label: 'Small' }, { value: '2', label: 'Medium' }, { value: '3', label: 'Large' }],
             },
+            {
+                // Choices depend on the folder and on the worlds on this PC.
+                id: 'world', label: 'World', type: 'select', default: '', options: [],
+                required: 'Choose which world to use, or Make a new world.',
+                found(context) {
+                    if (configuredWorld(context)) return [{ value: 'keep', label: 'Keep the one in serverconfig.txt' }];
+                    const worlds = profileWorlds(context);
+                    return [
+                        ...(worlds.length ? [{ value: '', label: 'Choose a world' }] : []),
+                        { value: 'new', label: 'Make a new world' },
+                        ...worlds.map(file => ({ value: file, label: file.replace(/\.wld$/i, '') })),
+                    ];
+                },
+            },
         ],
         files: ['serverconfig.txt'],
-        read({ files }) {
-            const text = files['serverconfig.txt'] || '';
+        documentLists: [WORLDS],
+        read(context) {
+            const text = context.files['serverconfig.txt'] || '';
+            const unchosen = profileWorlds(context).length ? '' : 'new';
             return {
+                world: configuredWorld(context) ? 'keep' : unchosen,
                 name: readLine(text, 'worldname'), password: readLine(text, 'password'),
                 players: readLine(text, 'maxplayers'), size: readLine(text, 'autocreate'),
             };
@@ -75,13 +97,17 @@ export const terraria = {
         ports({ files }) {
             return { game: Number(readLine(files['serverconfig.txt'] || '', 'port')) };
         },
-        build({ name, password, players, size }, { installDir, ports, files }) {
+        build({ name, password, players, size, world }, { installDir, ports, files, documentsDir }) {
             const existing = files['serverconfig.txt'] || '';
             // A world that is already chosen is never replaced.
-            const world = readLine(existing, 'world') ? {} : {
-                worldpath: `${installDir}\\Worlds`, world: `${installDir}\\Worlds\\RSMWorld.wld`, autocreate: size, worldname: name,
-            };
-            const content = Object.entries({ ...world, password, maxplayers: players, port: ports.game })
+            const folder = `${documentsDir}\\${WORLDS}`;
+            let chosen = {};
+            if (!readLine(existing, 'world')) {
+                chosen = /\.wld$/i.test(world)
+                    ? { worldpath: folder, world: `${folder}\\${world}` }
+                    : { worldpath: `${installDir}\\Worlds`, world: `${installDir}\\Worlds\\RSMWorld.wld`, autocreate: size, worldname: name };
+            }
+            const content = Object.entries({ ...chosen, password, maxplayers: players, port: ports.game })
                 .reduce((text, [key, value]) => setLine(text, key, value), existing);
             return {
                 args: `-config serverconfig.txt -port ${ports.game} -players ${players}`,

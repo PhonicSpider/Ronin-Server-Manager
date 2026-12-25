@@ -55,7 +55,8 @@ export const abioticFactor = {
         build({ name, password, players }, { installDir, ports, lists, newPassword }) {
             const admin = newPassword();
             // An existing server keeps the world it has.
-            const world = lists['AbioticFactor\\Saved\\SaveGames\\Server\\Worlds']?.[0] || 'Cascade';
+            const worlds = lists['AbioticFactor\\Saved\\SaveGames\\Server\\Worlds'] || [];
+            const world = worlds.includes('Cascade') ? 'Cascade' : worlds[0] || 'Cascade';
             const join = password ? `-ServerPassword=${password} ` : '';
             const named = /\s/.test(world) ? `"${world}"` : world;
             return {

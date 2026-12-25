@@ -2,7 +2,8 @@
 // Each game that supports it declares a `quickSetup` block:
 //
 //   fields        questions the form asks: { id, label, default, type?: 'select'|'checkbox', options?,
-//                 required?, note?, link?, min?, max?, minLength?, generate?, secret?, forbid?, forbidText?, notServerName? }
+//                 required?, note?, link?, min?, max?, minLength?, generate?, secret?, forbid?, forbidText?, notServerName?, found? }
+//                 found(context) adds options to a select from what is on the PC
 //   files, lists  files to read and folders to list, relative to the server folder
 //   read(context) answers found in existing settings
 //   check(values) extra rules, in plain words
@@ -36,6 +37,14 @@ export function serverNameFor(game, answers, typedName = '') {
 export function formValues(game, read = {}, typedName = '') {
     const keep = game.quickSetup.fields[0].notServerName && read.name;
     return { ...read, ...(typedName && !keep ? { name: typedName } : {}) };
+}
+
+// The fields as the window needs them: found choices added to the lists, and
+// nothing that cannot be sent from the main process.
+export function describeFields(game, context) {
+    return game.quickSetup.fields.map(({ forbid, found, ...field }) => (
+        found ? { ...field, options: [...field.options, ...found(context)] } : field
+    ));
 }
 
 export function currentValues(game, context) {
@@ -73,7 +82,7 @@ export function validate(game, answers) {
                 errors.push(`${field.label} must be a whole number between ${field.min} and ${field.max}.`);
             }
         }
-        if (field.type === 'select' && !field.options.some(option => option.value === value)) {
+        if (field.type === 'select' && !field.found && !field.options.some(option => option.value === value)) {
             errors.push(`Choose a value for ${field.label} from the list.`);
         }
         if (field.required && !value) {

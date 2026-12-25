@@ -277,7 +277,7 @@ test('minecraft: the server file is found under another name, or asked for', asy
 
 test('terraria: a new world is created inside the server folder', async () => {
     const { readLine } = await load('config-writers.js');
-    const built = await build('terraria', { name: 'Sky Night', password: 'pw1', players: '6', size: '2' });
+    const built = await build('terraria', { name: 'Sky Night', password: 'pw1', players: '6', size: '2', world: 'new' });
     const text = built.writes[0].content;
     for (const [key, value] of Object.entries({
         worldname: 'Sky Night', password: 'pw1', maxplayers: '6', port: '7877', autocreate: '2',
@@ -288,7 +288,7 @@ test('terraria: a new world is created inside the server folder', async () => {
 
 test('terraria: an existing world stays', async () => {
     const before = 'world=D:\\Worlds\\ours.wld\r\n';
-    const built = await build('terraria', {}, { fresh: false, files: { 'serverconfig.txt': before } });
+    const built = await build('terraria', { world: 'keep' }, { fresh: false, files: { 'serverconfig.txt': before } });
     assert.ok(built.writes[0].content.startsWith(before));
     assert.ok(!built.writes[0].content.includes('autocreate'));
 });
@@ -349,4 +349,80 @@ test('a typed name does not replace a server message or world name already in th
     assert.equal(formValues(games.minecraft, {}, 'My SMP').name, 'My SMP');
     assert.equal(formValues(games.valheim, { name: 'Old' }, 'New').name, 'New');
     assert.equal(formValues(games.valheim, { name: 'Old' }, '').name, 'Old');
+});
+
+// What the window does: read the folder, list the choices, then build with the form's values.
+const form = async (slug, extra) => {
+    const { currentValues, describeFields, games } = await setup();
+    const found = context(games[slug], { fresh: false, ...extra });
+    return { values: currentValues(games[slug], found), fields: describeFields(games[slug], found) };
+};
+const options = (fields, id) => fields.find(field => field.id === id).options.map(option => option.value);
+
+const DOCS = 'My Games\\Terraria\\Worlds';
+const terrariaProfile = { documentsDir: 'C:\\Users\\a\\Documents', documentLists: { [DOCS]: ['Home.wld', 'Home.wld.bak', 'Other.wld'] } };
+
+test('terraria: worlds in Documents are offered and one has to be chosen', async () => {
+    const { validate, games } = await setup();
+    const shipped = { 'serverconfig.txt': '#world=C:\\x.wld\n' };
+    const { values, fields } = await form('terraria', { files: shipped, ...terrariaProfile });
+    assert.strictEqual(values.world, '');
+    assert.deepStrictEqual(options(fields, 'world'), ['', 'new', 'Home.wld', 'Other.wld']);
+    assert.match(validate(games.terraria, values).join(' '), /Choose which world/);
+    assert.ok(!fields.some(field => 'found' in field || 'forbid' in field));
+
+    const chosen = await build('terraria', { world: 'Home.wld' }, { files: shipped, fresh: false, ...terrariaProfile });
+    assert.match(chosen.writes[0].content, /^world=C:\\Users\\a\\Documents\\My Games\\Terraria\\Worlds\\Home\.wld$/m);
+    assert.doesNotMatch(chosen.writes[0].content, /^autocreate=|RSMWorld/m);
+});
+
+test('terraria: a world named in the settings is kept, and a PC with none gets a new one', async () => {
+    const named = await form('terraria', { files: { 'serverconfig.txt': 'world=D:\\w.wld\n' }, ...terrariaProfile });
+    assert.strictEqual(named.values.world, 'keep');
+    assert.deepStrictEqual(options(named.fields, 'world'), ['keep']);
+    const none = await form('terraria', {});
+    assert.strictEqual(none.values.world, 'new');
+});
+
+test('7 days to die: an existing server stays private and keeps its dashboard', async () => {
+    const xml = '<ServerSettings>\n<property name="ServerVisibility" value="0"/>\n<property name="WebDashboardEnabled" value="true"/>\n</ServerSettings>\n';
+    const built = await build('7-days-to-die', {}, { files: { 'serverconfig.xml': xml }, fresh: false });
+    assert.match(built.writes[0].content, /"ServerVisibility" value="0"/);
+    assert.match(built.writes[0].content, /"WebDashboardEnabled" value="true"/);
+});
+
+test('minecraft: a modded folder is started through its loader, never as plain Minecraft', async () => {
+    const run = (names) => build('minecraft', { eula: 'yes' }, { lists: { '.': names }, fresh: false });
+    assert.match((await run(['fabric-server-launch.jar', 'server.jar', 'mods'])).args, /-jar "fabric-server-launch\.jar" /);
+    assert.match((await run(['forge-1.16.5.jar', 'minecraft_server.1.16.5.jar', 'forge-1.16.5-installer.jar'])).args, /-jar "forge-1\.16\.5\.jar" /);
+    await assert.rejects(run(['server.jar', 'mods']), /mods.*More settings/);
+    await assert.rejects(run(['a.jar', 'b.jar']), /several .jar files.*More settings/);
+});
+
+for (const [slug, entries, expected] of [
+    ['ark-survival-ascended', ['Valguero_WP'], 'Valguero_WP'],
+    ['ark', ['ModMap.ark', 'ModMap_25.12.2026_03.00.00.ark', '123.arkprofile', '456'], 'ModMap'],
+]) {
+    test(`${slug}: a save on a map outside the list is kept`, async () => {
+        const { values, fields } = await form(slug, { lists: { 'ShooterGame\\Saved\\SavedArks': entries } });
+        assert.strictEqual(values.map, expected);
+        const extra = fields.find(field => field.id === 'map').options.filter(option => /^Keep /.test(option.label));
+        assert.deepStrictEqual(extra.map(option => option.value), [expected]);
+        const built = await build(slug, { map: expected }, { fresh: false });
+        assert.ok(built.args.startsWith(`${expected}?listen`));
+    });
+}
+
+test('ark: an admin password already in the settings stays out of the start line', async () => {
+    const ini = '[ServerSettings]\nServerAdminPassword=my pass?x\n[/Script/Engine.GameSession]\nMaxPlayers=70\n';
+    const files = { 'ShooterGame\\Saved\\Config\\WindowsServer\\GameUserSettings.ini': ini };
+    const built = await build('ark-survival-ascended', {}, { files, fresh: false });
+    assert.doesNotMatch(built.args, /ServerAdminPassword/);
+    assert.strictEqual(built.apiPass, 'my pass?x');
+    assert.strictEqual((await form('ark-survival-ascended', { files })).values.players, '70');
+});
+
+test('abiotic factor: the usual world is preferred over another folder beside it', async () => {
+    const built = await build('abiotic-factor', {}, { lists: { 'AbioticFactor\\Saved\\SaveGames\\Server\\Worlds': ['Backup Old', 'Cascade'] }, fresh: false });
+    assert.match(built.args, /-WorldSaveName=Cascade /);
 });

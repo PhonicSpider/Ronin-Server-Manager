@@ -43,8 +43,15 @@ function readText(file) {
     return bytes[0] === 0xFF && bytes[1] === 0xFE ? bytes.subarray(2).toString('utf16le') : bytes.toString('utf8');
 }
 
-function readFolder(installDir, { files = [], lists = [] } = {}) {
+// documentLists are folders under Documents, read only, for games that keep
+// their worlds there.
+function readFolder(installDir, { files = [], lists = [], documentLists = [] } = {}, documentsDir = '') {
     const result = { files: {}, lists: {} };
+    if (documentLists.length) result.documentLists = {};
+    for (const relPath of documentsDir ? documentLists : []) {
+        const full = path.join(documentsDir, relPath);
+        if (fs.existsSync(full)) result.documentLists[relPath] = fs.readdirSync(full);
+    }
     if (!installDir) return result;
     for (const relPath of files) {
         const full = path.join(installDir, relPath);

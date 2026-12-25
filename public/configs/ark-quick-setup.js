@@ -5,6 +5,13 @@ import { readIni, setIni } from './config-writers.js';
 const INI = 'ShooterGame\\Saved\\Config\\WindowsServer\\GameUserSettings.ini';
 const SAVES = 'ShooterGame\\Saved\\SavedArks';
 
+// Map names with a save: a folder each (Ascended) or a .ark file each (Evolved).
+// Dated backups, player files and mod id folders are not maps.
+const savedMaps = (lists) => (lists[SAVES] || [])
+    .map(name => name.replace(/\.ark$/i, ''))
+    .filter(name => /^\w+$/.test(name) && !/^\d+$/.test(name));
+const unlisted = (saves, maps) => saves.filter(name => !maps.some(([id]) => id === name));
+
 // options: title, maps [[id, label]], players, start(mapAndOptions, ports, players)
 export function arkQuickSetup({ title, maps, players, start }) {
     return {
@@ -12,18 +19,24 @@ export function arkQuickSetup({ title, maps, players, start }) {
             { id: 'name', label: 'Server name', default: `My ${title} Server` },
             { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true, forbid: /[\s?]/, forbidText: 'a space or a question mark' },
             { id: 'players', label: 'Max players', default: players, min: 1, max: 127 },
-            { id: 'map', label: 'Map', type: 'select', default: maps[0][0], options: maps.map(([value, label]) => ({ value, label })) },
+            {
+                id: 'map', label: 'Map', type: 'select', default: maps[0][0], options: maps.map(([value, label]) => ({ value, label })),
+                forbid: /\W/, forbidText: 'spaces or symbols',
+                // A save on a mod map or a newer map stays on the list.
+                found: ({ lists }) => unlisted(savedMaps(lists), maps).map(name => ({ value: name, label: `Keep ${name}` })),
+            },
         ],
         files: [INI],
         lists: [SAVES],
         // An existing server starts on a map it already has a save for.
         read({ files, lists }) {
             const content = files[INI] || '';
-            const saves = (lists[SAVES] || []).map(name => name.replace(/\.ark$/i, ''));
+            const saves = savedMaps(lists);
             return {
                 name: readIni(content, 'SessionSettings', 'SessionName'),
                 password: readIni(content, 'ServerSettings', 'ServerPassword'),
-                map: maps.map(([id]) => id).find(id => saves.includes(id)) ?? null,
+                map: maps.map(([id]) => id).find(id => saves.includes(id)) ?? unlisted(saves, maps)[0] ?? null,
+                players: readIni(content, '/Script/Engine.GameSession', 'MaxPlayers'),
             };
         },
         ports({ files }) {
@@ -37,11 +50,15 @@ export function arkQuickSetup({ title, maps, players, start }) {
         },
         build({ name, password, players: count, map }, { installDir, ports, files, newPassword }) {
             const existing = files[INI] || '';
-            const admin = readIni(existing, 'ServerSettings', 'ServerAdminPassword') || newPassword();
+            // One already in the file is used by the game from there. It is left off
+            // the start line, where a space or question mark would break it.
+            const kept = readIni(existing, 'ServerSettings', 'ServerAdminPassword');
+            const admin = kept || newPassword();
+            const onLine = kept ? '' : `?ServerAdminPassword=${admin}`;
             let content = setIni(existing, 'SessionSettings', 'SessionName', name);
             content = setIni(content, 'ServerSettings', 'ServerPassword', password);
             return {
-                args: start(`${map}?listen?RCONEnabled=True?RCONPort=${ports.rcon}?ServerAdminPassword=${admin}`, ports, count),
+                args: start(`${map}?listen?RCONEnabled=True?RCONPort=${ports.rcon}${onLine}`, ports, count),
                 apiPort: String(ports.rcon),
                 apiPass: admin,
                 logPath: `${installDir}\\ShooterGame\\Saved\\Logs\\ShooterGame.log`,

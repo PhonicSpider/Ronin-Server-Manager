@@ -110,15 +110,16 @@ export const sevenDaysToDie = {
                 ServerPassword: password,
                 ServerMaxPlayerCount: players,
                 ServerPort: ports.game,
-                ServerVisibility: '2',
                 TelnetEnabled: 'true',
                 TelnetPort: ports.telnet,
                 TelnetPassword: telnet,
-                WebDashboardEnabled: 'false',
                 ...(world === 'keep' ? {} : { GameWorld: world }),
                 // A new server keeps its saves in its own folder, and starts with
                 // crossplay off: it needs a sign-in most PCs cannot give it.
-                ...(fresh ? { UserDataFolder: `${installDir}\\UserData`, ServerAllowCrossplay: 'false' } : {}),
+                ...(fresh ? {
+                    UserDataFolder: `${installDir}\\UserData`, ServerAllowCrossplay: 'false',
+                    ServerVisibility: '2', WebDashboardEnabled: 'false',
+                } : {}),
             };
             const content = Object.entries(settings).reduce((xml, [key, value]) => setXmlProperty(xml, key, value), existing);
             return {

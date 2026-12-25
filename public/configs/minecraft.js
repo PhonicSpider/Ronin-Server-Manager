@@ -1,5 +1,22 @@
 import { readLine, setLine } from './config-writers.js';
 
+// Fabric, Quilt and older Forge add their own file beside Minecraft's. Starting
+// the plain one on a modded world would lose the modded blocks.
+const LOADER_JAR = /^(fabric-server-launch|fabric-server-mc.*|quilt-server-launch|forge-.*|neoforge-.*)\.jar$/i;
+const MORE = 'Use More settings to choose how it starts.';
+
+function serverJar(jars, names) {
+    const loaders = jars.filter(file => LOADER_JAR.test(file) && !/installer/i.test(file));
+    if (loaders.length === 1) return loaders[0];
+    if (loaders.length > 1 || names.some(name => name.toLowerCase() === 'mods')) {
+        throw new Error(`This folder has mods and RSM cannot tell which file starts them. ${MORE}`);
+    }
+    const plain = jars.find(file => file.toLowerCase() === 'server.jar') || (jars.length === 1 ? jars[0] : null);
+    if (plain) return plain;
+    if (jars.length) throw new Error(`There are several .jar files here, so RSM cannot tell which one is the server. ${MORE}`);
+    throw new Error('Put the server file, server.jar from minecraft.net, in this folder first.');
+}
+
 export const minecraft = {
     meta: {
         displayName: 'Minecraft',
@@ -85,8 +102,7 @@ export const minecraft = {
         },
         build({ name, players }, { installDir, ports, files, lists, memoryGB, newPassword }) {
             const jars = (lists['.'] || []).filter(file => /\.jar$/i.test(file));
-            const jar = jars.find(file => file.toLowerCase() === 'server.jar') || (jars.length === 1 ? jars[0] : null);
-            if (!jar) throw new Error('Put the server file, server.jar from minecraft.net, in this folder first.');
+            const jar = serverJar(jars, lists['.'] || []);
             const existing = files['server.properties'] || '';
             const rcon = readLine(existing, 'rcon.password') || newPassword();
             const properties = Object.entries({

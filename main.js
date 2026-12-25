@@ -2082,8 +2082,9 @@ async function quickSetupGame (gameSlug) {
 }
 
 function quickSetupContext (game, installDir, extra) {
+    const documentsDir = app.getPath('documents');
     return {
-        installDir, ...quickSetup.readFolder(installDir, game.quickSetup), newPassword: quickSetup.newPassword,
+        installDir, documentsDir, ...quickSetup.readFolder(installDir, game.quickSetup, documentsDir), newPassword: quickSetup.newPassword,
         newKey: quickSetup.newKey, hashPassword: quickSetup.hashPassword,
         memoryGB: Math.floor(os.totalmem() / 2 ** 30), ...extra,
     };
@@ -2092,10 +2093,11 @@ function quickSetupContext (game, installDir, extra) {
 ipcMain.handle('quick-setup:describe', async (event, { gameSlug, installDir, mode } = {}) => {
     try {
         const game = await quickSetupGame(gameSlug);
-        const { currentValues } = await import('./public/configs/quick-setup.js');
-        const values = currentValues(game, quickSetupContext(game, installDir || '', { fresh: mode === 'install' }));
+        const { currentValues, describeFields } = await import('./public/configs/quick-setup.js');
+        const context = quickSetupContext(game, installDir || '', { fresh: mode === 'install' });
+        const values = currentValues(game, context);
         values.name = quickSetup.uniqueName(values.name, managedServers);
-        return { success: true, fields: game.quickSetup.fields.map(({ forbid, ...field }) => field), values };
+        return { success: true, fields: describeFields(game, context), values };
     } catch (err) {
         console.error(`[RSM] quick-setup:describe -- ${err.message}`);
         return { success: false, error: err.message };

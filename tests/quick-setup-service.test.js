@@ -147,3 +147,12 @@ test('a password is stored the way Space Engineers checks it', () => {
     assert.notStrictEqual(service.hashPassword('friends1').salt, service.hashPassword('friends1').salt);
     assert.strictEqual(Buffer.from(service.newKey(), 'base64').length, 16);
 });
+
+test('folders under Documents are listed for games that keep worlds there', () => {
+    const documents = fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-docs-'));
+    fs.mkdirSync(path.join(documents, 'Worlds'));
+    fs.writeFileSync(path.join(documents, 'Worlds', 'Home.wld'), '');
+    const found = service.readFolder('', { documentLists: ['Worlds', 'Missing'] }, documents);
+    assert.deepStrictEqual(found.documentLists, { Worlds: ['Home.wld'] });
+    fs.rmSync(documents, { recursive: true, force: true });
+});
