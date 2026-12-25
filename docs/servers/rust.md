@@ -18,6 +18,8 @@ This page takes you from nothing to a running Rust server. You do not need to ha
 
 4. Click **Create server**.
 
+![The setup form for Rust](../assets/images/app/quick-rust.png){ width="420" }
+
 RSM downloads the server (free, no sign-in needed), writes its settings, picks ports that nothing else on your computer is using, opens Windows Firewall (when RSM runs as Administrator) and starts it. **Ready to play** appears when the server is up. The first start builds the map and takes several minutes. That screen tells you exactly what your friends type to join.
 
 !!! tip "Already have the server files?"

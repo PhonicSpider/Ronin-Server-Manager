@@ -19,6 +19,8 @@ This page takes you from nothing to a running Palworld server. You do not need t
 
 4. Click **Create server**.
 
+![The setup form for Palworld](../assets/images/app/quick-palworld.png){ width="420" }
+
 RSM downloads the server (free, no sign-in needed), writes its settings, picks ports that nothing else on your computer is using, opens Windows Firewall (when RSM runs as Administrator) and starts it. **Ready to play** appears when the server is up, usually in under a minute. That screen tells you exactly what your friends type to join.
 
 !!! tip "Already have the server files?"
