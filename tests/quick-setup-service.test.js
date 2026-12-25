@@ -133,3 +133,10 @@ test('a server whose files sit inside the folder also owns the folder', () => {
     assert.strictEqual(service.folderOwner('C:\\S\\Space', servers), 'SE');
     assert.strictEqual(service.folderOwner('C:\\S\\Spa', servers), null);
 });
+
+test('a settings file saved as UTF-16 is read as text', () => {
+    const root = tempDir();
+    fs.writeFileSync(path.join(root, 'a.ini'), Buffer.from('\uFEFF[A]\r\nB=ü\r\n', 'utf16le'));
+    assert.strictEqual(service.readFolder(root, { files: ['a.ini'] }).files['a.ini'], '[A]\r\nB=ü\r\n');
+    fs.rmSync(root, { recursive: true, force: true });
+});

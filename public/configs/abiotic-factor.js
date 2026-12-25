@@ -45,6 +45,34 @@ export const abioticFactor = {
         { id: 'query', label: 'Query Port', default: 27015, tcp: false, udp: true, description: 'Steam server browser' },
     ],
     quickActions: [],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Abiotic Factor Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true, forbid: /\s/, forbidText: 'a space' },
+            { id: 'players', label: 'Max players', default: '6', min: 1, max: 24 },
+        ],
+        lists: ['AbioticFactor\\Saved\\SaveGames\\Server\\Worlds'],
+        build({ name, password, players }, { installDir, ports, lists, newPassword }) {
+            const admin = newPassword();
+            // An existing server keeps the world it has.
+            const world = lists['AbioticFactor\\Saved\\SaveGames\\Server\\Worlds']?.[0] || 'Cascade';
+            const join = password ? `-ServerPassword=${password} ` : '';
+            const named = /\s/.test(world) ? `"${world}"` : world;
+            return {
+                args: `-log -useperfthreads -MaxServerPlayers=${players} -PORT=${ports.game} -QueryPort=${ports.query} -SteamServerName="${name}" ${join}-WorldSaveName=${named} -AdminPassword=${admin}`,
+                apiPort: '',
+                apiPass: '',
+                logPath: `${installDir}\\AbioticFactor\\Saved\\Logs\\AbioticFactor.log`,
+                writes: [],
+            };
+        },
+        readyText: /IpNetDriver listening on port/,
+        joinHelp: (address, port, password) => [
+            'Start Abiotic Factor and choose Join Server.',
+            `Choose to connect by address and enter ${address}:${port}.`,
+            ...(password ? [`Type the password ${password} when asked.`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         return {
             args: '',

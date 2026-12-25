@@ -55,12 +55,38 @@ export const soulmask = {
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 8777, tcp: false, udp: true, description: 'Player connections' },
         { id: 'query', label: 'Query Port', default: 27015, tcp: false, udp: true, description: 'Steam server browser' },
+        { id: 'echo', label: 'Maintenance Port', default: 18888, tcp: false, udp: false, description: 'Server maintenance console -- closed by default' },
         { id: 'rcon', label: 'RCON Port', default: 19000, tcp: false, udp: false, description: 'Admin console (RCON) -- closed by default -- RSM reaches it over localhost' },
     ],
     quickActions: [
         { label: 'List Players', command: 'List_OnlinePlayers' },
         { label: 'Save World',   command: 'SaveWorld 1' },
     ],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Soulmask Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '20', min: 1, max: 70 },
+        ],
+        build({ name, password, players }, { installDir, ports, newPassword }) {
+            const admin = newPassword();
+            const join = password ? `-PSW="${password}" ` : '';
+            return {
+                args: `Level01_Main -server -log -UTF8Output -SteamServerName="${name}" -MaxPlayers=${players} ${join}-Port=${ports.game} -QueryPort=${ports.query} -EchoPort=${ports.echo} -adminpsw="${admin}" -rconpsw="${admin}" -rconaddr=127.0.0.1 -rconport=${ports.rcon}`,
+                apiPort: String(ports.rcon),
+                apiPass: admin,
+                logPath: `${installDir}\\WS\\Saved\\Logs\\WS.log`,
+                writes: [],
+            };
+        },
+        readyText: /Listening on FServerListener/,
+        adminPassword: true,
+        joinHelp: (address, port, password) => [
+            'Start Soulmask and choose to join a game.',
+            `Choose the direct connect option and enter ${address}:${port}.`,
+            ...(password ? [`Type the password ${password} when asked.`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         return {
             args: '',

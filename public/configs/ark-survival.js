@@ -1,3 +1,5 @@
+import { arkQuickSetup } from './ark-quick-setup.js';
+
 export const ark = {
     meta: {
         displayName: 'ARK: Survival Evolved',
@@ -64,6 +66,14 @@ export const ark = {
         { label: 'Save World',         command: 'SaveWorld' },
         { label: 'Destroy Wild Dinos', command: 'DestroyWildDinos' },
     ],
+    quickSetup: arkQuickSetup({
+        title: 'ARK',
+        maps: [['TheIsland', 'The Island'], ['TheCenter', 'The Center'], ['ScorchedEarth_P', 'Scorched Earth'], ['Ragnarok', 'Ragnarok'],
+            ['Aberration_P', 'Aberration'], ['Extinction', 'Extinction'], ['Valguero_P', 'Valguero'], ['Genesis', 'Genesis'],
+            ['CrystalIsles', 'Crystal Isles'], ['Gen2', 'Genesis Part 2'], ['LostIsland', 'Lost Island'], ['Fjordur', 'Fjordur']],
+        players: '20',
+        start: (url, ports, players) => `${url}?Port=${ports.game}?QueryPort=${ports.query}?MaxPlayers=${players} -server -log -forcelogflush`,
+    }),
     parseForRsm(fileContentsMap, { installDir } = {}) {
         const content = fileContentsMap['GameUserSettings.ini'] || '';
         function parseIni(section, key) {

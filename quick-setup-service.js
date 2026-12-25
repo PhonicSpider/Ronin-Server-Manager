@@ -37,12 +37,18 @@ function insideFolder(folder, relPath) {
     return full;
 }
 
+// Unreal games save some settings files as UTF-16.
+function readText(file) {
+    const bytes = fs.readFileSync(file);
+    return bytes[0] === 0xFF && bytes[1] === 0xFE ? bytes.subarray(2).toString('utf16le') : bytes.toString('utf8');
+}
+
 function readFolder(installDir, { files = [], lists = [] } = {}) {
     const result = { files: {}, lists: {} };
     if (!installDir) return result;
     for (const relPath of files) {
         const full = path.join(installDir, relPath);
-        if (fs.existsSync(full)) result.files[relPath] = fs.readFileSync(full, 'utf8');
+        if (fs.existsSync(full)) result.files[relPath] = readText(full);
     }
     for (const relPath of lists) {
         const full = path.join(installDir, relPath);

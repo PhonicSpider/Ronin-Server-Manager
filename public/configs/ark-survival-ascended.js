@@ -1,3 +1,5 @@
+import { arkQuickSetup } from './ark-quick-setup.js';
+
 export const arkSurvivalAscended = {
     meta: {
         displayName: 'ARK: Survival Ascended',
@@ -66,6 +68,13 @@ export const arkSurvivalAscended = {
         { label: 'List Players', command: 'ListPlayers' },
         { label: 'Save World',   command: 'SaveWorld' },
     ],
+    quickSetup: arkQuickSetup({
+        title: 'ARK: Survival Ascended',
+        maps: [['TheIsland_WP', 'The Island'], ['ScorchedEarth_WP', 'Scorched Earth'], ['TheCenter_WP', 'The Center'],
+            ['Aberration_WP', 'Aberration'], ['Extinction_WP', 'Extinction'], ['Ragnarok_WP', 'Ragnarok']],
+        players: '20',
+        start: (url, ports, players) => `${url} -port=${ports.game} -QueryPort=${ports.query} -WinLiveMaxPlayers=${players} -server -log -forcelogflush`,
+    }),
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['GameUserSettings.ini'] || '';
         function parseIni(section, key) {
