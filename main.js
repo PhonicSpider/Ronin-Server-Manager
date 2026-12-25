@@ -22,6 +22,7 @@ const apiServer  = require('./api-server');
 const roninAgent = require('./ronin-agent');
 const firewallService = require('./firewall-service');
 const quickSetup = require('./quick-setup-service');
+const { matchServers, parseNetstat, imageNames, commandLineNamesFolder } = require('./server-matcher');
 const { createConfigFileGuard } = require('./config-file-guard');
 const serverProtocols = require('./server-protocols');
 const { createSecretStore } = require('./secret-store');
@@ -378,229 +379,61 @@ function relinkServer(srv, pid, serviceName = null) {
     console.log(`[RSM] relinkServer -- "${srv.name}" linked to PID ${pid}, monitoring started`);
 }
 
-// Four-pass scan that runs once on app startup to find servers already running.
-//
-// Pass 1  -- workingDir in CommandLine: precise, handles Java/script servers and any
-//            game that passes its instance path as a CLI argument.
-// Pass 1b -- Windows service PathName: for games launched as services, the Win32_Service
-//            PathName field contains the full command line including the instance -path.
-//            Needed when 3+ identical-EXE servers are running as services and Pass 1 can
-//            only differentiate them by instance path in the service definition.
-// Pass 2  -- netstat LISTENING port: each instance binds a unique apiPort, so the PID
-//            that owns that port is unambiguous. Rejects kernel PIDs (e.g. http.sys PID 4)
-//            by cross-validating against runningProcessesByExeName.
-// Pass 3  -- EXE basename + order-based: last resort for truly identical CommandLines
-//            where no port is available; assigns remaining servers in list order.
-function syncActiveServers(isRescan = false) {
+// Finds servers that were already running when RSM started (or when Rescan is
+// pressed). server-matcher.js decides which process is which server.
+async function syncActiveServers(isRescan = false) {
     console.log("[RSM] syncActiveServers -- scanning for pre-existing server processes...");
-    if (managedServers.length === 0) {
-        console.log("[RSM] syncActiveServers -- no servers configured, skipping scan");
-        if (!isRescan && mainWindow && !mainWindow.isDestroyed())
-            mainWindow.webContents.send('startup-scan-complete', { linked: 0, total: 0 });
-        return;
+    const send = (channel, data) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data);
+    };
+
+    const unlinked = managedServers.filter(server => server.path && !activeProcesses[server.id]);
+    if (unlinked.length > 0) {
+        const names = [...new Set(unlinked.flatMap(imageNames))];
+        // A failed query yields an empty list, exactly like "nothing running".
+        const [lists, serviceList, netstat] = await Promise.all([
+            Promise.all(names.map(name => listProcessesByImageName(name).then(list => (list || []).map(found => ({ ...found, name, pid: found.processId }))))),
+            listRunningServices(),
+            runExecutable('netstat.exe', ['-ano']),
+        ]);
+        const claimed = new Set(Object.values(activeProcesses).map(processInfo => processInfo.pid));
+        const { matches, unsure } = matchServers({
+            servers: unlinked.map(server => ({
+                ...server,
+                workingDir: server.workingDir || path.dirname(server.path),
+                ports: [...Object.values(server.firewallPorts || {}).map(entry => entry.port), server.apiPort].filter(Boolean),
+            })),
+            processes: lists.flat().filter(found => found.pid > 0 && !claimed.has(found.pid)),
+            services: (serviceList || [])
+                .filter(service => service.processId > 0)
+                .map(service => ({ serviceName: service.serviceName || '', pathName: service.pathName || '', pid: service.processId })),
+            listening: parseNetstat(netstat.stdout),
+        });
+        for (const match of matches) {
+            const server = managedServers.find(candidate => candidate.id === match.serverId);
+            // A start pressed while the scan was running wins.
+            if (server && !activeProcesses[server.id]) relinkServer(server, match.pid, match.serviceName);
+        }
+        if (unsure.length > 0) {
+            const unsureNames = managedServers.filter(server => unsure.includes(server.id)).map(server => `"${server.name}"`).join(', ');
+            send('system-info', `[RSM-WARN] Something is running for ${unsureNames}, but RSM cannot tell which program belongs to which, so none was linked. Close those server programs and start the servers from RSM.`);
+        }
     }
 
-    const unlinked = new Set(managedServers.map(managedServer => managedServer.id));
-    const claimedPids = new Set();
+    const offline = managedServers.filter(server => !activeProcesses[server.id]);
+    if (offline.length > 0) send('system-info', `Startup scan: ${offline.length} server(s) not running -- ${offline.map(server => server.name).join(', ')}`);
+    console.log("[RSM] syncActiveServers -- scan complete");
 
-    // Group servers by EXE basename -- one WMIC query per unique executable
-    const byExe = {};
-    managedServers.forEach(srv => {
-        if (!srv.path) return;
-        const exeName = path.basename(srv.path);
-        if (!byExe[exeName]) byExe[exeName] = [];
-        byExe[exeName].push(srv);
-    });
-
-    const exeNames = Object.keys(byExe);
-    // +1 for the parallel Windows service query (Pass 1b)
-    let pending = exeNames.length + 1;
-    const runningProcessesByExeName = {}; // { [exeName]: [{ cmdLine, pid }] }
-    let serviceResults = []; // [{ serviceName, pathName, pid }] -- from Win32_Service for Pass 1b
-
-    const done = () => {
-        if (unlinked.size > 0) {
-            const names = managedServers.filter(managedServer => unlinked.has(managedServer.id)).map(managedServer => managedServer.name).join(', ');
-            console.log(`[RSM] syncActiveServers -- not found: ${names}`);
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('system-info', `Startup scan: ${unlinked.size} server(s) not running -- ${names}`);
-            }
-        }
-        console.log("[RSM] syncActiveServers -- scan complete");
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            const linked = managedServers.length - unlinked.size;
-            const send = () => {
-                mainWindow.webContents.send('system-info', 'Startup scan complete.');
-                if (!isRescan)
-                    mainWindow.webContents.send('startup-scan-complete', { linked, total: managedServers.length });
-            };
-            // Defer if the renderer hasn't finished loading yet (unlikely with the 3s delay,
-            // but possible on slow machines) so the IPC listener is guaranteed to be registered.
-            if (mainWindow.webContents.isLoading()) {
-                mainWindow.webContents.once('did-finish-load', send);
-            } else {
-                send();
-            }
-        }
+    const report = () => {
+        send('system-info', 'Startup scan complete.');
+        if (!isRescan) send('startup-scan-complete', { linked: managedServers.length - offline.length, total: managedServers.length });
     };
-
-    const runPass3 = () => {
-        if (unlinked.size === 0) return done();
-
-        for (const [exeName, srvList] of Object.entries(byExe)) {
-            const results = runningProcessesByExeName[exeName] || [];
-            const unlinkedForExe = srvList.filter(server => unlinked.has(server.id));
-            const unclaimedPids = results.map(runningProcess => runningProcess.pid).filter(processId => !claimedPids.has(processId));
-
-            for (let index = 0; index < Math.min(unlinkedForExe.length, unclaimedPids.length); index++) {
-                const srv = unlinkedForExe[index];
-                const pid = unclaimedPids[index];
-                claimedPids.add(pid);
-                unlinked.delete(srv.id);
-                console.log(`[RSM] Pass 3 -- "${srv.name}" -> PID ${pid} (order-based, EXE: ${exeName})`);
-                relinkServer(srv, pid);
-                if (mainWindow && !mainWindow.isDestroyed()) {
-                    mainWindow.webContents.send('system-info',
-                        `[WARN] "${srv.name}" was matched to PID ${pid} by process order (Pass 3) -- if this looks wrong, check that workingDir or service name matches the instance.`);
-                }
-            }
-        }
-
-        done();
-    };
-
-    const runPass2 = () => {
-        if (unlinked.size === 0) return done();
-
-        const portServers = managedServers.filter(managedServer => unlinked.has(managedServer.id) && managedServer.apiPort);
-        if (portServers.length === 0) return runPass3();
-
-        execFile('netstat.exe', ['-ano'], { windowsHide: true, maxBuffer: 20 * 1024 * 1024 }, (nsErr, nsOut) => {
-            if (!nsErr && nsOut) {
-                const netLines = nsOut.split('\n');
-                for (const srv of portServers) {
-                    if (!unlinked.has(srv.id)) continue;
-                    const targetPort = String(srv.apiPort);
-                    // Cross-reference against WMIC results so we never accept a system-owned
-                    // port. SE's VRage HTTP API registers through http.sys (a kernel driver),
-                    // so netstat reports PID 4 (System) instead of the game process. Rejecting
-                    // any PID that doesn't appear in the WMIC results for this EXE prevents
-                    // a false match and lets the server fall through to Pass 3 instead.
-                    const exeName = path.basename(srv.path);
-                    const knownPids = new Set((runningProcessesByExeName[exeName] || []).map(runningProcess => runningProcess.pid));
-                    for (const line of netLines) {
-                        const parts = line.trim().split(/\s+/);
-                        // netstat -ano columns: Proto LocalAddress ForeignAddress State PID
-                        if (parts.length < 5 || parts[3] !== 'LISTENING') continue;
-                        const localAddr = parts[1] || '';
-                        // lastIndexOf(':') handles both 0.0.0.0:port and [::]:port formats
-                        const listenPort = localAddr.substring(localAddr.lastIndexOf(':') + 1);
-                        if (listenPort !== targetPort) continue;
-                        const pid = parseInt(parts[4]);
-                        if (isNaN(pid) || pid === 0 || claimedPids.has(pid)) continue;
-                        if (!knownPids.has(pid)) continue;
-                        claimedPids.add(pid);
-                        unlinked.delete(srv.id);
-                        console.log(`[RSM] Pass 2 -- "${srv.name}" -> PID ${pid} (port ${targetPort} match)`);
-                        relinkServer(srv, pid);
-                        break;
-                    }
-                }
-            }
-            runPass3();
-        });
-    };
-
-    const runPasses = () => {
-        // Pass 1: workingDir appears in CommandLine -- precise match for most servers
-        for (const [exeName, srvList] of Object.entries(byExe)) {
-            const results = runningProcessesByExeName[exeName] || [];
-            for (const srv of srvList) {
-                if (!unlinked.has(srv.id)) continue;
-                const searchDir = (srv.workingDir || path.dirname(srv.path))
-                    .toLowerCase().replace(/\\/g, '/');
-                for (const { cmdLine, pid } of results) {
-                    if (claimedPids.has(pid)) continue;
-                    const idx = cmdLine.indexOf(searchDir);
-                    if (idx === -1) continue;
-                    // Boundary check: reject if the next character continues a path segment.
-                    // Prevents "instance" from matching "instance2" or "instance-b".
-                    const after = cmdLine[idx + searchDir.length];
-                    if (after && /[a-z0-9_\-./]/.test(after)) continue;
-                    claimedPids.add(pid);
-                    unlinked.delete(srv.id);
-                    console.log(`[RSM] Pass 1 -- "${srv.name}" -> PID ${pid} (workingDir match)`);
-                    relinkServer(srv, pid);
-                    break;
-                }
-            }
-        }
-
-        // Pass 1b: Windows service match -- handles servers launched as Windows services.
-        // Two sub-strategies, tried in order:
-        //   Path match -- service PathName contains both the EXE name and the instance workingDir.
-        //                Works when the service was registered with the full command line.
-        //   Name match -- service Name equals the last directory component of workingDir.
-        //                Works for SE-style services where the service is named after the instance
-        //                directory (PathName is bare EXE with no arguments).
-        if (unlinked.size > 0 && serviceResults.length > 0) {
-            for (const srv of managedServers) {
-                if (!unlinked.has(srv.id) || !srv.path) continue;
-                const exeName = path.basename(srv.path);
-                const searchDir = (srv.workingDir || path.dirname(srv.path))
-                    .toLowerCase().replace(/\\/g, '/');
-                const instanceDirName = path.basename(srv.workingDir || path.dirname(srv.path)).toLowerCase();
-                const knownPids = new Set((runningProcessesByExeName[exeName] || []).map(runningProcess => runningProcess.pid));
-                for (const { serviceName, pathName, pid } of serviceResults) {
-                    if (claimedPids.has(pid)) continue;
-                    if (!knownPids.has(pid)) continue;
-                    const normPath = pathName.toLowerCase().replace(/\\/g, '/');
-                    // Must at least be running the right EXE
-                    if (!normPath.includes(exeName.toLowerCase())) continue;
-                    const pathMatch = normPath.includes(searchDir);
-                    const nameMatch = serviceName.toLowerCase() === instanceDirName;
-                    if (!pathMatch && !nameMatch) continue;
-                    claimedPids.add(pid);
-                    unlinked.delete(srv.id);
-                    const how = pathMatch ? 'path' : 'name';
-                    console.log(`[RSM] Pass 1b -- "${srv.name}" -> PID ${pid} (service ${how} match, service: "${serviceName}")`);
-                    relinkServer(srv, pid, serviceName);
-                    break;
-                }
-            }
-        }
-
-        runPass2();
-    };
-
-    // Query every running instance of each executable, plus the running Windows
-    // services (Pass 1b), in parallel via PowerShell/CIM; once the last answer is
-    // in (pending was initialised to exeNames.length + 1 for the service query),
-    // run the passes. A failed query yields an empty list, exactly like "nothing
-    // running" did before.
-    exeNames.forEach(exeName => {
-        listProcessesByImageName(exeName).then((processList) => {
-            runningProcessesByExeName[exeName] = (processList || [])
-                .filter(runningProcess => runningProcess.processId > 0)
-                .map(runningProcess => ({
-                    cmdLine: runningProcess.commandLine.toLowerCase().replace(/\\/g, '/'),
-                    pid: runningProcess.processId,
-                }));
-            if (--pending === 0) runPasses();
-        });
-    });
-
-    // Pass 1b data source: running Windows services -- name, path and process id.
-    listRunningServices().then((serviceList) => {
-        serviceResults = (serviceList || [])
-            .filter(runningService => runningService.processId > 0 && (runningService.serviceName || runningService.pathName))
-            .map(runningService => ({
-                serviceName: runningService.serviceName,
-                pathName: (runningService.pathName || '').replace(/^"|"$/g, ''),
-                pid: runningService.processId,
-            }));
-        if (--pending === 0) runPasses();
-    });
+    // Defer if the renderer has not finished loading (possible on slow machines).
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.isLoading()) {
+        mainWindow.webContents.once('did-finish-load', report);
+    } else {
+        report();
+    }
 }
 
 // --- APP LIFECYCLE EVENTS ---
@@ -2476,7 +2309,7 @@ async function performSearch(bridgeProcessId, exeName, workingDir, finalizeCallb
         if (candidateProcess.processId === bridgeProcessId || claimedProcessIds.has(candidateProcess.processId)) continue;
 
         const normalizedCommandLine = candidateProcess.commandLine.toLowerCase().replace(/\\/g, '/');
-        if (normalizedCommandLine.includes(searchDirectory)) {
+        if (commandLineNamesFolder(normalizedCommandLine, searchDirectory)) {
             DebugLog(`Deep Search: Found via Instance Match (EXE + dir): ${candidateProcess.processId}`);
             finalizeCallback(candidateProcess.processId);
             return;

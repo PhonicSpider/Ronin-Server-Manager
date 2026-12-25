@@ -68,6 +68,7 @@
       "log-tail.js",
       "telnet-client.js",
       "quick-setup-service.js",
+      "server-matcher.js",
       "icon.png",
       "public/**/*",
       "node_modules/**/*"
