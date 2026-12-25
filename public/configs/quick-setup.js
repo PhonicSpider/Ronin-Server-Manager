@@ -55,5 +55,5 @@ export function buildSetup(game, answers, context) {
     for (const field of game.quickSetup.fields) {
         values[field.id] = effective(field, answers) || (field.generate ? context.newPassword() : '');
     }
-    return { logPath: '', writes: [], apiPort: '', apiPass: '', ...game.quickSetup.build(values, context) };
+    return { logPath: '', writes: [], apiPort: '', apiPass: '', values, ...game.quickSetup.build(values, context) };
 }

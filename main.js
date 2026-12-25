@@ -1770,9 +1770,11 @@ ipcMain.handle('list-backups', (event, request = {}) => {
 });
 
 // --- OPEN DOCS IN BROWSER ---
-ipcMain.on('open-docs', () => {
+ipcMain.on('open-docs', (event, page) => {
     console.log('[RSM] open-docs -- opening documentation in browser');
-    shell.openExternal('https://phonicspider.github.io/Ronin-Server-Manager/');
+    // Only known pages: the renderer never chooses the address.
+    const anchor = page === 'connect' ? 'getting-started/#letting-friends-connect' : '';
+    shell.openExternal(`https://phonicspider.github.io/Ronin-Server-Manager/${anchor}`);
 });
 
 // --- WINDOW OPACITY ---
@@ -2282,7 +2284,7 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
             ? await firewallService.applyServerRules(serverName, rules)
             : { success: false, error: 'RSM is not running as administrator.' };
 
-        return { success: true, entry, ports: context.ports, firewall: { ...firewall, rules }, address: quickSetup.lanAddress(os.networkInterfaces()) };
+        return { success: true, entry, values: setup.values, ports: context.ports, firewall: { ...firewall, rules }, address: quickSetup.lanAddress(os.networkInterfaces()) };
     } catch (err) {
         console.error(`[RSM] quick-setup:create -- error: ${err.message}`);
         return { success: false, error: err.message };

@@ -1,6 +1,6 @@
 import { ServerTypeRegistry } from './configs/index.js';
 import { syncRcon } from './configs/rcon-args.js';
-import { openQuickSetup, runQuickSetup, quickSetupBack, quickSetupMoreSettings } from './quick-setup.js';
+import { openQuickSetup, runQuickSetup, quickSetupBack, quickSetupMoreSettings, renderReadyPanel, renderAdminPassword } from './quick-setup.js';
 
 //      ___ __  __ ____   ___  ____ _____ ____      __  ____  _____  _  _____ _____
 //     |_ _|  \/  |  _ \ / _ \|  _ |_   _/ ___|    / / / ___||_   _|/ \|_   _| ____|
@@ -384,6 +384,9 @@ function selectServer(id) {
 
     const pidEl = document.getElementById('stat-pid');
     if (pidEl) pidEl.innerText = srv.pid || '--';
+
+    renderReadyPanel(id);
+    renderAdminPassword(srv);
 
     // Clear connection history when switching servers--old server's data is not relevant
     connHistory = new Array(CONN_HISTORY_LEN).fill(null);

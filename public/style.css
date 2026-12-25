@@ -2293,3 +2293,55 @@ textarea:focus {
     border: 1px solid var(--danger);
     border-radius: 6px;
 }
+
+.ready-panel {
+    border: 1px solid var(--accent);
+    user-select: text;
+}
+
+.ready-panel[data-state="ready"] {
+    border-color: var(--success);
+}
+
+.ready-panel[data-state="stopped"] {
+    border-color: var(--danger);
+}
+
+.ready-panel h3 { margin: 0 0 8px; }
+.ready-panel h4 { margin: 12px 0 6px; }
+.ready-panel p { font-size: 13px; margin: 6px 0; }
+.ready-panel > .btn:last-child { display: block; margin-top: 12px; }
+
+.ready-list {
+    font-size: 13px;
+    margin: 0;
+    padding-left: 20px;
+}
+
+.ready-warning {
+    border: 1px solid var(--danger);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 8px 0;
+}
+
+.ready-log {
+    font-size: 11px;
+    white-space: pre-wrap;
+    max-height: 220px;
+    overflow: auto;
+}
+
+.admin-password-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    user-select: text;
+}
+
+/* The page scrolls; these cards and the ones below them keep their height. */
+#manager-ui .ready-panel,
+#manager-ui .admin-password-row { margin: 0; flex-shrink: 0; }
+#manager-ui .ready-panel ~ .stats-combined-card { flex-shrink: 0; }
+#admin-password-copy { width: auto; flex: 0 0 auto; }
+.ready-panel .btn { width: auto; }

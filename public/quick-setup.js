@@ -130,8 +130,137 @@ export async function runQuickSetup(onCreated) {
         byId('quick-status').textContent = 'Starting the server.';
         window.api.send('start-server', created.entry);
         setBusy(false);
-        onCreated(created, answers);
+        watchNewServer(created, game);
+        onCreated(created);
     } catch (error) {
         fail(error.message);
     }
+}
+
+// ── Ready to play ──────────────────────────────────────────────────────────
+// One entry per server created in this run of the app.
+
+const READY_WITHOUT_TEXT_MILLISECONDS = 20000;
+const panels = {}; // { [serverId]: { state, created, game, output, timer, shownFor } }
+let shownId = null;
+
+function watchNewServer(created, game) {
+    panels[created.entry.id] = { state: 'starting', created, game, output: '', firewall: created.firewall };
+}
+
+function setState(id, state) {
+    const panel = panels[id];
+    clearTimeout(panel.timer);
+    panel.state = state;
+    if (id === shownId) renderReadyPanel(id);
+}
+
+window.api.receive('status-change', ({ id, status }) => {
+    const panel = panels[id];
+    if (!panel) return;
+    if (status === 'Offline') return setState(id, 'stopped');
+    if (status !== 'Online') return;
+    if (panel.state === 'stopped') {
+        panel.output = '';
+        setState(id, 'starting');
+    }
+    // A game that prints nothing when it is ready counts as ready once it has
+    // stayed up for a while.
+    if (!panel.game.quickSetup.readyText && panel.state === 'starting') {
+        clearTimeout(panel.timer);
+        panel.timer = setTimeout(() => setState(id, 'ready'), READY_WITHOUT_TEXT_MILLISECONDS);
+    }
+});
+
+window.api.receive('console-out', ({ id, msg }) => {
+    const panel = panels[id];
+    if (!panel) return;
+    panel.output = (panel.output + msg).slice(-4000);
+    if (panel.state === 'starting' && panel.game.quickSetup.readyText?.test(panel.output)) setState(id, 'ready');
+});
+
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+function button(text, onClick) {
+    const node = element('button', text, 'btn btn-outline small');
+    node.onclick = onClick;
+    return node;
+}
+
+function joinSection(panel) {
+    const { created, game } = panel;
+    const address = created.address || "this computer's IP address";
+    const lines = game.quickSetup.joinHelp(address, created.ports.game, created.values.password || '');
+    const list = element('ol', '', 'ready-list');
+    for (const line of lines) list.append(element('li', line));
+    const open = created.firewall.rules.filter(rule => rule.tcp || rule.udp)
+        .map(rule => `${rule.port} ${[rule.tcp && 'TCP', rule.udp && 'UDP'].filter(Boolean).join(' and ')}`);
+    return [
+        element('h4', 'Friends on your home network'),
+        list,
+        element('p', `Friends somewhere else also need these ports forwarded on your router: ${open.join(', ')}.`),
+        button('How to forward ports', () => window.api.send('open-docs', 'connect')),
+    ];
+}
+
+function firewallSection(panel) {
+    const box = element('div', '', 'ready-warning');
+    box.append(
+        element('strong', 'Friends cannot join yet: Windows Firewall was not opened.'),
+        element('p', `${String(panel.firewall.error || '').replace(/\.?\s*$/, '.')} To fix it, close Server Manager, right-click it, choose Run as administrator, open this server and press Apply Rules.`),
+        button('Try again', async () => {
+            const result = await window.api.invoke('apply-firewall-rules', { serverName: panel.created.entry.name, ports: panel.firewall.rules });
+            panel.firewall = { ...panel.firewall, ...result };
+            if (panel.created.entry.id === shownId) renderReadyPanel(shownId);
+        }),
+    );
+    return box;
+}
+
+// Shows the card for the selected server, or hides it when there is none.
+export function renderReadyPanel(id) {
+    shownId = id;
+    const card = byId('ready-panel');
+    const panel = panels[id];
+    card.style.display = panel ? 'block' : 'none';
+    card.replaceChildren();
+    if (!panel) return;
+    card.dataset.state = panel.state;
+
+    const titles = { starting: 'Starting your server', ready: 'Ready to play', stopped: 'The server stopped' };
+    card.append(element('h3', titles[panel.state]));
+    if (panel.state === 'stopped') {
+        const lines = panel.output.split(/\r?\n/).filter(line => line.trim()).slice(-15);
+        card.append(
+            element('p', 'These are its last messages:'),
+            element('pre', lines.join('\n') || 'It closed without printing anything.', 'ready-log'),
+        );
+    } else {
+        if (panel.state === 'starting') card.append(element('p', 'The first start can take several minutes. You can leave this screen.'));
+        if (!panel.firewall.success) card.append(firewallSection(panel));
+        card.append(...joinSection(panel));
+    }
+    card.append(button('Close', () => {
+        delete panels[id];
+        renderReadyPanel(id);
+    }));
+}
+
+export function renderAdminPassword(server) {
+    const row = byId('admin-password-row');
+    const show = Boolean(server.apiPass && ServerTypeRegistry[server.type]?.quickSetup?.adminPassword);
+    row.style.display = show ? 'flex' : 'none';
+    if (!show) return;
+    byId('admin-password-value').textContent = server.apiPass;
+    const copy = byId('admin-password-copy');
+    copy.textContent = 'Copy';
+    copy.onclick = async () => {
+        await navigator.clipboard.writeText(server.apiPass);
+        copy.textContent = 'Copied';
+    };
 }

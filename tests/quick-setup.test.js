@@ -88,3 +88,9 @@ test('ports already in the settings files are reported, so they can be kept', as
     const rust = games.rust.quickSetup.ports({ files: { 'server\\server1\\cfg\\server.cfg': 'server.port 29000\r\nrcon.port "29001"' } });
     assert.deepStrictEqual(rust, { game: '29000', query: null, rcon: '29001' });
 });
+
+test('the values actually used, generated ones included, are reported back', async () => {
+    const { buildSetup, games } = await setup();
+    const built = buildSetup(games.valheim, { password: '' }, context('valheim'));
+    assert.deepStrictEqual(built.values, { name: 'My Valheim Server', password: 'Gen1234567890abc', world: 'Dedicated' });
+});
