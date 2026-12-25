@@ -1,5 +1,7 @@
 // Garry's Mod dedicated server (Source engine).
 // Launch arguments: https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server
+import { sourceQuickSetup } from './source-quick-setup.js';
+
 export const garrysMod = {
     meta: {
         displayName: "Garry's Mod",
@@ -58,6 +60,16 @@ export const garrysMod = {
     quickActions: [
         { label: 'List Players', command: 'status' },
     ],
+    quickSetup: sourceQuickSetup({
+        title: "Garry's Mod",
+        cfg: 'garrysmod\\cfg\\server.cfg',
+        log: 'garrysmod\\console.log',
+        maps: [['gm_construct', 'Construct'], ['gm_flatgrass', 'Flatgrass']],
+        players: '16',
+        maxPlayers: 128,
+        start: (port, players) => `-console -condebug -game garrysmod -usercon -ip 0.0.0.0 -port ${port} +maxplayers ${players} +gamemode sandbox`,
+        console: 'open the console (turn it on in Options, then press the ~ key).',
+    }),
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['server.cfg'] || '';
         const password = content.match(/^\s*rcon_password\s+"?([^"\r\n]*)"?/m);

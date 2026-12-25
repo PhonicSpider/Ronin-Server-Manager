@@ -1,5 +1,7 @@
 // Team Fortress 2 dedicated server (Source engine).
 // Launch arguments: https://wiki.teamfortress.com/wiki/Windows_dedicated_server
+import { sourceQuickSetup } from './source-quick-setup.js';
+
 export const teamFortress2 = {
     meta: {
         displayName: 'Team Fortress 2',
@@ -58,6 +60,16 @@ export const teamFortress2 = {
     quickActions: [
         { label: 'List Players', command: 'status' },
     ],
+    quickSetup: sourceQuickSetup({
+        title: 'Team Fortress 2',
+        cfg: 'tf\\cfg\\server.cfg',
+        log: 'tf\\console.log',
+        maps: [['ctf_2fort', '2Fort (capture the flag)'], ['cp_dustbowl', 'Dustbowl'], ['pl_upward', 'Upward (payload)'], ['pl_badwater', 'Badwater (payload)'], ['cp_badlands', 'Badlands'], ['koth_harvest_final', 'Harvest (king of the hill)']],
+        players: '24',
+        maxPlayers: 32,
+        start: (port, players) => `-console -condebug -game tf -usercon -ip 0.0.0.0 -port ${port} +maxplayers ${players} +sv_pure 1`,
+        console: 'open the console (turn it on in Options, Advanced, then press the ~ key).',
+    }),
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['server.cfg'] || '';
         const password = content.match(/^\s*rcon_password\s+"?([^"\r\n]*)"?/m);

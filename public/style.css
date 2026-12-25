@@ -1032,6 +1032,8 @@ input[type="checkbox"] {
 }
 
 .modal-content {
+    max-height: 92vh;
+    overflow-y: auto;
     background: var(--sidebar);
     width: 500px;
     padding: 35px;

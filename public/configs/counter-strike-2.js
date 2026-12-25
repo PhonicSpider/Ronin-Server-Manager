@@ -1,4 +1,6 @@
 // Counter-Strike 2 dedicated server. Steam app 730 ships the server inside the game files.
+import { sourceQuickSetup } from './source-quick-setup.js';
+
 export const counterStrike2 = {
     meta: {
         displayName: 'Counter-Strike 2',
@@ -58,6 +60,16 @@ export const counterStrike2 = {
     quickActions: [
         { label: 'List Players', command: 'status' },
     ],
+    quickSetup: sourceQuickSetup({
+        title: 'Counter-Strike 2',
+        cfg: 'game\\csgo\\cfg\\server.cfg',
+        log: 'game\\csgo\\console.log',
+        maps: [['de_dust2', 'Dust II'], ['de_mirage', 'Mirage'], ['de_inferno', 'Inferno'], ['de_nuke', 'Nuke'], ['de_ancient', 'Ancient'], ['de_anubis', 'Anubis'], ['de_overpass', 'Overpass']],
+        players: '10',
+        maxPlayers: 64,
+        start: (port, players) => `-dedicated -console -condebug -usercon +ip 0.0.0.0 -port ${port} -maxplayers ${players} +game_type 0 +game_mode 1`,
+        console: 'open the console (turn it on in Settings, then press the ~ key).',
+    }),
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['server.cfg'] || '';
         const password = content.match(/^\s*rcon_password\s+"?([^"\r\n]*)"?/m);
