@@ -423,6 +423,16 @@ async function syncActiveServers(isRescan = false) {
         }
     }
 
+    // Servers already running on one control port get each other's commands.
+    const running = managedServers.filter(server => activeProcesses[server.id]);
+    const warned = new Set();
+    for (const server of running) {
+        const clashes = quickSetup.sharedControlPort(server, running);
+        if (clashes.length === 0 || warned.has(String(server.apiPort))) continue;
+        warned.add(String(server.apiPort));
+        send('system-info', `[RSM-WARN] ${[server.name, ...clashes].map(name => `"${name}"`).join(' and ')} are set to the same control port (${server.apiPort}), so only one of them receives commands. Give each server its own port and restart it.`);
+    }
+
     const offline = managedServers.filter(server => !activeProcesses[server.id]);
     if (offline.length > 0) send('system-info', `Startup scan: ${offline.length} server(s) not running -- ${offline.map(server => server.name).join(', ')}`);
     console.log("[RSM] syncActiveServers -- scan complete");
@@ -818,6 +828,10 @@ ipcMain.on('start-server', (event, requested) => {
         return;
     }
     event.reply('system-info', `[RSM] Gathering information for: ${srv.name}`);
+    const clashes = quickSetup.sharedControlPort(srv, managedServers);
+    if (clashes.length) {
+        event.reply('system-info', `[RSM-WARN] "${srv.name}" and ${clashes.map(name => `"${name}"`).join(', ')} are set to the same control port (${srv.apiPort}). Commands may reach the wrong server. Give each server its own port.`);
+    }
 
     let child = null;
     let launch = null;
@@ -2091,6 +2105,8 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
         if (managedServers.some(server => server.name.toLowerCase() === serverName.toLowerCase())) {
             return { success: false, error: `A server named "${serverName}" already exists. Pick another name.` };
         }
+        const owner = quickSetup.folderOwner(installDir, managedServers);
+        if (owner) return { success: false, error: `"${owner}" already uses this folder. Each server needs a folder of its own.` };
         const exePath = path.join(installDir, game.forge.relExe);
         if (!fs.existsSync(exePath)) return { success: false, error: `The server files are missing (${game.forge.relExe} was not found in ${installDir}).` };
 
@@ -2102,6 +2118,9 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
             ...server,
             firewallPorts: Object.fromEntries((registry[server.type]?.firewallPorts || []).map(def => [def.id, { port: def.default }])),
         });
+        // Ports any program on this computer holds are taken too.
+        const held = parseNetstat((await runExecutable('netstat.exe', ['-ano'])).stdout);
+        others.push({ firewallPorts: held.map(entry => ({ port: entry.port })) });
         context.ports = quickSetup.pickPorts(portDefs, others);
 
         const setup = buildSetup(game, answers, context);

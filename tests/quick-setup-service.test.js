@@ -80,3 +80,15 @@ test('a Minecraft server\'s ports are read from its own settings', () => {
     assert.deepStrictEqual(service.portsFromProperties(path.join(dir, 'none')), []);
     fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('two servers set to one control port are reported', () => {
+    const server = { id: 'a', name: 'Test', apiPort: '8080' };
+    assert.deepStrictEqual(service.sharedControlPort(server, [server, { id: 'b', name: 'Test 2', apiPort: 8080 }, { id: 'c', name: 'Other', apiPort: '8081' }]), ['Test 2']);
+    assert.deepStrictEqual(service.sharedControlPort({ id: 'v', apiPort: '' }, [{ id: 'w', apiPort: '' }]), []);
+});
+
+test('a folder that already belongs to a server is not set up a second time', () => {
+    const servers = [{ name: 'One', workingDir: 'C:\\S\\Rust' }];
+    assert.strictEqual(service.folderOwner('c:/s/rust/', servers), 'One');
+    assert.strictEqual(service.folderOwner('C:\\S\\Rust2', servers), null);
+});

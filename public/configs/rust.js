@@ -67,6 +67,7 @@ export const rust = {
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 28015, tcp: false, udp: true, description: 'Player connections' },
         { id: 'query', label: 'Query Port', default: 28017, tcp: false, udp: true, description: 'Steam server browser' },
+        { id: 'app', label: 'Rust+ Port', default: 28082, tcp: false, udp: false, description: 'Rust+ phone app -- closed by default' },
         { id: 'rcon', label: 'WebRCON', default: 28016, tcp: false, udp: false, description: 'Admin console (WebRCON) -- closed by default -- RSM reaches it over localhost' },
     ],
     quickActions: [
@@ -107,7 +108,7 @@ export const rust = {
                 updated = updated.replace(cfgLine(key), (_all, start) => start + value);
             }
             return {
-                args: `-batchmode -nographics +server.hostname "${name}" +server.identity "server1" +server.port ${ports.game} +server.queryport ${ports.query} +server.maxplayers ${players} +server.worldsize ${size} +server.seed ${seed} +rcon.port ${ports.rcon} +rcon.password "${password}" +rcon.web 1 -logfile "${logPath}"`,
+                args: `-batchmode -nographics +server.hostname "${name}" +server.identity "server1" +server.port ${ports.game} +server.queryport ${ports.query}${ports.app ? ` +app.port ${ports.app}` : ''} +server.maxplayers ${players} +server.worldsize ${size} +server.seed ${seed} +rcon.port ${ports.rcon} +rcon.password "${password}" +rcon.web 1 -logfile "${logPath}"`,
                 apiPort: String(ports.rcon),
                 apiPass: password,
                 logPath,

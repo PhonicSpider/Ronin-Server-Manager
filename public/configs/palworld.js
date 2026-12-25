@@ -67,6 +67,7 @@ export const palworld = {
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 8211, tcp: false, udp: true, description: 'Player connections' },
         { id: 'query', label: 'Query Port', default: 27015, tcp: false, udp: true, description: 'Community server browser (optional)' },
+        { id: 'rcon', label: 'RCON Port', default: 25575, tcp: false, udp: false, description: 'Old remote control, off by default -- closed' },
         { id: 'restapi', label: 'REST API Port', default: 8212, tcp: false, udp: false, description: 'REST API, used by RSM for player count and shutdown -- closed by default -- RSM reaches it over localhost; never expose it to the internet' },
     ],
     quickActions: [],
@@ -109,7 +110,7 @@ export const palworld = {
                 throw new Error('DefaultPalWorldSettings.ini is missing from the server folder. Download the server again.');
             }
             return {
-                args: `EpicApp=PalServer -port=${ports.game} -RCONPort=25575`,
+                args: `EpicApp=PalServer -port=${ports.game} -queryport=${ports.query} -RCONPort=${ports.rcon || 25575}`,
                 apiPort: String(ports.restapi),
                 apiPass: admin,
                 writes: [{ relPath: SETTINGS, content }],

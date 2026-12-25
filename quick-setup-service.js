@@ -86,6 +86,20 @@ function uniqueName(name, servers) {
     return candidate;
 }
 
+// Names of other servers set to the same control (RCON or API) port. Commands
+// meant for one of them would reach whichever holds the port.
+function sharedControlPort(server, servers) {
+    if (!server.apiPort) return [];
+    return servers.filter(other => other.id !== server.id && String(other.apiPort) === String(server.apiPort))
+        .map(other => other.name);
+}
+
+// The server already using this folder, whose settings a second one would overwrite.
+function folderOwner(folder, servers) {
+    const key = value => path.win32.resolve(String(value || '')).toLowerCase();
+    return servers.find(server => server.workingDir && key(server.workingDir) === key(folder))?.name || null;
+}
+
 // The ports a Minecraft server holds, which tell several of them apart.
 function portsFromProperties(folder) {
     const file = path.join(folder, 'server.properties');
@@ -101,4 +115,4 @@ function canInstallInto(installDir, resume, createdFolders) {
     return Boolean(resume) && createdFolders.has(installDir);
 }
 
-module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties };
+module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner };
