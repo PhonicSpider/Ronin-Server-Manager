@@ -717,6 +717,29 @@
             </div>
         </div>
 
+        <!-- Quick setup: a few questions for games that support it -->
+        <div id="wizard-step-q" style="display:none;">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+                <button class="btn-back btn-outline small" onclick="window.quickSetupBack()">← Back</button>
+                <h3 id="quick-title" style="margin: 0;">New server</h3>
+            </div>
+            <p id="quick-note" class="quick-note"></p>
+            <div id="quick-fields"></div>
+            <div id="quick-stepper" class="wizard-stepper" style="display:none;">
+                <div class="forge-step" id="quick-step-download"><span class="forge-step-dot"></span><span class="forge-step-label">Downloading</span></div>
+                <div class="forge-step" id="quick-step-setup"><span class="forge-step-dot"></span><span class="forge-step-label">Setting up</span></div>
+                <div class="forge-step" id="quick-step-firewall"><span class="forge-step-dot"></span><span class="forge-step-label">Opening the firewall</span></div>
+                <div class="forge-step" id="quick-step-start"><span class="forge-step-dot"></span><span class="forge-step-label">Starting</span></div>
+            </div>
+            <p id="quick-status" class="quick-note" role="status"></p>
+            <div id="quick-error" class="alert-banner" style="display:none;" role="alert"></div>
+            <button class="btn-back btn-outline small" onclick="window.quickSetupMoreSettings()">More settings</button>
+            <div class="modal-footer" style="display: flex; gap: 10px; margin-top: 20px;">
+                <button id="quick-create-btn" class="btn btn-primary" style="flex: 2;" onclick="window.runQuickSetup()">Create server</button>
+                <button class="btn btn-outline" style="flex: 1;" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+
         <!-- Step 3: Install progress -->
         <div id="wizard-step-3" style="display:none;">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">

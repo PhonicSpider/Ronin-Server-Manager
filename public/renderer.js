@@ -1,5 +1,6 @@
 import { ServerTypeRegistry } from './configs/index.js';
 import { syncRcon } from './configs/rcon-args.js';
+import { openQuickSetup, runQuickSetup, quickSetupBack, quickSetupMoreSettings } from './quick-setup.js';
 
 //      ___ __  __ ____   ___  ____ _____ ____      __  ____  _____  _  _____ _____
 //     |_ _|  \/  |  _ \ / _ \|  _ |_   _/ ___|    / / / ___||_   _|/ \|_   _| ____|
@@ -2638,7 +2639,7 @@ window.browseInstallFolder = async () => {
 // ── showWizardStep -- handles all steps 0/1/2/2a/2b/3/4 ─────────────────────
 
 window.showWizardStep = (step) => {
-    const all = ['0','1','2','2a','2b','3','4'];
+    const all = ['0','1','2','2a','2b','3','4','q'];
     for (const stepId of all) {
         const el = document.getElementById(`wizard-step-${stepId}`);
         if (el) el.style.display = 'none';
@@ -2688,15 +2689,30 @@ function renderWizardGameGrid (games) {
     }
 }
 
+// Today's install screen, which "More settings" also leads to.
+function showInstallScreen (slug, serverName) {
+    const nameEl = document.getElementById('step2a-server-name');
+    if (nameEl) nameEl.value = serverName;
+    window.updateStep2aPath();
+    const titleEl = document.getElementById('wizard-2a-title');
+    if (titleEl) titleEl.textContent = `Install: ${ServerTypeRegistry[slug]?.meta.displayName || slug}`;
+    document.getElementById('step2a-begin-btn').disabled = false;
+    window.showWizardStep('2a');
+}
+
+window.quickSetupBack = quickSetupBack;
+window.quickSetupMoreSettings = quickSetupMoreSettings;
+window.runQuickSetup = () => runQuickSetup((created) => {
+    window.closeModal();
+    selectServer(created.entry.id);
+});
+
 window.selectWizardGame = (slug) => {
     wizardSelectedSlug = slug;
-    if (wizardInstallMode) {
-        const nameEl = document.getElementById('step2a-server-name');
-        if (nameEl) nameEl.value = '';
-        window.updateStep2aPath();
-        const titleEl = document.getElementById('wizard-2a-title');
-        if (titleEl) titleEl.textContent = `Install: ${ServerTypeRegistry[slug]?.meta.displayName || slug}`;
-        window.showWizardStep('2a');
+    if (wizardInstallMode && ServerTypeRegistry[slug]?.quickSetup) {
+        openQuickSetup({ slug, mode: 'install', onMoreSettings: (name) => showInstallScreen(slug, name) });
+    } else if (wizardInstallMode) {
+        showInstallScreen(slug, '');
     } else {
         document.getElementById('step2b-server-name').value = '';
         document.getElementById('step2b-folder-path').value = '';
@@ -2816,7 +2832,15 @@ window.proceedStep2b = async () => {
     if (!serverName) { alert('Enter a server name.'); return; }
     if (!folder)     { alert('Browse to your server folder.'); return; }
     wizardInstallDir = folder;
-    await loadStep4(wizardSelectedSlug, folder, serverName);
+    const slug = wizardSelectedSlug;
+    if (ServerTypeRegistry[slug]?.quickSetup) {
+        await openQuickSetup({
+            slug, mode: 'existing', installDir: folder, name: serverName,
+            onMoreSettings: (name) => loadStep4(slug, folder, name || serverName),
+        });
+        return;
+    }
+    await loadStep4(slug, folder, serverName);
 };
 
 // ── Step 4: config editor + launch args + firewall ports ─────────────────────
