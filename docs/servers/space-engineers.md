@@ -113,4 +113,7 @@ Click **Shutdown**. RSM saves the world and stops it. The program can stay open 
 ??? question "A second server will not start"
     Each one needs its own instance folder, game port, Steam port and Remote API port. Change them in the game's settings tool.
 
+??? question "Buttons for one server act on the other"
+    Both use the same Remote API port (the tool suggests `8080` every time). Give the second one `8081` in the game's settings tool and in **Edit Launch Settings** in RSM, then restart it.
+
 More help: [Troubleshooting](../troubleshooting.md).

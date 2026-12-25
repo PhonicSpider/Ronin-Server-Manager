@@ -5,69 +5,39 @@ This page takes you from nothing to a running Palworld server. You do not need t
 !!! success "Tested"
     Tested on a real server: start, player count and shutdown.
 
-## Step 1: Get the server files
+## Set it up
 
-A game server is a separate program from the game. It runs on your computer and your friends connect to it.
+1. Click **+ Add New Server** at the bottom left.
+2. Choose **Install New Server**, then click **Palworld**.
+3. Fill in the few boxes below, or leave them as they are.
 
-=== "Let RSM download it (easiest)"
+    | Box | What it is |
+    | :--- | :--- |
+    | Server name | The name players see |
+    | Join password | What friends type to join. Leave it empty for none |
+    | Max players | Up to 32 |
 
-    1. Click **+ Add New Server** at the bottom left.
-    2. Choose **Install New Server**.
-    3. Click **Palworld**.
-    4. Type a name for your server, then click **Begin Install**.
-    5. Wait for the progress bar to finish. The next screen is the one in step 3.
+4. Click **Create server**.
 
-    RSM uses SteamCMD, Valve's free download tool (Steam app `2394010`). You do not need to own the game or sign in.
+RSM downloads the server (free, no sign-in needed), writes its settings, picks ports that nothing else on your computer is using, opens Windows Firewall (when RSM runs as Administrator) and starts it. **Ready to play** appears when the server is up, usually in under a minute. That screen tells you exactly what your friends type to join.
 
-=== "I already have the files"
+!!! tip "Already have the server files?"
+    Choose **Add Existing Files** instead, pick the server folder and click **Next**. The same short form appears, filled in from your files where possible.
 
-    1. Click **+ Add New Server**, then **Add Existing Files**.
-    2. Click **Palworld**.
-    3. Type a name, click **Browse** to choose the server folder, then **Next**.
+??? note "More settings"
+    The **More settings** button on that form shows every start-up argument and port before the server is added. You do not need it to get playing. The program RSM runs for this game is `PalServer.exe`.
 
-The program RSM runs for this game is:
+## Start and stop it
 
-`PalServer.exe`
+Click your server in the list on the left. **Launch Server** starts it and **Shutdown** stops it. The dot next to the name is green while it runs, and the **Live Console** shows what it is saying.
 
-RSM normally finds it by itself. If an **Executable Path** box appears, click **Browse** and pick that file.
+## If friends outside your home cannot join
 
-## Step 2: Settings to change before the first start
+Friends on your home network only need the Windows Firewall to be open. If the Ready to play screen says it was not, close RSM, right-click it, choose **Run as administrator**, open your server and click **Apply Rules** under **Firewall Ports**.
 
-1. Start the server once and shut it down, so it creates its settings folder.
-2. Open `PalWorldSettings.ini` (in `Pal\Saved\Config\WindowsServer`, or with **Edit Config**). If it is empty, copy the contents of `DefaultPalWorldSettings.ini` from the server folder into it. Then set `ServerName`, `AdminPassword`, `RESTAPIEnabled=True` and `RESTAPIPort=8212`.
+Friends elsewhere also need your router to forward the game ports to this computer. The Ready to play screen lists the numbers for your server. See [Letting friends connect](../getting-started.md#letting-friends-connect).
 
-## Step 3: Check the Add screen
-
-This screen appears after step 1. Most of it is filled in for you.
-
-![The Add screen for Palworld](../assets/images/app/add-palworld.png){ width="420" }
-
-*The pictured paths are examples. Yours will show your own folders.*
-
-| Box | What to put in it |
-| :--- | :--- |
-| Configuration Files | The game's own settings. Empty tabs mean the game has not created the file yet |
-| Launch Arguments | Start-up options. Change only what this page tells you to |
-| REST API Port | `8212` |
-| Admin Password | The `AdminPassword` from the settings file |
-| Firewall Ports | Leave as they are |
-
-Click **Add to RSM**. Your server now appears in the list on the left.
-
-## Step 4: Start it
-
-1. Click your server in the list on the left.
-2. Click **Launch Server**.
-3. There is no console text for this game. The status turns **Online** and the player count appears.
-
-The dot next to the name turns green when the server is running. The **Live Console** panel shows what the server is saying.
-
-## Step 5: Let friends join
-
-Friends on the same home network can usually join once the Windows Firewall allows it. Friends elsewhere also need your router to forward the ports.
-
-1. In RSM, run as Administrator, and on your server's screen click **Apply Rules** under **Firewall Ports**.
-2. For friends outside your home, open your router's settings and forward the ports below to this computer. See [Letting friends connect](../getting-started.md#letting-friends-connect).
+These are the usual ports. A second server gets different ones:
 
 | Port | Number | Type | Forward on router? |
 | :--- | :--- | :--- | :--- |
@@ -76,6 +46,10 @@ Friends on the same home network can usually join once the Windows Firewall allo
 | REST API | 8212 | Only used on this computer | **No**, keep it closed |
 
 ## Using your server
+
+### Admin password
+
+RSM makes the admin password for you and uses it for its own buttons. It is shown on your server's screen with a **Copy** button. Do not share it.
 
 ### Commands
 

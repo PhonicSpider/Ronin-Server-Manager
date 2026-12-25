@@ -37,6 +37,11 @@ Click **+ Add New Server**. You have two choices.
 - **Install New Server**: you do not have the server yet. RSM downloads it.
 - **Add Existing Files**: you already have a server folder.
 
+!!! success "Valheim, Rust and Palworld set themselves up"
+    For these three there are no start-up commands or settings files to edit. Answer two or three questions, click **Create server**, and wait for **Ready to play**. Their guides show each step: [Valheim](servers/valheim.md), [Rust](servers/rust.md), [Palworld](servers/palworld.md).
+
+For the other games, follow the steps below.
+
 === "Install New Server"
 
     Pick the game, give your server a name, check where it will be installed, and click **Begin Install**. Big games can take a long time.
@@ -49,7 +54,7 @@ Click **+ Add New Server**. You have two choices.
 
     ![Pointing RSM at an existing server](assets/images/app/existing-folder.png){ width="420" }
 
-A review screen follows. **Your game's page explains exactly what to type there**: see [Server guides](servers/index.md). Finish with **Add to RSM**.
+For these other games a review screen follows. **Your game's page explains exactly what to type there**: see [Server guides](servers/index.md). Finish with **Add to RSM**.
 
 ## 4. Run it
 
@@ -81,6 +86,12 @@ Friends on your home network connect to your computer's local address. Friends e
 
 !!! danger "Never forward the command ports"
     Ports marked RCON, Telnet or API let someone control your server. RSM uses them on your own computer only.
+
+## Running several servers
+
+You can run as many servers as your computer can handle, of the same game or different games. Each one needs **its own folder** and **its own ports**. Valheim, Rust and Palworld get both automatically. For other games, check that no two servers share a port number, including the RCON or API port.
+
+If you close or restart RSM while servers are running, it finds them again and matches each one to its own entry. If it cannot be sure which program is which, it says so in the log on **Network Home** and leaves them unlinked instead of guessing.
 
 ## Changing settings and backups
 
