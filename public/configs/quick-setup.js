@@ -2,7 +2,7 @@
 // Each game that supports it declares a `quickSetup` block:
 //
 //   fields        questions the form asks: { id, label, default, type?: 'select'|'checkbox', options?,
-//                 required?, note?, link?, min?, max?, minLength?, generate?, secret?, forbid?, forbidText? }
+//                 required?, note?, link?, min?, max?, minLength?, generate?, secret?, forbid?, forbidText?, notServerName? }
 //   files, lists  files to read and folders to list, relative to the server folder
 //   read(context) answers found in existing settings
 //   check(values) extra rules, in plain words
@@ -20,6 +20,22 @@
 export function watchOutput(previous, added, readyText) {
     const combined = previous + added;
     return { ready: Boolean(readyText?.test(combined)), output: combined.slice(-4000) };
+}
+
+// The name the server gets in RSM. It is the form's first box, unless that box
+// means something else to the game (`notServerName`) and a name was typed earlier.
+export function serverNameFor(game, answers, typedName = '') {
+    const field = game.quickSetup.fields[0];
+    const typed = String(typedName || '').trim();
+    if (field.notServerName && typed) return typed;
+    return String(answers.name || '').trim() || typed || field.default;
+}
+
+// What the form starts with: the values read from the folder, with the typed
+// server name in the first box unless that box means something else.
+export function formValues(game, read = {}, typedName = '') {
+    const keep = game.quickSetup.fields[0].notServerName && read.name;
+    return { ...read, ...(typedName && !keep ? { name: typedName } : {}) };
 }
 
 export function currentValues(game, context) {

@@ -331,3 +331,22 @@ test('ark: each edition has its own line for being ready', async () => {
     assert.doesNotMatch('BattlEye successfully started.', evolved);
     assert.match('Server has completed startup and is now advertising for join. (7.99GB Mem)', games['ark-survival-ascended'].quickSetup.readyText);
 });
+
+test('the typed server name is kept when the form asks for something else', async () => {
+    const { games, serverNameFor } = await setup();
+    for (const slug of ['minecraft', 'terraria']) {
+        assert.equal(serverNameFor(games[slug], { name: 'Welcome all' }, 'My SMP'), 'My SMP');
+        assert.equal(serverNameFor(games[slug], { name: 'Welcome all' }, ''), 'Welcome all');
+    }
+    assert.equal(serverNameFor(games.valheim, { name: ' Vikings ' }, 'Typed'), 'Vikings');
+    assert.equal(serverNameFor(games.valheim, { name: '' }, 'Typed'), 'Typed');
+    assert.equal(serverNameFor(games.valheim, {}, ''), games.valheim.quickSetup.fields[0].default);
+});
+
+test('a typed name does not replace a server message or world name already in the files', async () => {
+    const { games, formValues } = await setup();
+    assert.equal(formValues(games.minecraft, { name: 'Old message' }, 'My SMP').name, 'Old message');
+    assert.equal(formValues(games.minecraft, {}, 'My SMP').name, 'My SMP');
+    assert.equal(formValues(games.valheim, { name: 'Old' }, 'New').name, 'New');
+    assert.equal(formValues(games.valheim, { name: 'Old' }, '').name, 'Old');
+});

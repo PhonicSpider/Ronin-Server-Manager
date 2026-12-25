@@ -60,7 +60,7 @@ export const minecraft = {
     quickSetup: {
         exe: 'java',
         fields: [
-            { id: 'name', label: 'Server message (shown in the server list)', default: 'My Minecraft Server' },
+            { id: 'name', label: 'Server message (shown in the server list)', default: 'My Minecraft Server', notServerName: true },
             { id: 'players', label: 'Max players', default: '20', min: 1, max: 100 },
             {
                 id: 'eula', label: 'I accept the Minecraft licence (EULA)', type: 'checkbox',

@@ -56,7 +56,7 @@ export const terraria = {
     ],
     quickSetup: {
         fields: [
-            { id: 'name', label: 'World name', default: 'My Terraria World' },
+            { id: 'name', label: 'World name', default: 'My Terraria World', notServerName: true },
             { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
             { id: 'players', label: 'Max players', default: '8', min: 1, max: 255 },
             {

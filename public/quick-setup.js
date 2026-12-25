@@ -1,6 +1,6 @@
 // The quick setup form: a few questions, then download, set up and start.
 import { ServerTypeRegistry } from './configs/index.js';
-import { validate, watchOutput } from './configs/quick-setup.js';
+import { validate, watchOutput, serverNameFor, formValues } from './configs/quick-setup.js';
 
 const STEPS = ['download', 'setup', 'firewall', 'start'];
 
@@ -90,9 +90,9 @@ function readAnswers() {
 export async function openQuickSetup({ slug, mode, installDir = '', name = '', exePath = '', onMoreSettings }) {
     const game = ServerTypeRegistry[slug];
     const described = await window.api.invoke('quick-setup:describe', { gameSlug: slug, installDir, mode });
-    session = { slug, mode, installDir, exePath, onMoreSettings, fields: described.fields || [], busy: false };
+    session = { slug, mode, installDir, typedName: name, exePath, onMoreSettings, fields: described.fields || [], busy: false };
     byId('quick-title').textContent = game.meta.displayName;
-    renderFields(session.fields, { ...described.values, ...(name ? { name } : {}) });
+    renderFields(session.fields, formValues(game, described.values, name));
     byId('quick-note').textContent = mode === 'install'
         ? 'Change anything you like, or just press Create server. The download can take a while.'
         : 'These were read from your server folder where possible.';
@@ -117,7 +117,7 @@ export async function runQuickSetup(onCreated) {
     const current = session;
     const game = ServerTypeRegistry[current.slug];
     const answers = readAnswers();
-    const serverName = String(answers.name || '').trim() || game.quickSetup.fields[0].default;
+    const serverName = serverNameFor(game, answers, current.typedName);
     const errors = validate(game, answers);
     if (errors.length) return showError(errors.join(' '));
 
