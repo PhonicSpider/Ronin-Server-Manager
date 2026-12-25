@@ -51,6 +51,33 @@ export const valheim = {
         { id: 'gameb', label: 'Game Port + 2', default: 2458, tcp: false, udp: true, description: 'Required by Valheim' },
     ],
     quickActions: [],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Valheim Server' },
+            { id: 'password', label: 'Join password', required: true, generate: true, minLength: 5, secret: true },
+            { id: 'world', label: 'World name', default: 'Dedicated' },
+        ],
+        // Valheim refuses to start when the password is inside either name.
+        check({ name, world, password }) {
+            if (!password) return [];
+            if (name.includes(password)) return ['The join password cannot be part of the server name.'];
+            if (world.includes(password)) return ['The join password cannot be part of the world name.'];
+            return [];
+        },
+        build({ name, password, world }, { installDir, ports }) {
+            return {
+                args: `-nographics -batchmode -name "${name}" -port ${ports.game} -world "${world}" -password "${password}" -public 1 -logFile "logs\\valheim_server.log"`,
+                logPath: `${installDir}\\logs\\valheim_server.log`,
+            };
+        },
+        readyText: /Game server connected/,
+        adminPassword: false,
+        joinHelp: (address, port, password) => [
+            'Start Valheim, choose Start Game, then Join Game.',
+            `Choose Add server (or Join IP) and type ${address}:${port}`,
+            `Password: ${password}`,
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         // Matches the -logFile argument in the default arguments above.
         return { args: '', apiPort: '', apiPass: '', logPath: installDir ? `${installDir}\\logs\\valheim_server.log` : '' };

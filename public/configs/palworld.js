@@ -1,3 +1,7 @@
+import { readPalworldOption, setPalworldOptions } from './config-writers.js';
+
+const SETTINGS = 'Pal\\Saved\\Config\\WindowsServer\\PalWorldSettings.ini';
+
 export const palworld = {
     meta: {
         displayName: 'Palworld',
@@ -66,6 +70,55 @@ export const palworld = {
         { id: 'restapi', label: 'REST API Port', default: 8212, tcp: false, udp: false, description: 'REST API, used by RSM for player count and shutdown -- closed by default -- RSM reaches it over localhost; never expose it to the internet' },
     ],
     quickActions: [],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Palworld Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '32', min: 1, max: 32 },
+        ],
+        files: [SETTINGS, 'DefaultPalWorldSettings.ini'],
+        read({ files }) {
+            const ini = files[SETTINGS] || '';
+            return {
+                name: readPalworldOption(ini, 'ServerName'),
+                password: readPalworldOption(ini, 'ServerPassword'),
+                players: readPalworldOption(ini, 'ServerPlayerMaxNum'),
+            };
+        },
+        build({ name, password, players }, { ports, files, newPassword }) {
+            const existing = files[SETTINGS] || '';
+            // Palworld leaves this file empty until someone fills it, so fall
+            // back to the sample that ships with it, without its comment lines.
+            const sample = (files['DefaultPalWorldSettings.ini'] || '').replace(/^;.*(\r?\n|$)/gm, '');
+            const start = /^OptionSettings=\(/m.test(existing) ? existing : sample;
+            const admin = readPalworldOption(start, 'AdminPassword') || newPassword();
+            const content = setPalworldOptions(start, {
+                ServerName: name,
+                ServerPassword: password,
+                ServerPlayerMaxNum: players,
+                AdminPassword: admin,
+                PublicPort: ports.game,
+                RESTAPIEnabled: 'True',
+                RESTAPIPort: ports.restapi,
+            }, ['ServerName', 'ServerPassword', 'AdminPassword']);
+            if (content === null) {
+                throw new Error('DefaultPalWorldSettings.ini is missing from the server folder. Download the server again.');
+            }
+            return {
+                args: `EpicApp=PalServer -port=${ports.game} -RCONPort=25575`,
+                apiPort: String(ports.restapi),
+                apiPass: admin,
+                writes: [{ relPath: SETTINGS, content }],
+            };
+        },
+        readyText: null,
+        adminPassword: true,
+        joinHelp: (address, port, password) => [
+            'Start Palworld and choose Join Multiplayer Game.',
+            `Type ${address}:${port} in the box at the bottom and press Connect.`,
+            ...(password ? [`Password: ${password}`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap) {
         const content = fileContentsMap['PalWorldSettings.ini'] || '';
         function parsePalOpt(key) {

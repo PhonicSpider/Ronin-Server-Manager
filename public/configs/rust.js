@@ -1,3 +1,7 @@
+// A "key value" line in server.cfg.
+const cfgLine = (key) => new RegExp(`^([ \\t]*${key.replace('.', '\\.')}[ \\t]+)("[^"\\r\\n]*"|[^\\s]+)`, 'm');
+const cfgValue = (content, key) => content.match(cfgLine(key))?.[2].replace(/^"|"$/g, '') || null;
+
 export const rust = {
     meta: {
         displayName: 'Rust',
@@ -69,6 +73,50 @@ export const rust = {
         { label: 'List Players', command: 'global.players' },
         { label: 'Save',         command: 'server.save' },
     ],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Rust Server' },
+            { id: 'players', label: 'Max players', default: '50', min: 1, max: 500 },
+        ],
+        files: ['server\\server1\\cfg\\server.cfg'],
+        lists: ['server\\server1'],
+        read({ files }) {
+            const cfg = files['server\\server1\\cfg\\server.cfg'] || '';
+            return { name: cfgValue(cfg, 'server.hostname'), players: cfgValue(cfg, 'server.maxplayers') };
+        },
+        build({ name, players }, { installDir, ports, files, lists, newPassword }) {
+            const cfgPath = 'server\\server1\\cfg\\server.cfg';
+            const cfg = files[cfgPath] || '';
+            const password = cfgValue(cfg, 'rcon.password') || newPassword();
+            // A save file is named after its map. Starting with another size or
+            // seed would open a new, empty map next to the old one.
+            const save = (lists['server\\server1'] || [])
+                .map(file => file.match(/^proceduralmap\.(\d+)\.(\d+)\.\d+\.(?:map|sav)$/i))
+                .find(Boolean);
+            const size = save ? save[1] : 3500;
+            const seed = save ? save[2] : Math.floor(Math.random() * 2147483647);
+            const logPath = `${installDir}\\rust-console.log`;
+            // server.cfg runs after the start-up line, so a name or player limit
+            // already in it has to change too.
+            let updated = cfg;
+            for (const [key, value] of [['server.hostname', `"${name}"`], ['server.maxplayers', players]]) {
+                updated = updated.replace(cfgLine(key), (_all, start) => start + value);
+            }
+            return {
+                args: `-batchmode -nographics +server.hostname "${name}" +server.identity "server1" +server.port ${ports.game} +server.queryport ${ports.query} +server.maxplayers ${players} +server.worldsize ${size} +server.seed ${seed} +rcon.port ${ports.rcon} +rcon.password "${password}" +rcon.web 1 -logfile "${logPath}"`,
+                apiPort: String(ports.rcon),
+                apiPass: password,
+                logPath,
+                writes: updated === cfg ? [] : [{ relPath: cfgPath, content: updated }],
+            };
+        },
+        readyText: /Server startup complete/,
+        adminPassword: true,
+        joinHelp: (address, port) => [
+            'Start Rust and press F1 to open its console.',
+            `Type client.connect ${address}:${port} and press Enter.`,
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir, exePath }) {
         const content = fileContentsMap['server.cfg'] || '';
         function parseVal(key) {

@@ -1,0 +1,59 @@
+// Turns the answers from the quick setup form into everything a server needs.
+// Each game that supports it declares a `quickSetup` block:
+//
+//   fields        questions the form asks: { id, label, default, min?, max?, required?, generate?, minLength?, secret? }
+//   files, lists  files to read and folders to list, relative to the server folder
+//   read(context) answers found in existing settings
+//   check(values) extra rules, in plain words
+//   build(values, context) -> { args, apiPort, apiPass, logPath, writes }
+//   readyText, adminPassword, joinHelp(address, port, password)
+//
+// context: { installDir, ports, files: {relPath: content}, lists: {relPath: names}, newPassword }
+
+// What the form shows: existing settings first, then the defaults.
+export function currentValues(game, context) {
+    const found = game.quickSetup.read?.(context) || {};
+    const values = {};
+    for (const field of game.quickSetup.fields) {
+        const fallback = field.generate ? context.newPassword() : field.default;
+        values[field.id] = String(found[field.id] ?? fallback ?? '');
+    }
+    return values;
+}
+
+// An empty answer means the default. An empty generated answer stays empty here
+// and is filled by buildSetup.
+function effective(field, answers) {
+    const given = String(answers?.[field.id] ?? '').trim();
+    return given || String(field.default ?? '');
+}
+
+export function validate(game, answers) {
+    const errors = [];
+    const values = {};
+    for (const field of game.quickSetup.fields) {
+        const value = effective(field, answers);
+        values[field.id] = value;
+        if (/["\r\n]/.test(value)) {
+            errors.push(`${field.label} cannot contain a quote mark or a line break.`);
+        }
+        if (field.min !== undefined && value) {
+            const number = Number(value);
+            if (!Number.isInteger(number) || number < field.min || number > field.max) {
+                errors.push(`${field.label} must be a whole number between ${field.min} and ${field.max}.`);
+            }
+        }
+        if (field.minLength && value && value.length < field.minLength) {
+            errors.push(`${field.label} needs at least ${field.minLength} characters.`);
+        }
+    }
+    return errors.concat(game.quickSetup.check?.(values) || []);
+}
+
+export function buildSetup(game, answers, context) {
+    const values = {};
+    for (const field of game.quickSetup.fields) {
+        values[field.id] = effective(field, answers) || (field.generate ? context.newPassword() : '');
+    }
+    return { logPath: '', writes: [], apiPort: '', apiPass: '', ...game.quickSetup.build(values, context) };
+}
