@@ -36,9 +36,13 @@ export function validate(game, answers) {
         if (/["\r\n]/.test(value)) {
             errors.push(`${field.label} cannot contain a quote mark or a line break.`);
         }
+        // Windows would read the quote that follows as part of the value.
+        if (value.endsWith('\\')) {
+            errors.push(`${field.label} cannot end in a backslash.`);
+        }
         if (field.min !== undefined && value) {
             const number = Number(value);
-            if (!Number.isInteger(number) || number < field.min || number > field.max) {
+            if (!/^\d+$/.test(value) || number < field.min || number > field.max) {
                 errors.push(`${field.label} must be a whole number between ${field.min} and ${field.max}.`);
             }
         }

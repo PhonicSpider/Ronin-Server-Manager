@@ -402,9 +402,7 @@ async function syncActiveServers(isRescan = false) {
                 ...server,
                 workingDir: server.workingDir || path.dirname(server.path),
                 // server.properties is what a Minecraft server really uses.
-                ports: server.type === 'minecraft' && quickSetup.portsFromProperties(server.workingDir || path.dirname(server.path)).length
-                    ? quickSetup.portsFromProperties(server.workingDir || path.dirname(server.path))
-                    : [...Object.values(server.firewallPorts || {}).map(entry => entry.port), server.apiPort].filter(Boolean),
+                ports: quickSetup.matchPorts(server, server.type === 'minecraft' ? quickSetup.portsFromProperties(server.workingDir || path.dirname(server.path)) : []),
             })),
             processes: lists.flat().filter(found => found.pid > 0 && !claimed.has(found.pid)),
             services: (serviceList || [])
@@ -1949,7 +1947,7 @@ ipcMain.handle('forge:get-install-root', () => {
 
 // --- INSTALL SERVER (streams forge:log / forge:phase / forge:progress) ---
 // Folders this run of RSM created, so a failed download can be tried again.
-const createdInstallFolders = new Set();
+const createdInstallFolders = new Map(); // folder -> game downloaded into it
 
 ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoot, resume }) => {
     console.log(`[RSM] forge:install -- game: ${gameSlug} | name: "${serverName}" | root: ${installRoot}`);
@@ -1971,10 +1969,12 @@ ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoo
         if (!game.forge || !game.forge.appId || game.forge.autoInstall === false) throw new Error(`${game.meta.displayName} does not support auto-install.`);
 
         send('forge:phase', 'validate');
-        if (!quickSetup.canInstallInto(installDir, resume, createdInstallFolders)) {
+        const clash = quickSetup.installClash(serverName, installDir, managedServers);
+        if (clash) throw new Error(clash);
+        if (!quickSetup.canInstallInto(installDir, resume, createdInstallFolders, gameSlug)) {
             throw new Error(`Install folder already exists and is not empty: ${installDir}`);
         }
-        createdInstallFolders.add(installDir);
+        createdInstallFolders.set(installDir, gameSlug);
         configFileGuard.trustDirectory(installDir);
         send('forge:log', `[RSM] Installing ${game.meta.displayName} to ${installDir}`);
 
@@ -2132,6 +2132,7 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
             args: setup.args, apiPort: setup.apiPort, apiPass: setup.apiPass, logPath: setup.logPath,
             firewallPorts: ports,
         });
+        createdInstallFolders.delete(installDir);
 
         // A refused firewall step does not undo the setup.
         const rules = ports.map(def => ({ id: def.id, label: def.label, port: def.default, tcp: def.tcp, udp: def.udp }));

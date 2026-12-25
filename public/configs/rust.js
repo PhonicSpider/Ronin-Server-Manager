@@ -104,7 +104,8 @@ export const rust = {
             // server.cfg runs after the start-up line, so a name or player limit
             // already in it has to change too.
             let updated = cfg;
-            for (const [key, value] of [['server.hostname', `"${name}"`], ['server.maxplayers', players]]) {
+            for (const [key, value] of [['server.hostname', `"${name}"`], ['server.maxplayers', players],
+                ['server.port', ports.game], ['server.queryport', ports.query], ['rcon.port', ports.rcon]]) {
                 updated = updated.replace(cfgLine(key), (_all, start) => start + value);
             }
             return {

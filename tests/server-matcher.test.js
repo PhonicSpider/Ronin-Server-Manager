@@ -121,3 +121,28 @@ test('a Java program holding none of the server ports is left alone', () => {
     const result = matchServers({ servers: [javaServer(1)], processes: [javaProcess(71)] });
     assert.deepStrictEqual(result.matches, []);
 });
+
+const shared = (number, port) => ({
+    id: `s${number}`, path: 'C:\\SE\\SE.exe', workingDir: `C:\\Data\\W${number}`,
+    args: `-console -path "C:\\Data\\W${number}"`, ports: [port],
+});
+const sharedProcess = (pid, folder) => ({ pid, name: 'se.exe', commandLine: `"C:\\SE\\SE.exe" -console -path "C:\\Data\\${folder}"` });
+
+test('the instance folder counts for more than a port when servers share one program', () => {
+    // The port listed for server 2 is really held by server 1.
+    const result = matchServers({ servers: [shared(1, 9001), shared(2, 9002)], processes: [sharedProcess(11, 'W1'), sharedProcess(22, 'W2')], listening: [{ pid: 11, port: 9002 }] });
+    assert.deepStrictEqual(ids(result), { s1: 11, s2: 22 });
+});
+
+test('a program running another instance is not linked, even when it is the only one', () => {
+    const result = matchServers({ servers: [shared(1, 9001)], processes: [sharedProcess(33, 'Third')], listening: [{ pid: 33, port: 9001 }] });
+    assert.deepStrictEqual(result.matches, []);
+});
+
+test('a service started without arguments still matches by its name', () => {
+    const result = matchServers({
+        servers: [shared(1, 9001)], processes: [{ pid: 44, name: 'se.exe', commandLine: '"C:\\SE\\SE.exe"' }],
+        services: [{ serviceName: 'W1', pathName: 'C:\\SE\\SE.exe', pid: 44 }],
+    });
+    assert.deepStrictEqual(ids(result), { s1: 44 });
+});

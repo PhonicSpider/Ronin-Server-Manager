@@ -100,6 +100,26 @@ function folderOwner(folder, servers) {
     return servers.find(server => server.workingDir && key(server.workingDir) === key(folder))?.name || null;
 }
 
+// Why a new server cannot be downloaded under this name or folder, or null.
+// Asked before the download, which would otherwise write over a live server.
+function installClash(name, installDir, servers) {
+    const wanted = String(name || '').trim().toLowerCase();
+    if (servers.some(server => String(server.name).toLowerCase() === wanted)) {
+        return `A server named "${name}" already exists. Pick another name.`;
+    }
+    const owner = folderOwner(installDir, servers);
+    return owner ? `"${owner}" already uses this folder. Pick another name.` : null;
+}
+
+// The ports that say which program is this server. Java and script servers are
+// run by a shared program, so the leftover API port in the list proves nothing.
+function matchPorts(server, propertyPorts) {
+    if (server.type === 'minecraft' && propertyPorts.length) return propertyPorts;
+    const shared = /(\.(jar|bat|cmd|ps1)|\\javaw?\.exe)$/i.test(server.path || '');
+    const listed = Object.values(server.firewallPorts || {}).map(entry => entry.port);
+    return [...listed, shared ? null : server.apiPort].filter(Boolean);
+}
+
 // The ports a Minecraft server holds, which tell several of them apart.
 function portsFromProperties(folder) {
     const file = path.join(folder, 'server.properties');
@@ -110,9 +130,9 @@ function portsFromProperties(folder) {
 
 // An install folder must be new or empty, unless this run of RSM created it and
 // the user is trying a failed download again.
-function canInstallInto(installDir, resume, createdFolders) {
+function canInstallInto(installDir, resume, createdFolders, gameSlug) {
     if (!fs.existsSync(installDir) || fs.readdirSync(installDir).length === 0) return true;
-    return Boolean(resume) && createdFolders.has(installDir);
+    return Boolean(resume) && createdFolders.has(installDir) && createdFolders.get(installDir) === gameSlug;
 }
 
-module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner };
+module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts };

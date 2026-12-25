@@ -63,11 +63,11 @@ test('a name already in use gets a number', () => {
 
 test('a download can be resumed only into a folder this run created', () => {
     const dir = tempDir();
-    const created = new Set();
+    const created = new Map();
     assert.strictEqual(service.canInstallInto(dir, false, created), true);
     fs.writeFileSync(path.join(dir, 'half.bin'), '');
     assert.strictEqual(service.canInstallInto(dir, true, created), false);
-    created.add(dir);
+    created.set(dir, undefined);
     assert.strictEqual(service.canInstallInto(dir, true, created), true);
     assert.strictEqual(service.canInstallInto(dir, false, created), false);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -91,4 +91,27 @@ test('a folder that already belongs to a server is not set up a second time', ()
     const servers = [{ name: 'One', workingDir: 'C:\\S\\Rust' }];
     assert.strictEqual(service.folderOwner('c:/s/rust/', servers), 'One');
     assert.strictEqual(service.folderOwner('C:\\S\\Rust2', servers), null);
+});
+
+test('a download cannot be resumed into the folder of another game', () => {
+    const dir = tempDir();
+    fs.writeFileSync(path.join(dir, 'half.bin'), '');
+    const created = new Map([[dir, 'valheim']]);
+    assert.strictEqual(service.canInstallInto(dir, true, created, 'valheim'), true);
+    assert.strictEqual(service.canInstallInto(dir, true, created, 'rust'), false);
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('an install is refused before the download for a taken name or folder', () => {
+    const servers = [{ name: 'Test', workingDir: 'C:\\S\\Test' }];
+    assert.match(service.installClash('test', 'C:\\S\\New', servers), /already exists/);
+    assert.match(service.installClash('Other', 'C:\\S\\Test', servers), /already uses this folder/);
+    assert.strictEqual(service.installClash('Other', 'C:\\S\\Other', servers), null);
+});
+
+test('only ports a program really holds identify it', () => {
+    const java = { type: 'minecraft', path: 'C:\\j\\java.exe', apiPort: '8080', firewallPorts: {} };
+    assert.deepStrictEqual(service.matchPorts(java, []), []);
+    assert.deepStrictEqual(service.matchPorts(java, [25570]), [25570]);
+    assert.deepStrictEqual(service.matchPorts({ type: 'rust', path: 'C:\\r\\RustDedicated.exe', apiPort: '28016', firewallPorts: { game: { port: 28015 } } }, []), [28015, '28016']);
 });

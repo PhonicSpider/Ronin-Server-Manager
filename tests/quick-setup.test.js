@@ -111,3 +111,17 @@ test('every port a second server would clash on is its own', async () => {
     const pal = buildSetup(games.palworld, {}, context('palworld', { ports: { game: 8221, query: 27025, restapi: 8222, rcon: 25585 } }));
     assert.strictEqual(pal.args, 'EpicApp=PalServer -port=8221 -queryport=27025 -RCONPort=25585');
 });
+
+test('a name ending in a backslash and odd player numbers are refused', async () => {
+    const { validate, games } = await setup();
+    assert.match(validate(games.valheim, { name: 'Base\\' }).join(' '), /backslash/);
+    for (const players of ['1e1', '0x10', '8.0']) assert.match(validate(games.rust, { players }).join(' '), /whole number/, players);
+});
+
+test('an existing Rust server.cfg gets the chosen ports, so it cannot override them', async () => {
+    const { buildSetup, games } = await setup();
+    const cfg = 'server.\\cfg';
+    const key = games.rust.quickSetup.files[0];
+    const built = buildSetup(games.rust, {}, context('rust', { ports: { game: 28025, query: 28027, rcon: 28026, app: 28092 }, files: { [key]: 'server.port 28015\r\nserver.queryport 28017\r\nrcon.port 28016\r\ndecay.scale 0\r\n' } }));
+    assert.strictEqual(built.writes[0].content, 'server.port 28025\r\nserver.queryport 28027\r\nrcon.port 28026\r\ndecay.scale 0\r\n');
+});

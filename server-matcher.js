@@ -74,6 +74,13 @@ function score(server, processInfo, services, listening) {
     // java.exe, cmd.exe and powershell.exe run all sorts of things.
     if (wrapped && total === 0) return null;
 
+    // Servers sharing one program differ by the instance folder they were given.
+    const ownFolder = slashes(server.workingDir) !== slashes(path.win32.dirname(server.path || ''));
+    const inFolder = commandLineNamesFolder(processInfo.commandLine, server.workingDir);
+    if (namesProgram && ownFolder && inFolder) total += SCORE_FOLDER;
+    // Started with arguments that leave this server's folder out: another instance.
+    if (!serviceName && tokens.length > 1 && !inFolder && commandLineNamesFolder(server.args, server.workingDir)) return null;
+
     // Launch arguments separate servers that share one folder.
     const present = new Set(tokens.map(token => token.toLowerCase()));
     for (const argument of splitArguments(server.args)) {
