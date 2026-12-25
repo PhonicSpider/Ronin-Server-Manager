@@ -2084,6 +2084,7 @@ async function quickSetupGame (gameSlug) {
 function quickSetupContext (game, installDir, extra) {
     return {
         installDir, ...quickSetup.readFolder(installDir, game.quickSetup), newPassword: quickSetup.newPassword,
+        newKey: quickSetup.newKey, hashPassword: quickSetup.hashPassword,
         memoryGB: Math.floor(os.totalmem() / 2 ** 30), ...extra,
     };
 }
@@ -2118,7 +2119,8 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
         if (owner) return { success: false, error: `"${owner}" already uses this folder. Each server needs a folder of its own.` };
         let exePath;
         if (game.quickSetup.exe === 'java') {
-            exePath = chosenExe && fs.existsSync(chosenExe) ? chosenExe : quickSetup.findJava();
+            // The wizard's program box may hold server.jar: only a Java program counts.
+            exePath = /[\\/]javaw?\.exe$/i.test(chosenExe || '') && fs.existsSync(chosenExe) ? chosenExe : quickSetup.findJava();
             if (!exePath) return { success: false, error: 'Java is not installed. Install it from adoptium.net, then try again.' };
         } else {
             exePath = path.join(installDir, game.forge.relExe);

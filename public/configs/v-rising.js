@@ -100,6 +100,10 @@ export const vRising = {
             const current = parseJson(vRisingSettings(context).content);
             return { name: current.Name, password: current.Password, players: current.MaxConnectedUsers };
         },
+        ports(context) {
+            const current = parseJson(vRisingSettings(context).content);
+            return { game: current.Port, query: current.QueryPort, rcon: current.Rcon?.Port };
+        },
         build({ name, password, players }, context) {
             const { installDir, ports, newPassword } = context;
             const { data, relPath, content } = vRisingSettings(context);

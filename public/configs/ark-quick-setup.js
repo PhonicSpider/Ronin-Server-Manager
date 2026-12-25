@@ -26,6 +26,15 @@ export function arkQuickSetup({ title, maps, players, start }) {
                 map: maps.map(([id]) => id).find(id => saves.includes(id)) ?? null,
             };
         },
+        ports({ files }) {
+            const content = files[INI] || '';
+            const game = Number(readIni(content, 'SessionSettings', 'Port')) || undefined;
+            return {
+                game, peer: game && game + 1,
+                query: Number(readIni(content, 'SessionSettings', 'QueryPort')) || undefined,
+                rcon: Number(readIni(content, 'ServerSettings', 'RCONPort')) || undefined,
+            };
+        },
         build({ name, password, players: count, map }, { installDir, ports, files, newPassword }) {
             const existing = files[INI] || '';
             const admin = readIni(existing, 'ServerSettings', 'ServerAdminPassword') || newPassword();

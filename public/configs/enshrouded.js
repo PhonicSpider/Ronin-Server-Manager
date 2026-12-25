@@ -68,6 +68,11 @@ export const enshrouded = {
                 players: current.slotCount,
             };
         },
+        ports({ files }) {
+            let current = {};
+            try { current = JSON.parse(String(files['enshrouded_server.json'] || '{}').replace(/^\uFEFF/, '')); } catch {}
+            return { query: current.queryPort };
+        },
         build({ name, password, players }, { installDir, ports, files, newPassword }) {
             let admin = '';
             const rights = (canKickBan) => ({

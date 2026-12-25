@@ -96,6 +96,9 @@ export const conanExiles = {
                 map: saves.includes('dlc_siptah.db') && !saves.some(name => /^game(_\d+)?\.db$/.test(name)) ? 'siptah' : null,
             };
         },
+        ports({ files }) {
+            return { rcon: Number(readIni(files['ConanSandbox\\Saved\\Config\\WindowsServer\\Game.ini'] || '', 'RconPlugin', 'RconPort')) || undefined };
+        },
         build({ name, password, players, map }, { installDir, ports, files, newPassword }) {
             const [engine, game, settings] = this.files.map(relPath => files[relPath] || '');
             const admin = readIni(settings, 'ServerSettings', 'AdminPassword') || newPassword();

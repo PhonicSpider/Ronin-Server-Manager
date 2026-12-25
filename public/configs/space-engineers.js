@@ -1,3 +1,19 @@
+import { readXmlTag, setXmlTag } from './config-writers.js';
+
+// The smallest settings file the server builds a world from.
+const SE_CONFIG = `<?xml version="1.0"?>
+<MyConfigDedicated xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <SessionSettings>
+    <GameMode>Survival</GameMode>
+    <OnlineMode>PUBLIC</OnlineMode>
+    <MaxPlayers>8</MaxPlayers>
+  </SessionSettings>
+  <LoadWorld />
+  <IP>0.0.0.0</IP>
+  <IgnoreLastSession>false</IgnoreLastSession>
+</MyConfigDedicated>
+`;
+
 export const spaceEngineers = {
     meta: {
         displayName: 'Space Engineers',
@@ -79,6 +95,55 @@ export const spaceEngineers = {
         { label: 'Floating Objects', command: 'floating' },
         { label: 'Commands',         command: 'help' },
     ],
+    quickSetup: {
+        // An existing server has its own instance folder, often run as a Windows service.
+        installOnly: true,
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Space Engineers Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '8', min: 1, max: 64 },
+            {
+                id: 'world', label: 'Starting world', type: 'select', default: 'Star System',
+                options: ['Star System', 'Earth Planet', 'Mars Planet', 'Alien Planet', 'Moon Base', 'Red Ship', 'Empty World']
+                    .map(value => ({ value, label: value })),
+            },
+        ],
+        files: ['Instance\\SpaceEngineers-Dedicated.cfg'],
+        build({ name, password, players, world }, { installDir, ports, files, newKey, hashPassword }) {
+            const relPath = 'Instance\\SpaceEngineers-Dedicated.cfg';
+            const existing = files[relPath] || SE_CONFIG;
+            const key = readXmlTag(existing, 'RemoteSecurityKey') || newKey();
+            const join = password ? hashPassword(password) : { salt: '', hash: '' };
+            const content = Object.entries({
+                ServerName: name,
+                WorldName: name.replace(/[\\/:*?"<>|]/g, ' '),
+                PremadeCheckpointPath: `${installDir}\\Content\\CustomWorlds\\${world}`,
+                MaxPlayers: players,
+                ServerPort: ports.game,
+                SteamPort: ports.steam,
+                RemoteApiEnabled: 'true',
+                RemoteApiPort: ports.api,
+                RemoteSecurityKey: key,
+                ServerPasswordSalt: join.salt,
+                ServerPasswordHash: join.hash,
+            }).reduce((xml, [tag, value]) => setXmlTag(xml, tag, value), existing);
+            return {
+                args: `-path "${installDir}\\Instance" -console`,
+                workingDir: `${installDir}\\Instance`,
+                apiPort: String(ports.api),
+                apiPass: key,
+                logPath: `${installDir}\\Instance`,
+                writes: [{ relPath, content }],
+            };
+        },
+        readyText: /Game ready/,
+        adminPassword: false,
+        joinHelp: (address, port, password) => [
+            'Start Space Engineers and choose Join Game.',
+            `Choose Direct Connect and enter ${address}:${port}.`,
+            ...(password ? [`Type the password ${password} when asked.`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir, exePath }) {
         const content = fileContentsMap['SpaceEngineers-Dedicated.cfg'] || '';
         function parseTag(tag) {

@@ -235,3 +235,83 @@ test('games whose existing folders keep their saves elsewhere are set up on down
         assert.strictEqual(games[slug].quickSetup.installOnly, true, slug);
     }
 });
+
+const MC = { lists: { '.': ['server.jar', 'eula.txt'] }, fresh: false };
+
+test('minecraft: nothing is set up until the licence box is ticked', async () => {
+    const { validate, currentValues, games } = await setup();
+    const game = games.minecraft;
+    assert.match(validate(game, { name: 'Blocks' }).join(), /EULA/);
+    assert.strictEqual(currentValues(game, context(game, MC)).eula, '');
+    const accepted = context(game, { ...MC, files: { 'eula.txt': '#x\r\neula=true\r\n' } });
+    assert.strictEqual(currentValues(game, accepted).eula, 'yes');
+});
+
+test('minecraft: settings, licence and start line', async () => {
+    const before = '#Minecraft\r\nlevel-name=world\r\nmotd=old\r\nwhite-list=true\r\n';
+    const built = await build('minecraft', { name: 'Block Night', players: '8', eula: 'yes' }, { ...MC, files: { 'server.properties': before, 'eula.txt': 'eula=false\r\n' } });
+    const written = Object.fromEntries(built.writes.map(write => [write.relPath, write.content]));
+    assert.strictEqual(written['eula.txt'], 'eula=true\r\n');
+    const { readLine } = await load('config-writers.js');
+    for (const [key, value] of Object.entries({
+        'level-name': 'world', motd: 'Block Night', 'white-list': 'true', 'max-players': '8', 'server-port': '25665',
+        'query.port': '25665', 'enable-rcon': 'true', 'rcon.port': '25675', 'rcon.password': 'Gen1234567890abc',
+    })) assert.strictEqual(readLine(written['server.properties'], key), value, key);
+    assert.strictEqual(built.args, '-Xmx4G -Xms2G -jar server.jar nogui');
+    assert.strictEqual(built.apiPort, '25675');
+});
+
+test('minecraft: the server file is found under another name, or asked for', async () => {
+    const other = await build('minecraft', { eula: 'yes' }, { lists: { '.': ['paper-1.21.jar'] } });
+    assert.match(other.args, /-jar "paper-1\.21\.jar" nogui$/);
+    await assert.rejects(build('minecraft', { eula: 'yes' }, { lists: { '.': [] } }), /server\.jar/);
+});
+
+test('terraria: a new world is created inside the server folder', async () => {
+    const { readLine } = await load('config-writers.js');
+    const built = await build('terraria', { name: 'Sky Night', password: 'pw1', players: '6', size: '2' });
+    const text = built.writes[0].content;
+    for (const [key, value] of Object.entries({
+        worldname: 'Sky Night', password: 'pw1', maxplayers: '6', port: '7877', autocreate: '2',
+        world: `${DIR}\\Worlds\\RSMWorld.wld`, worldpath: `${DIR}\\Worlds`,
+    })) assert.strictEqual(readLine(text, key), value, key);
+    assert.strictEqual(built.args, '-config serverconfig.txt -port 7877 -players 6');
+});
+
+test('terraria: an existing world stays', async () => {
+    const before = 'world=D:\\Worlds\\ours.wld\r\n';
+    const built = await build('terraria', {}, { fresh: false, files: { 'serverconfig.txt': before } });
+    assert.ok(built.writes[0].content.startsWith(before));
+    assert.ok(!built.writes[0].content.includes('autocreate'));
+});
+
+test('space engineers: its own instance, ports, remote key and hashed password', async () => {
+    const { readXmlTag } = await load('config-writers.js');
+    const extra = { newKey: () => 'a2V5a2V5a2V5a2V5a2V5aw==', hashPassword: word => ({ salt: 'SALT', hash: `HASH-${word}` }) };
+    const built = await build('space-engineers', { name: 'Orbit Night', password: 'pw1', players: '8', world: 'Star System' }, extra);
+    assert.strictEqual(built.writes[0].relPath, 'Instance\\SpaceEngineers-Dedicated.cfg');
+    const xml = built.writes[0].content;
+    for (const [tag, value] of Object.entries({
+        ServerName: 'Orbit Night', WorldName: 'Orbit Night', PremadeCheckpointPath: `${DIR}\\Content\\CustomWorlds\\Star System`,
+        ServerPort: '27116', SteamPort: '8866', RemoteApiEnabled: 'true', RemoteApiPort: '8180',
+        RemoteSecurityKey: 'a2V5a2V5a2V5a2V5a2V5aw==', ServerPasswordSalt: 'SALT', ServerPasswordHash: 'HASH-pw1', MaxPlayers: '8',
+    })) assert.strictEqual(readXmlTag(xml, tag), value, tag);
+    assert.match(xml, /<SessionSettings>[\s\S]*<MaxPlayers>8<\/MaxPlayers>[\s\S]*<\/SessionSettings>/);
+    assert.strictEqual(built.args, `-path "${DIR}\\Instance" -console`);
+    assert.strictEqual(built.workingDir, `${DIR}\\Instance`);
+    assert.strictEqual(built.apiPort, '8180');
+    assert.strictEqual(built.apiPass, extra.newKey());
+});
+
+test('ports a settings file already uses are offered to be kept', async () => {
+    const { games } = await setup();
+    const kept = (slug, files) => games[slug].quickSetup.ports({ files, lists: {}, fresh: false });
+    assert.deepStrictEqual(kept('7-days-to-die', { 'serverconfig.xml': '<S>\n<property name="ServerPort" value="27000"/>\n<property name="TelnetPort" value="9000"/>\n</S>' }),
+        { game: 27000, steam1: 27001, steam2: 27002, crossplay: 27003, telnet: 9000 });
+    assert.strictEqual(kept('enshrouded', { 'enshrouded_server.json': '{"queryPort":15640}' }).query, 15640);
+    assert.strictEqual(kept('minecraft', { 'server.properties': 'server-port=25570\nrcon.port=25580\n' }).game, 25570);
+    assert.strictEqual(kept('terraria', { 'serverconfig.txt': 'port=7999\n' }).game, 7999);
+    assert.strictEqual(kept('conan-exiles', { 'ConanSandbox\\Saved\\Config\\WindowsServer\\Game.ini': '[RconPlugin]\nRconPort=30000\n' }).rcon, 30000);
+    assert.strictEqual(kept('ark', { [ARK_INI]: '[ServerSettings]\nRCONPort=27050\n' }).rcon, 27050);
+    assert.strictEqual(kept('v-rising', { [V_SHIPPED]: '{"Port":9000,"QueryPort":9001}' }).game, 9000);
+});

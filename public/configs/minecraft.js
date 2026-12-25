@@ -1,3 +1,5 @@
+import { readLine, setLine } from './config-writers.js';
+
 export const minecraft = {
     meta: {
         displayName: 'Minecraft',
@@ -55,6 +57,63 @@ export const minecraft = {
         { label: 'Set Day',       command: 'time set day' },
         { label: 'Clear Weather', command: 'weather clear' },
     ],
+    quickSetup: {
+        exe: 'java',
+        fields: [
+            { id: 'name', label: 'Server message (shown in the server list)', default: 'My Minecraft Server' },
+            { id: 'players', label: 'Max players', default: '20', min: 1, max: 100 },
+            {
+                id: 'eula', label: 'I accept the Minecraft licence (EULA)', type: 'checkbox',
+                required: 'Tick the box to accept the Minecraft licence (EULA) to continue.',
+                link: { page: 'eula', text: 'Read the licence' },
+                note: 'Needs Java, free from adoptium.net.',
+            },
+        ],
+        files: ['server.properties', 'eula.txt'],
+        lists: ['.'],
+        read({ files }) {
+            const properties = files['server.properties'] || '';
+            return {
+                name: readLine(properties, 'motd'),
+                players: readLine(properties, 'max-players'),
+                eula: readLine(files['eula.txt'] || '', 'eula') === 'true' ? 'yes' : '',
+            };
+        },
+        ports({ files }) {
+            const properties = files['server.properties'] || '';
+            return { game: Number(readLine(properties, 'server-port')), rcon: Number(readLine(properties, 'rcon.port')) };
+        },
+        build({ name, players }, { installDir, ports, files, lists, memoryGB, newPassword }) {
+            const jars = (lists['.'] || []).filter(file => /\.jar$/i.test(file));
+            const jar = jars.find(file => file.toLowerCase() === 'server.jar') || (jars.length === 1 ? jars[0] : null);
+            if (!jar) throw new Error('Put the server file, server.jar from minecraft.net, in this folder first.');
+            const existing = files['server.properties'] || '';
+            const rcon = readLine(existing, 'rcon.password') || newPassword();
+            const properties = Object.entries({
+                motd: name, 'max-players': players, 'server-port': ports.game, 'query.port': ports.game,
+                'enable-rcon': 'true', 'rcon.port': ports.rcon, 'rcon.password': rcon,
+            }).reduce((text, [key, value]) => setLine(text, key, value), existing);
+            // A quarter of the PC's memory, from 2 to 4 GB.
+            const most = Math.min(4, Math.max(2, Math.floor(memoryGB / 4)));
+            return {
+                args: `-Xmx${most}G -Xms2G -jar ${jar === 'server.jar' ? jar : `"${jar}"`} nogui`,
+                apiPort: String(ports.rcon),
+                apiPass: rcon,
+                logPath: `${installDir}\\logs\\latest.log`,
+                writes: [
+                    { relPath: 'server.properties', content: properties },
+                    { relPath: 'eula.txt', content: setLine(files['eula.txt'] || '', 'eula', 'true') },
+                ],
+            };
+        },
+        readyText: /Done \([0-9.,]+s\)!/,
+        adminPassword: false,
+        joinHelp: (address, port) => [
+            'Start Minecraft, choose Multiplayer, then Add Server.',
+            `Enter ${address}:${port} as the server address.`,
+            'To make yourself an admin, type op followed by your player name in the console here.',
+        ],
+    },
     parseForRsm(fileContentsMap, { exePath }) {
         const content = fileContentsMap['server.properties'] || '';
         function parseProp(key) {

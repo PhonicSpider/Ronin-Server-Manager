@@ -167,4 +167,11 @@ function canInstallInto(installDir, resume, createdFolders, gameSlug) {
     return Boolean(resume) && createdFolders.has(installDir) && createdFolders.get(installDir) === gameSlug;
 }
 
-module.exports = { newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts, findJava };
+// Space Engineers keeps its join password as PBKDF2-SHA1, 10000 rounds.
+function hashPassword(password, salt = crypto.randomBytes(16)) {
+    return { salt: salt.toString('base64'), hash: crypto.pbkdf2Sync(password, salt, 10000, 20, 'sha1').toString('base64') };
+}
+
+const newKey = () => crypto.randomBytes(16).toString('base64');
+
+module.exports = { hashPassword, newKey, newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts, findJava };

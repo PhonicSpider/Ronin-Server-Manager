@@ -140,3 +140,10 @@ test('a settings file saved as UTF-16 is read as text', () => {
     assert.strictEqual(service.readFolder(root, { files: ['a.ini'] }).files['a.ini'], '[A]\r\nB=ü\r\n');
     fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('a password is stored the way Space Engineers checks it', () => {
+    const salt = Buffer.from([...Array(16).keys()]);
+    assert.deepStrictEqual(service.hashPassword('friends1', salt), { salt: salt.toString('base64'), hash: '9wcJW8Gqd+vCvotIcCPjQBDFjN0=' });
+    assert.notStrictEqual(service.hashPassword('friends1').salt, service.hashPassword('friends1').salt);
+    assert.strictEqual(Buffer.from(service.newKey(), 'base64').length, 16);
+});

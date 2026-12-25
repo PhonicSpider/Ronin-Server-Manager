@@ -1,3 +1,5 @@
+import { readLine, setLine } from './config-writers.js';
+
 export const terraria = {
     meta: {
         displayName: 'Terraria',
@@ -52,6 +54,48 @@ export const terraria = {
         { label: 'List Players', command: 'playing' },
         { label: 'Save World',   command: 'save' },
     ],
+    quickSetup: {
+        fields: [
+            { id: 'name', label: 'World name', default: 'My Terraria World' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '8', min: 1, max: 255 },
+            {
+                id: 'size', label: 'World size (for a new world)', type: 'select', default: '2',
+                options: [{ value: '1', label: 'Small' }, { value: '2', label: 'Medium' }, { value: '3', label: 'Large' }],
+            },
+        ],
+        files: ['serverconfig.txt'],
+        read({ files }) {
+            const text = files['serverconfig.txt'] || '';
+            return {
+                name: readLine(text, 'worldname'), password: readLine(text, 'password'),
+                players: readLine(text, 'maxplayers'), size: readLine(text, 'autocreate'),
+            };
+        },
+        ports({ files }) {
+            return { game: Number(readLine(files['serverconfig.txt'] || '', 'port')) };
+        },
+        build({ name, password, players, size }, { installDir, ports, files }) {
+            const existing = files['serverconfig.txt'] || '';
+            // A world that is already chosen is never replaced.
+            const world = readLine(existing, 'world') ? {} : {
+                worldpath: `${installDir}\\Worlds`, world: `${installDir}\\Worlds\\RSMWorld.wld`, autocreate: size, worldname: name,
+            };
+            const content = Object.entries({ ...world, password, maxplayers: players, port: ports.game })
+                .reduce((text, [key, value]) => setLine(text, key, value), existing);
+            return {
+                args: `-config serverconfig.txt -port ${ports.game} -players ${players}`,
+                logPath: '',
+                writes: [{ relPath: 'serverconfig.txt', content }],
+            };
+        },
+        readyText: /Server started/,
+        joinHelp: (address, port, password) => [
+            'Start Terraria, choose Multiplayer, then Join via IP.',
+            `Pick your character, enter ${address} and then port ${port}.`,
+            ...(password ? [`Type the password ${password} when asked.`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap) {
         const content = fileContentsMap['serverconfig.txt'] || '';
         function parseProp(key) {

@@ -97,6 +97,11 @@ export const sevenDaysToDie = {
                 world: !world || listed ? world : 'keep',
             };
         },
+        ports({ files }) {
+            const content = files['serverconfig.xml'] || '';
+            const game = Number(readXmlProperty(content, 'ServerPort')) || 26900;
+            return { game, steam1: game + 1, steam2: game + 2, crossplay: game + 3, telnet: Number(readXmlProperty(content, 'TelnetPort')) || 8081 };
+        },
         build({ name, password, players, world }, { installDir, ports, files, fresh, newPassword }) {
             const existing = files['serverconfig.xml'] || '<?xml version="1.0"?>\n<ServerSettings>\n</ServerSettings>\n';
             const telnet = readXmlProperty(existing, 'TelnetPassword') || newPassword();
