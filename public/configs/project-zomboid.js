@@ -1,5 +1,7 @@
 // Project Zomboid stores its config in %USERPROFILE%\Zomboid\Server\ after first run.
 // All essential settings are passed as launch arguments.
+import { readLine, setLine } from './config-writers.js';
+
 export const projectZomboid = {
     meta: {
         displayName: 'Project Zomboid',
@@ -66,4 +68,40 @@ export const projectZomboid = {
         { label: 'List Players', command: 'players' },
         { label: 'Save',         command: 'save' },
     ],
+    quickSetup: {
+        // An existing server keeps its saves in the Windows profile: leave it be.
+        installOnly: true,
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Zomboid Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '16', min: 1, max: 100 },
+        ],
+        files: ['Zomboid\\Server\\rsmserver.ini'],
+        build({ name, password, players }, { installDir, ports, files, memoryGB, newPassword }) {
+            const relPath = 'Zomboid\\Server\\rsmserver.ini';
+            const existing = files[relPath] || '';
+            const admin = readLine(existing, 'RCONPassword') || newPassword();
+            const content = Object.entries({
+                PublicName: name, Password: password, MaxPlayers: players, Open: 'true',
+                DefaultPort: ports.game, UDPPort: ports.second, RCONPort: ports.rcon, RCONPassword: admin,
+            }).reduce((ini, [key, value]) => setLine(ini, key, value), existing);
+            // Java gets a share of the PC's memory, from 2 to 8 GB.
+            const memory = Math.min(8, Math.max(2, Math.floor(memoryGB * 0.4)));
+            return {
+                args: `-Djava.awt.headless=true -Dzomboid.steam=1 -Dzomboid.znetlog=1 -XX:+UseZGC -XX:-CreateCoredumpOnCrash -XX:-OmitStackTraceInFastThrow -Xms2g -Xmx${memory}g -Djava.library.path=natives/ -cp java/;java/projectzomboid.jar zombie.network.GameServer -cachedir="${installDir}\\Zomboid" -servername rsmserver -adminpassword ${admin} -port ${ports.game} -udpport ${ports.second}`,
+                apiPort: String(ports.rcon),
+                apiPass: admin,
+                logPath: '',
+                writes: [{ relPath, content }],
+            };
+        },
+        readyText: /SERVER STARTED/,
+        adminPassword: true,
+        joinHelp: (address, port, password) => [
+            'Start Project Zomboid, choose Join, then add the server.',
+            `Enter ${address} and port ${port}. Pick any user name and password for your character.`,
+            ...(password ? [`Type the server password ${password}.`] : []),
+            'To be admin, join as user admin with the admin password.',
+        ],
+    },
 };

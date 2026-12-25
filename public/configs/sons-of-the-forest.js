@@ -1,4 +1,6 @@
 // Sons of the Forest uses only launch arguments -- no config file in the install folder.
+import { setJson } from './config-writers.js';
+
 export const sonsOfTheForest = {
     meta: {
         displayName: 'Sons of the Forest',
@@ -46,6 +48,39 @@ export const sonsOfTheForest = {
         { id: 'blob', label: 'Blob Sync', default: 9700, tcp: false, udp: true, description: 'Save sync (UDP)' },
     ],
     quickActions: [],
+    quickSetup: {
+        installOnly: true,
+        fields: [
+            { id: 'name', label: 'Server name', default: 'My Forest Server' },
+            { id: 'password', label: 'Join password (leave empty for none)', default: '', secret: true },
+            { id: 'players', label: 'Max players', default: '8', min: 1, max: 8 },
+        ],
+        files: ['userdata\\dedicatedserver.cfg'],
+        build({ name, password, players }, { installDir, ports, files }) {
+            const relPath = 'userdata\\dedicatedserver.cfg';
+            const content = setJson(files[relPath] || '', (json) => {
+                Object.assign(json, {
+                    IpAddress: '0.0.0.0', GamePort: ports.game, QueryPort: ports.query, BlobSyncPort: ports.blob,
+                    ServerName: name, Password: password, MaxPlayers: Number(players), SaveSlot: json.SaveSlot || 1,
+                    // Without this the server refuses to start until the router is set up.
+                    SkipNetworkAccessibilityTest: true,
+                });
+            });
+            return {
+                args: `-userdatapath "${installDir}\\userdata" -enablegameanalytics false -logFile "logs\\sons_of_the_forest.log"`,
+                apiPort: '',
+                apiPass: '',
+                logPath: `${installDir}\\logs\\sons_of_the_forest.log`,
+                writes: [{ relPath, content }],
+            };
+        },
+        readyText: /Dedicated server loaded/,
+        joinHelp: (address, port, password) => [
+            'Start Sons of the Forest and choose Multiplayer, then Join.',
+            'Open the dedicated server list and look for your server name. Friends at home can use the LAN filter.',
+            ...(password ? [`Type the password ${password} when asked.`] : []),
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         // Matches the -logFile argument in the default arguments above.
         return { args: '', apiPort: '', apiPass: '', logPath: installDir ? `${installDir}\\logs\\sons_of_the_forest.log` : '' };

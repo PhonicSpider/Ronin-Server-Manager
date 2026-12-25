@@ -61,6 +61,24 @@ export const satisfactory = {
         { id: 'reliable', label: 'Reliable Messaging', default: 8888, tcp: true, udp: false, description: 'Required since Satisfactory 1.0 (replaces the old 15000 beacon port)' },
     ],
     quickActions: [],
+    quickSetup: {
+        installOnly: true,
+        fields: [{ id: 'name', label: 'Name shown in Server Manager', default: 'My Satisfactory Server' }],
+        build(_values, { installDir, ports }) {
+            return {
+                args: `FactoryGame -log -unattended -Port=${ports.game} -ReliablePort=${ports.reliable} -UserDir="${installDir}\\userdata"`,
+                logPath: `${installDir}\\userdata\\Saved\\Logs\\FactoryGame.log`,
+                writes: [],
+            };
+        },
+        readyText: /Server API listening/,
+        joinHelp: (address, port) => [
+            'Start Satisfactory, open Server Manager in the main menu and choose Add Server.',
+            `Enter ${address} and port ${port}, then accept the certificate.`,
+            'Claim the server: give it a name and an admin password. Do this soon, the first person to claim it owns it.',
+            'Choose Create Game, pick a start area, then join.',
+        ],
+    },
     parseForRsm(fileContentsMap, { installDir }) {
         return {
             args: '',

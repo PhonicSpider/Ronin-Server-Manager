@@ -193,3 +193,45 @@ test('enshrouded: existing roles and world settings stay', async () => {
     assert.deepStrictEqual(json.gameSettings, { a: 1 });
     assert.strictEqual(built.apiPass, 'keepme');
 });
+
+test('project zomboid: a new server keeps everything inside its own folder', async () => {
+    const { readLine } = await load('config-writers.js');
+    const built = await build('project-zomboid', { name: 'Knox Night', password: 'pw1', players: '12' });
+    assert.strictEqual(built.writes[0].relPath, 'Zomboid\\Server\\rsmserver.ini');
+    const ini = built.writes[0].content;
+    for (const [key, value] of Object.entries({
+        PublicName: 'Knox Night', Password: 'pw1', MaxPlayers: '12', DefaultPort: '16361', UDPPort: '16362',
+        RCONPort: '27115', RCONPassword: 'Gen1234567890abc', Open: 'true',
+    })) assert.strictEqual(readLine(ini, key), value, key);
+    const { splitArguments } = require('../launch-command.js');
+    const args = splitArguments(built.args);
+    assert.ok(args.includes(`-cachedir=${DIR}\\Zomboid`), built.args);
+    assert.ok(args.includes('-Xmx8g'));
+    assert.deepStrictEqual(args.slice(args.indexOf('-servername'), args.indexOf('-servername') + 4), ['-servername', 'rsmserver', '-adminpassword', 'Gen1234567890abc']);
+    assert.strictEqual(built.apiPass, 'Gen1234567890abc');
+    assert.ok((await build('project-zomboid', {}, { memoryGB: 8 })).args.includes('-Xmx3g'));
+});
+
+test('sons of the forest: a new server gets its own data folder and settings', async () => {
+    const built = await build('sons-of-the-forest', { name: 'Island Night', password: 'pw1', players: '6' });
+    assert.strictEqual(built.writes[0].relPath, 'userdata\\dedicatedserver.cfg');
+    const json = JSON.parse(built.writes[0].content);
+    assert.deepStrictEqual(
+        [json.ServerName, json.Password, json.MaxPlayers, json.GamePort, json.QueryPort, json.BlobSyncPort, json.SkipNetworkAccessibilityTest],
+        ['Island Night', 'pw1', 6, 8866, 27116, 9800, true]);
+    assert.ok(built.args.includes(`-userdatapath "${DIR}\\userdata" `), built.args);
+});
+
+test('satisfactory: saves inside the server folder, the rest is done in the game', async () => {
+    const built = await build('satisfactory');
+    assert.strictEqual(built.args, `FactoryGame -log -unattended -Port=7877 -ReliablePort=8988 -UserDir="${DIR}\\userdata"`);
+    assert.strictEqual(built.logPath, `${DIR}\\userdata\\Saved\\Logs\\FactoryGame.log`);
+    assert.deepStrictEqual(built.writes, []);
+});
+
+test('games whose existing folders keep their saves elsewhere are set up on download only', async () => {
+    const { games } = await setup();
+    for (const slug of ['project-zomboid', 'sons-of-the-forest', 'satisfactory']) {
+        assert.strictEqual(games[slug].quickSetup.installOnly, true, slug);
+    }
+});
