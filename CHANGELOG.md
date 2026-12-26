@@ -1,8 +1,6 @@
 # Change log
 
-## Next release (not published yet)
-
-These are on the `master` branch. The newest download on the Releases page is still 1.10.0.
+## 1.11.0 (December 26, 2026)
 
 ### Setting up a server
 - A short form for each game writes the settings files, picks ports and passwords, and opens the firewall. Nothing to type on a command line.

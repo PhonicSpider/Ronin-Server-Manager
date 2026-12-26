@@ -1,9 +1,5 @@
 # <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">Ronin Server Manager (RSM)</p>
 
-!!! info "New features are on the way"
-    Quick setup, backups, schedules and the new web controls are not in the 1.10.0 download yet. They arrive with the next release.
-
-
 !!! abstract "The Ultimate Server Orchestrator"
     **Ronin Server Manager** is a high-performance, lightweight management suite designed for gamers who host their own dedicated servers. Built on Electron and powered by PowerShell, RSM provides a professional-grade interface for controlling, monitoring, and maintaining game servers without the overhead of heavy enterprise software.
 

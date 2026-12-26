@@ -1,9 +1,5 @@
 # Getting Started
 
-!!! info "Using version 1.10.0?"
-    Some screens and buttons below arrive with the next release, so your app may not have them yet.
-
-
 Ronin Server Manager (RSM) is a Windows program that runs game servers for you. It downloads the server, starts and stops it, shows what it is doing, and lets you change its settings. You do not need to know how to use a command prompt.
 
 You will need a Windows 10 or 11 computer that can stay on while people play, a few to many gigabytes of free disk space (it depends on the game), and an internet connection.

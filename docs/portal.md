@@ -1,9 +1,7 @@
 # Control from the web (Ronin Citadel)
 
-!!! warning "Two versions"
-    Most of this page describes the next version, which is not released yet. With the current download, **1.10.0**, follow [Connect version 1.10.0](#connect-version-1100-the-current-download) at the bottom.
-
-    1.10.0 can list, start, stop and restart servers, show CPU and RAM, run the console and manage firewall rules. It does **not** hide passwords in console text, so only give the admin role to people you trust with them.
+!!! info "Needs Server Manager 1.11.0 or newer"
+    Older versions have no box for a connection code and do not hide passwords in console text. Update first: **App Settings**, then **Check for Updates**.
 
 Ronin Citadel is a website that shows your servers and lets you start, stop and watch them from a phone or another computer. It is still being tested. RSM works fully without it.
 
@@ -62,24 +60,3 @@ An older Server Manager does not send everything, so some figures show a dash an
 | **Moderator** | Look only: servers, players and machine figures |
 | **Admin** | Also start, stop, restart, force kill, back up, auto-restart, console and commands, and firewall |
 | **Owner** | Everything, including adding machines and **Setup** |
-
-## Connect version 1.10.0 (the current download)
-
-1. **In the portal**, click **+ Add machine** and give your PC a name.
-2. Open the machine, click **Setup**, type a name for the token (for example *Home PC*) and click **Generate token**.
-3. Under the connection code, open **No box for a connection code in Server Manager? Enter these by hand**. Keep this window open: the token is shown only once.
-4. **In Server Manager**, open **App Settings** and find **Ronin Citadel Portal**. Copy each value across:
-
-    | In the portal | In Server Manager |
-    | :--- | :--- |
-    | Portal address | Portal URL |
-    | Token | Agent token |
-    | Organization | Org slug |
-    | Machine | Machine slug |
-
-5. Click **Save**, then tick **Enable Citadel Connection**.
-
-The status line changes to **Connected**. You do not need to open any ports on your router: Server Manager connects outward to the portal.
-
-!!! danger "Treat the token like a password"
-    Anyone who has it can pretend to be your PC. Never enter a portal address or token that someone else sends you: their website would be able to control your servers.

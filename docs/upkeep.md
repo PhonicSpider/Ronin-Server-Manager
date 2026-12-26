@@ -1,8 +1,5 @@
 # Backups, updates and schedules
 
-!!! warning "Not in the download yet"
-    This page describes the next version. The current download, 1.10.0, does not have this.
-
 Open a server and click the **Upkeep** tab. Everything on it is per server.
 
 ## Backups
