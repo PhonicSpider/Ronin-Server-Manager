@@ -1,6 +1,19 @@
+import { win, json } from './server-files.js';
 import { setJson } from './config-writers.js';
 
 export const enshrouded = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ read, root, resolve }) => {
+        const file = win.join(root, 'enshrouded_server.json');
+        let folder = '';
+        try { folder = JSON.parse(read(file)).saveDirectory || ''; } catch { /* the usual folder */ }
+        return [['Saves', resolve(folder || 'savegame')], ['Settings', file]];
+    },
+    connection: ({ file, read }) => {
+        const settings = json(read(file('Settings')));
+        return { players: settings.slotCount, ports: { query: settings.queryPort } };
+    },
+
     meta: {
         displayName: 'Enshrouded',
         icon: 'logos/enshroudedLogo.png',

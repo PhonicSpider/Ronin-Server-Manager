@@ -1,6 +1,14 @@
-import { arkQuickSetup } from './ark-quick-setup.js';
+import { arkQuickSetup, arkSaveLocations, arkConnection } from './ark-quick-setup.js';
 
 export const arkSurvivalAscended = {
+    // Backups, updates and the portal's join details.
+    saveLocations: arkSaveLocations,
+    connection: arkConnection,
+    upkeep: {
+        save: ['SaveWorld'],
+        announce: text => `ServerChat ${text}`,
+    },
+
     meta: {
         displayName: 'ARK: Survival Ascended',
         icon: '🦕',

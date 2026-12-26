@@ -181,4 +181,4 @@ function hashPassword(password, salt = crypto.randomBytes(16)) {
 
 const newKey = () => crypto.randomBytes(16).toString('base64');
 
-module.exports = { hashPassword, newKey, newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts, findJava };
+module.exports = { readText, hashPassword, newKey, newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts, findJava };

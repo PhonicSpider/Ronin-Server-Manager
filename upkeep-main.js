@@ -1,0 +1,399 @@
+'use strict';
+
+// Connects the upkeep jobs to the running app: processes, windows, dialogs and
+// the files RSM keeps. The rules themselves are in upkeep-service.js.
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const zipStore = require('./zip-store');
+const { createBackupService, holds } = require('./backup-service');
+const { createUpkeep, upkeepSettings } = require('./upkeep-service');
+const { readText } = require('./quick-setup-service');
+const { exportApp, importApp } = require('./app-backup');
+
+const TICK_MILLISECONDS = 30_000;
+const START_TIMEOUT = 5 * 60_000;
+const STOP_TIMEOUT = 6 * 60_000;
+const READY_TIMEOUT = 10 * 60_000;
+const QUIET_GAME_SETTLE = 90_000; // for games with no "ready" line
+
+const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+async function until(done, timeout, message) {
+    const deadline = Date.now() + timeout;
+    while (!done()) {
+        if (Date.now() > deadline) throw new Error(message);
+        await sleep(500);
+    }
+}
+
+function createUpkeepApp(deps) {
+    const {
+        app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
+        replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall,
+        trustDirectory, readAppSettings, applyAppSettings, getMainWindow,
+    } = deps;
+
+    const settingsFile = path.join(app.getPath('userData'), 'upkeep-settings.json');
+    const readSettings = () => {
+        try { return JSON.parse(fs.readFileSync(settingsFile, 'utf8')); }
+        catch { return {}; }
+    };
+    const writeSettings = changes => fs.writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), ...changes }, null, 2));
+    const backupFolder = () => readSettings().backupFolder || path.join(app.getPath('desktop'), 'RSM-Files', 'Servers', 'Backups');
+
+    const dirs = () => {
+        const home = app.getPath('home');
+        return {
+            documents: app.getPath('documents'),
+            appData: app.getPath('appData'),
+            localAppData: process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'),
+            localLow: path.join(home, 'AppData', 'LocalLow'),
+            home,
+        };
+    };
+
+    async function locate(server) {
+        const { saveLocations } = await import('./public/configs/save-locations.js');
+        return saveLocations(server, {
+            dirs: dirs(),
+            readText: file => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } },
+            exists: file => fs.existsSync(file),
+        });
+    }
+
+    const commandsFor = async server => (await loadRegistry())[server.type]?.upkeep || {};
+    const isRunning = id => Boolean(processInfo(id));
+    const log = (id, message) => writeConsole(id, `[RSM] ${message}\n`);
+
+    // ---- starting and stopping ----
+    const allowedStarts = new Set();
+    const stoppedServices = new Map(); // id -> Windows service to start again
+    const readyWaits = new Map();      // id -> { pattern, done, promise }
+
+    function watchForReady(id, pattern) {
+        let done;
+        const promise = new Promise(resolve => { done = resolve; });
+        readyWaits.set(id, { pattern, done, promise, buffer: '' });
+    }
+
+    function consoleLine(id, text) {
+        const wait = readyWaits.get(id);
+        if (!wait?.pattern) return;
+        wait.buffer = (wait.buffer + text).slice(-4000);
+        if (wait.pattern.test(wait.buffer)) wait.done();
+    }
+
+    async function startServer(server) {
+        if (isRunning(server.id)) return;
+        const registry = await loadRegistry();
+        watchForReady(server.id, registry[server.type]?.quickSetup?.readyText || null);
+
+        const service = stoppedServices.get(server.id);
+        if (service) {
+            const started = await runExecutable('sc.exe', ['start', service]);
+            if (started.error) throw new Error(`Windows service "${service}" did not start. RSM may need to run as Administrator.`);
+            const deadline = Date.now() + START_TIMEOUT;
+            while (!isRunning(server.id)) {
+                if (Date.now() > deadline) throw new Error(`"${server.name}" did not appear after its service started.`);
+                await sleep(10_000);
+                await rescan();
+            }
+            stoppedServices.delete(server.id);
+            return;
+        }
+
+        allowedStarts.add(server.id);
+        try {
+            ipcMain.emit('start-server', replyToWindow(), { ...server });
+        } finally {
+            allowedStarts.delete(server.id);
+        }
+        await until(() => isRunning(server.id) || !isStarting(server.id), START_TIMEOUT, `"${server.name}" is taking too long to start.`);
+        if (!isRunning(server.id)) throw new Error(`"${server.name}" did not start. See its console.`);
+    }
+
+    async function stopServer(server) {
+        const running = processInfo(server.id);
+        if (!running) return;
+        if (!(await canStop(running.pid))) {
+            throw new Error(`"${server.name}" runs with Administrator rights RSM does not have. Restart RSM as Administrator.`);
+        }
+        if (running.serviceName) stoppedServices.set(server.id, running.serviceName);
+        ipcMain.emit('stop-server', replyToWindow(), server.id);
+        await until(() => !isRunning(server.id), STOP_TIMEOUT, `"${server.name}" did not stop.`);
+    }
+
+    async function waitReady(server) {
+        const wait = readyWaits.get(server.id);
+        if (!wait) return;
+        const patience = wait.pattern ? READY_TIMEOUT : QUIET_GAME_SETTLE;
+        await Promise.race([wait.promise, sleep(patience)]);
+        readyWaits.delete(server.id);
+    }
+
+    const sendCommand = (server, command) => new Promise((resolve, reject) => {
+        ipcMain.emit('send-command', replyToWindow(), {
+            srvId: server.id, command, done: error => error ? reject(new Error(error)) : resolve(),
+        });
+    });
+
+    // ---- updating ----
+    async function updatePlan(server) {
+        const game = (await loadRegistry())[server.type];
+        const { appId, relExe, autoInstall } = game?.forge || {};
+        if (!appId || !relExe || autoInstall === false) {
+            throw new Error(server.type === 'minecraft'
+                ? 'Minecraft is updated by replacing server.jar with the new one from minecraft.net.'
+                : `RSM cannot download updates for ${game?.meta.displayName || 'this game'}.`);
+        }
+        const tail = path.sep + path.normalize(relExe);
+        const exe = path.normalize(server.path || '');
+        let root = exe.toLowerCase().endsWith(tail.toLowerCase()) ? exe.slice(0, -tail.length) : '';
+        for (let folder = server.workingDir; !root && folder && folder !== path.dirname(folder); folder = path.dirname(folder)) {
+            if (fs.existsSync(path.join(folder, relExe))) root = folder;
+        }
+        if (!root) throw new Error('RSM cannot tell where this game is installed, so it will not update it.');
+        if (/[\\/]steamapps[\\/]common([\\/]|$)/i.test(root)) throw new Error('This copy belongs to Steam, which updates it itself.');
+        return { root: path.resolve(root), appId };
+    }
+
+    const backups = createBackupService({ archive: zipStore, locate, destinationRoot: backupFolder });
+    const upkeep = createUpkeep({
+        getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor, waitReady, log,
+        updatePlan,
+        updateGame: async (root, server) => {
+            const { appId } = await updatePlan(server);
+            trustDirectory(root);
+            await updateInstall({ root, appId, onLog: line => writeConsole(server.id, `${line}\n`) });
+        },
+        freeMemory: () => os.freemem(),
+    });
+
+    // Remembered for the after-reboot queue, which must not overfill the PC.
+    function noteMemory() {
+        let changed = false;
+        for (const server of getServers()) {
+            const used = isRunning(server.id) ? getStats()[server.id]?.ramMB : 0;
+            if (used && Math.abs(used - (server.lastMemoryMB || 0)) > (server.lastMemoryMB || 0) * 0.15) {
+                server.lastMemoryMB = used;
+                changed = true;
+            }
+        }
+        if (changed) persist();
+    }
+
+    // ---- what the window and the local API can ask for ----
+    const lastBackup = server => backups.list(server).find(entry => entry.reason !== 'before-restore') || null;
+
+    const overview = () => getServers().map(server => ({
+        id: server.id,
+        name: server.name,
+        lastBackup: lastBackup(server)?.created || null,
+        restartAt: upkeepSettings(server).restartAt,
+        busy: upkeep.busy(server.id),
+        failure: upkeep.failure(server.id),
+    }));
+
+    const find = id => {
+        const server = getServers().find(candidate => candidate.id === id);
+        if (!server) throw new Error('That server no longer exists.');
+        return server;
+    };
+
+    async function describe(id) {
+        const server = find(id);
+        let updateProblem = '';
+        try { await updatePlan(server); } catch (error) { updateProblem = error.message; }
+        return {
+            settings: upkeepSettings(server),
+            backups: backups.list(server),
+            places: (await locate(server)).map(entry => ({ label: entry.label, path: entry.path, exists: fs.existsSync(entry.path) })),
+            chosenFolders: Boolean(server.backupPaths?.length),
+            ownBackups: (await commandsFor(server)).ownBackups || '',
+            updateProblem,
+            backupFolder: backupFolder(),
+            busy: upkeep.busy(id),
+            failure: upkeep.failure(id),
+        };
+    }
+
+    async function save(id, settings) {
+        const server = find(id);
+        server.upkeep = upkeepSettings({ upkeep: settings });
+        persist();
+        return { settings: server.upkeep };
+    }
+
+    async function pickFolder(title) {
+        const picked = await dialog.showOpenDialog(getMainWindow(), { title, properties: ['openDirectory', 'createDirectory'] });
+        return picked.canceled ? '' : picked.filePaths[0];
+    }
+
+    // The window may only say "choose" or "forget"; the folder itself comes from
+    // the Windows dialog.
+    async function chooseSaveFolder({ id, reset }) {
+        const server = find(id);
+        if (reset) delete server.backupPaths;
+        else {
+            const folder = await pickFolder(`Where does "${server.name}" keep its world?`);
+            if (!folder) return {};
+            if (holds(folder, backupFolder())) throw new Error('That folder holds your backups. Choose the folder the world is in.');
+            server.backupPaths = [folder];
+        }
+        persist();
+        return {};
+    }
+
+    async function chooseBackupFolder() {
+        const folder = await pickFolder('Where should backups go?');
+        if (folder) {
+            for (const server of getServers()) {
+                if ((await locate(server)).some(entry => holds(entry.path, folder))) {
+                    throw new Error(`That folder is inside the world of "${server.name}". Choose another one.`);
+                }
+            }
+            writeSettings({ backupFolder: folder });
+        }
+        return { backupFolder: backupFolder() };
+    }
+
+    async function exportEverything({ includeWorlds = true, windowSettings = {} } = {}) {
+        const picked = await dialog.showSaveDialog(getMainWindow(), {
+            title: 'Back up everything',
+            defaultPath: path.join(backupFolder(), `RSM-everything-${new Date().toISOString().slice(0, 10)}.zip`),
+            filters: [{ name: 'Zip file', extensions: ['zip'] }],
+        });
+        if (picked.canceled) return { canceled: true };
+        fs.mkdirSync(path.dirname(picked.filePath), { recursive: true });
+        // A running server is asked to save, so the copy is as fresh as it can be.
+        if (includeWorlds) {
+            for (const server of getServers().filter(one => isRunning(one.id))) await upkeep.askToSave(server);
+        }
+        const made = await exportApp({
+            archive: zipStore, file: picked.filePath, servers: getServers(), locate, includeWorlds,
+            settings: { ...(await readAppSettings()), upkeep: readSettings(), window: windowSettings },
+        });
+        return { file: made.file, servers: made.servers, unreadable: made.skipped.length };
+    }
+
+    async function importEverything() {
+        const picked = await dialog.showOpenDialog(getMainWindow(), {
+            title: 'Bring back an RSM backup', properties: ['openFile'], filters: [{ name: 'Zip file', extensions: ['zip'] }],
+        });
+        if (picked.canceled) return { canceled: true };
+        // Server entries name programs RSM will run, so the file must be the owner's.
+        const sure = await dialog.showMessageBox(getMainWindow(), {
+            type: 'warning', buttons: ['Cancel', 'Bring it in'], defaultId: 0, cancelId: 0,
+            message: 'Only bring in a backup you made yourself.',
+            detail: 'It adds servers, including the programs they start. Nothing already here is replaced.',
+        });
+        if (sure.response !== 1) return { canceled: true };
+        const confirmFolders = async folders => (await dialog.showMessageBox(getMainWindow(), {
+            type: 'warning', buttons: ['Leave the worlds out', 'Put the worlds there'], defaultId: 0, cancelId: 0,
+            message: 'World files will be written to these folders.',
+            detail: folders.join('\n'),
+        })).response === 1;
+        const result = await importApp({ archive: zipStore, file: picked.filePaths[0], servers: getServers(), locate, confirmFolders });
+        addServers(result.added);
+        if (result.settings.upkeep?.backupFolder && !readSettings().backupFolder && fs.existsSync(result.settings.upkeep.backupFolder)) {
+            writeSettings({ backupFolder: result.settings.upkeep.backupFolder });
+        }
+        await applyAppSettings(result.settings);
+        return {
+            added: result.added.map(server => server.name), skipped: result.skipped,
+            keptFiles: result.keptFiles, windowSettings: result.settings.window || {},
+        };
+    }
+
+    const actions = {
+        overview: async () => ({ servers: overview() }),
+        get: ({ id }) => describe(id),
+        save: ({ id, settings }) => save(id, settings),
+        backup: async ({ id }) => ({ backup: (await upkeep.backup(id)).name }),
+        'backup-all': async () => {
+            const failed = [];
+            for (const server of getServers()) {
+                await upkeep.backup(server.id).catch(error => failed.push(`${server.name}: ${error.message}`));
+            }
+            return { failed };
+        },
+        restore: ({ id, name }) => upkeep.restore(id, name),
+        update: ({ id }) => upkeep.update(id),
+        'save-folder': chooseSaveFolder,
+        'backup-folder': chooseBackupFolder,
+        'export': exportEverything,
+        'import': importEverything,
+    };
+
+    // Every answer is { success, ... } so the window can show the reason.
+    for (const [name, action] of Object.entries(actions)) {
+        ipcMain.handle(`upkeep:${name}`, async (_event, request = {}) => {
+            try { return { success: true, ...(await action(request)) }; }
+            catch (error) { return { success: false, error: error.message }; }
+        });
+    }
+
+    let timer = null;
+    return {
+        consoleLine,
+        // Start is refused while files are being swapped under a server.
+        startBlocked: id => {
+            const doing = upkeep.busy(id);
+            return !allowedStarts.has(id) && (doing === 'being updated' || doing === 'being restored') ? doing : null;
+        },
+        begin(startedWithWindows) {
+            timer = setInterval(() => {
+                noteMemory();
+                upkeep.tick().catch(error => console.error('[RSM] upkeep:', error.message));
+            }, TICK_MILLISECONDS);
+            if (startedWithWindows) upkeep.startAfterBoot().catch(error => console.error('[RSM] start after reboot:', error.message));
+        },
+        end: () => clearInterval(timer),
+        api: {
+            list: id => backups.list(find(id)),
+            backup: id => upkeep.backup(id),
+            overview,
+            // For the portal's server page: the schedule and how players join.
+            async details(server) {
+                const { connectionDetails } = await import('./public/configs/connection-details.js');
+                const { restartAt, backupEveryHours, keep, startAfterBoot } = upkeepSettings(server);
+                // The safety copy made before a restore is not one of the copies "kept".
+                const copies = backups.list(server).filter(entry => entry.reason !== 'before-restore');
+                return {
+                    schedule: {
+                        restartAt, backupEveryHours, keep, startAfterBoot,
+                        backupCount: copies.length,
+                        backupBytes: copies.reduce((sum, entry) => sum + (entry.bytes || 0), 0),
+                    },
+                    connection: connectionDetails(server, {
+                        dirs: dirs(),
+                        readText: file => { try { return readText(file); } catch { return ''; } },
+                        exists: file => fs.existsSync(file),
+                    }),
+                };
+            },
+            // For the portal: when the next backup is due, and what the kept ones take up.
+            schedule: () => ({
+                next: upkeep.nextBackup(),
+                totalBytes: getServers().reduce((sum, server) => sum + backups.list(server).reduce((part, entry) => part + (entry.bytes || 0), 0), 0),
+                drive: backupFolder().match(/^[a-z]:/i)?.[0].toUpperCase() || null,
+            }),
+            // For the portal: refused at once if busy, otherwise left running.
+            startBackup(id, report) {
+                const server = find(id);
+                const doing = upkeep.busy(id);
+                if (doing) throw new Error(`"${server.name}" is busy ${doing}. Try again when that has finished.`);
+                upkeep.backup(id).then(
+                    () => report(`Backup of "${server.name}" made, asked for from the portal.`),
+                    error => report(`[RSM-WARN] Backup of "${server.name}" failed: ${error.message}`));
+            },
+            restore: (id, name) => upkeep.restore(id, name),
+            update: id => upkeep.update(id),
+        },
+    };
+}
+
+module.exports = { createUpkeepApp };

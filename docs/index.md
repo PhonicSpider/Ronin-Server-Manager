@@ -1,5 +1,9 @@
 # <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">Ronin Server Manager (RSM)</p>
 
+!!! info "New features are on the way"
+    Quick setup, backups, schedules and the new web controls are not in the 1.10.0 download yet. They arrive with the next release.
+
+
 !!! abstract "The Ultimate Server Orchestrator"
     **Ronin Server Manager** is a high-performance, lightweight management suite designed for gamers who host their own dedicated servers. Built on Electron and powered by PowerShell, RSM provides a professional-grade interface for controlling, monitoring, and maintaining game servers without the overhead of heavy enterprise software.
 
@@ -50,6 +54,20 @@
 
     * **Graceful Exit:** For supported games, RSM sends the "stop" command to the console before closing the process, preventing world corruption.
     * **Force Kill:** If a server hangs or freezes, you can terminate the process tree instantly from the UI.
+
+-   :material-backup-restore: __Backups, Updates and Schedules__
+
+    ---
+
+    * **Back up** a world with one click, or on a timer, and put it back if something goes wrong.
+    * **Update** the game, restart it every day, or start it after the PC reboots.
+    * **[Back up everything](upkeep.md)** into one file for a new computer.
+
+-   :material-web: __Control from the Web__
+
+    ---
+
+    Paste one [connection code](portal.md) to see and control your servers from Ronin Citadel, with no router changes.
 
 -   :material-cursor-default-click: __Game-Specific Quick Actions__
 

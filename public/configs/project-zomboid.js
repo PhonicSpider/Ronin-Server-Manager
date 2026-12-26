@@ -1,8 +1,34 @@
+import { win, line } from './server-files.js';
 // Project Zomboid stores its config in %USERPROFILE%\Zomboid\Server\ after first run.
 // All essential settings are passed as launch arguments.
 import { readLine, setLine } from './config-writers.js';
 
 export const projectZomboid = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, args, dirs }) => {
+        const chosen = String(args || '').match(/-Dzomboid\.cachedir=(?:"([^"]*)"|(\S+))/i);
+        const base = resolve(arg('cachedir') || chosen?.[1] || chosen?.[2]) || win.join(dirs.home, 'Zomboid');
+        const name = arg('servername') || 'servertest';
+        return [
+            ['World', win.join(base, 'Saves', 'Multiplayer', name)],
+            ['Players', win.join(base, 'db', `${name}.db`)],
+            ...['.ini', '_SandboxVars.lua', '_spawnpoints.lua', '_spawnregions.lua'].map(end => [`Settings ${end}`, win.join(base, 'Server', `${name}${end}`)]),
+        ];
+    },
+    connection: ({ arg, file, read }) => {
+        const text = read(file('Settings .ini'));
+        return {
+            world: text ? arg('servername') || 'servertest' : arg('servername'),
+            players: line(text, 'MaxPlayers'),
+            ports: { game: arg('port') || line(text, 'DefaultPort'), second: arg('udpport') || line(text, 'UDPPort') },
+        };
+    },
+    upkeep: {
+        save: ['save'],
+        announce: text => `servermsg "${text}"`,
+        ownBackups: 'Project Zomboid makes its own backups (BackupsCount in the server settings).',
+    },
+
     meta: {
         displayName: 'Project Zomboid',
         icon: 'logos/pzLogo.png',

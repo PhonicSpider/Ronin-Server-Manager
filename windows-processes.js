@@ -162,7 +162,19 @@ function createProcessSampler({ intervalMilliseconds = DEFAULT_SAMPLE_INTERVAL_M
     return { watch };
 }
 
+// When a running process started, in milliseconds since 1970, or null.
+async function processStartTime(processId) {
+    const validatedId = parseProcessId(processId);
+    if (validatedId === null) return null;
+    const filter = wqlFilterArgument(`ProcessId=${validatedId}`);
+    const found = await runJsonArrayQuery(
+        `$found = @(Get-CimInstance -ClassName Win32_Process -Filter ${filter} -ErrorAction SilentlyContinue | ForEach-Object { [DateTimeOffset]::new($_.CreationDate).ToUnixTimeMilliseconds() })\nConvertTo-Json -InputObject $found -Compress`
+    );
+    return Number(found?.[0]) || null;
+}
+
 module.exports = {
+    processStartTime,
     listProcessesByImageName,
     listChildProcesses,
     listRunningServices,

@@ -168,3 +168,10 @@ test('Counter-Strike 2: an idle server reporting "0 max" shows no maximum, and m
     assert.deepStrictEqual(parsePlayerListOutput(status), { online: 0, max: null, players: [] });
     assert.deepStrictEqual(game.backend.logNoisePatterns, ['loaded spawngroup(']);
 });
+
+test('every game says in its own config where its saves are', async () => {
+    const { ServerTypeRegistry } = await import('../public/configs/index.js');
+    for (const [type, game] of Object.entries(ServerTypeRegistry)) {
+        assert.strictEqual(typeof game.saveLocations, 'function', `${type} has no saveLocations`);
+    }
+});

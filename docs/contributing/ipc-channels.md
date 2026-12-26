@@ -112,6 +112,26 @@ RSM uses Electron's IPC to communicate between the **main process** (`main.js`) 
 | `check-port-conflicts` | invoke | Check if ports are already claimed `{ ports[], excludeServerName? } → Conflict[]` |
 | `get-api-config` | invoke | Fetch current REST API config → `{ enabled, port, apiKey }` |
 | `regenerate-api-key` | invoke | Generate a new API key and save → returns updated config |
+| `upkeep:overview` | invoke | Last backup, restart time and failures for every server |
+| `upkeep:get` / `upkeep:save` | invoke | One server's upkeep settings, backups and save folders `{ id, settings? }` |
+| `upkeep:backup` / `upkeep:backup-all` | invoke | Make backups now `{ id }` |
+| `upkeep:restore` | invoke | Restore a backup `{ id, name }`; the server must be stopped |
+| `upkeep:update` | invoke | Update the game `{ id }` |
+| `upkeep:save-folder` / `upkeep:backup-folder` | invoke | Open a folder dialog. The page never sends a path |
+| `upkeep:export` / `upkeep:import` | invoke | Back up everything `{ includeWorlds, windowSettings }` / bring it in |
+
+Every `upkeep:` call resolves to `{ success, error?, ... }`.
+
+## Portal connection
+
+| Channel | Type | What it does |
+| :--- | :--- | :--- |
+| `get-citadel-config` | invoke | Saved portal settings, with `hasToken` in place of the token |
+| `get-citadel-status` | invoke | `{ status, reason }` |
+| `citadel-status` | receive | The same two values when they change |
+| `citadel:connect-code` | invoke | Read a connection code, confirm with the user, save and connect |
+| `citadel:set-enabled` | invoke | Connect or disconnect with the saved settings |
+| `citadel:save-advanced` | invoke | Save settings typed one by one |
 
 ---
 

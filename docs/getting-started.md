@@ -1,5 +1,9 @@
 # Getting Started
 
+!!! info "Using version 1.10.0?"
+    Some screens and buttons below arrive with the next release, so your app may not have them yet.
+
+
 Ronin Server Manager (RSM) is a Windows program that runs game servers for you. It downloads the server, starts and stops it, shows what it is doing, and lets you change its settings. You do not need to know how to use a command prompt.
 
 You will need a Windows 10 or 11 computer that can stay on while people play, a few to many gigabytes of free disk space (it depends on the game), and an internet connection.
@@ -24,7 +28,7 @@ You will need a Windows 10 or 11 computer that can stay on while people play, a 
 | **Servers** (left list) | Every server you have added. It is empty at first |
 | **+ Add New Server** | Where you begin |
 | **Start All / Stop All** | Start or stop every server |
-| **App Settings** | Look of the app, where backups go, and whether RSM starts with Windows |
+| **App Settings** | Look of the app, backing up everything, [connecting to the web portal](portal.md), and whether RSM starts with Windows |
 | **Help & Docs** | Opens this website |
 | **Minimize to Tray** | Hides the window and leaves your servers running |
 
@@ -65,7 +69,8 @@ Click the server in the left list.
 | **Force Kill** | Ends a frozen server at once. Unsaved progress is lost |
 | **Open Folder** | Opens the server's folder |
 | **Edit Config** | Edits the game's settings files. Shown only for games that have them |
-| **Auto-Restart** | Starts the server again if it crashes |
+| **Auto-Restart** | Starts this server again if it crashes. Each server has its own tick |
+| **Upkeep** tab | [Backups, game updates, daily restarts](upkeep.md) |
 | **Firewall Ports** | **Apply Rules** opens the ports in Windows Firewall |
 | **Live Console** | What the server is saying. Type commands in the box underneath |
 
@@ -89,13 +94,13 @@ You can run as many servers as your computer can handle, of the same game or dif
 
 If you close or restart RSM while servers are running, it finds them again and matches each one to its own entry. If it cannot be sure which program is which, it says so in the log on **Network Home** and leaves them unlinked instead of guessing.
 
-## Changing settings and backups
+## Changing settings
 
 Click **Edit Config**, change what you need, and press **Save Changes** (or Ctrl+S). RSM saves a backup copy of the old file first. Restart the server for changes to take effect.
 
 ![The settings editor](assets/images/server-dets/configEdit.png)
 
-Backups go to `Desktop\RSM-Files\RSM-Backups`. You can change that in **App Settings**.
+Those settings-file copies go to `Desktop\RSM-Files\Backups`. You can change that in **App Settings**. To back up your **world**, see [Backups, updates and schedules](upkeep.md).
 
 ## Next
 

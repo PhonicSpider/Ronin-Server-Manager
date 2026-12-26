@@ -1,6 +1,35 @@
+import { win, xml } from './server-files.js';
 import { readXmlProperty, setXmlProperty } from './config-writers.js';
 
 export const sevenDaysToDie = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, read, root, dirs }) => {
+        const file = resolve(arg('configfile') || 'serverconfig.xml');
+        const config = read(file);
+        const data = resolve(xml(config, 'UserDataFolder')) || win.join(dirs.appData, '7DaysToDie');
+        const world = xml(config, 'GameWorld');
+        const game = xml(config, 'GameName');
+        const oneWorld = world && game && world !== 'RWG';
+        const saved = oneWorld ? win.join(data, 'Saves', world, game) : win.join(data, 'Saves');
+        // The admin list sits beside the worlds; the whole Saves folder already has it.
+        const admins = oneWorld ? [['Admins', win.join(data, 'Saves', xml(config, 'AdminFileName') || 'serveradmin.xml')]] : [];
+        return [['Saves', saved], ['Generated worlds', win.join(data, 'GeneratedWorlds')], ['Settings', file], ...admins];
+    },
+    connection: ({ file, read }) => {
+        const text = read(file('Settings'));
+        const world = xml(text, 'GameWorld');
+        const game = Number(xml(text, 'ServerPort'));
+        return {
+            world: world === 'RWG' ? xml(text, 'GameName') : world,
+            players: xml(text, 'ServerMaxPlayerCount'),
+            ports: game ? { game, steam1: game + 1, steam2: game + 2, crossplay: game + 3 } : {},
+        };
+    },
+    upkeep: {
+        save: ['saveworld'],
+        announce: text => `say "${text}"`,
+    },
+
     meta: {
         displayName: '7 Days to Die',
         icon: 'logos/sevenDaysLogo.png',

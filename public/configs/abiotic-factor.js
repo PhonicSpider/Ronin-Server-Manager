@@ -1,5 +1,13 @@
+import { win } from './server-files.js';
 // Abiotic Factor uses only launch arguments -- no pre-existing config file.
 export const abioticFactor = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ rootWith }) => {
+        const saved = win.join(rootWith('AbioticFactor'), 'AbioticFactor', 'Saved');
+        return [['Saves', win.join(saved, 'SaveGames')], ['Settings', win.join(saved, 'Config')]];
+    },
+    connection: ({ arg }) => ({ world: arg('WorldSaveName'), players: arg('MaxServerPlayers'), ports: { game: arg('PORT'), query: arg('QueryPort') } }),
+
     meta: {
         displayName: 'Abiotic Factor',
         icon: 'logos/abioticLogo.png',

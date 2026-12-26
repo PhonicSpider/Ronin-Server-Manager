@@ -106,6 +106,20 @@ test('stops retrying when the portal rejects the token', async () => {
     close(socketServer);
 });
 
+for (const [code, reason] of [[4001, 'refused'], [4004, 'unknown-machine'], [4000, 'replaced']]) {
+    test(`says why the link is down after close code ${code}`, async () => {
+        const socketServer = await gateway((ws) => ws.close(code));
+        try {
+            connect(socketServer);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            assert.strictEqual(agent.getStatusReason(), reason);
+        } finally {
+            close(socketServer);
+        }
+        assert.strictEqual(agent.getStatusReason(), '');
+    });
+}
+
 // A second copy of the agent's deps that records what the user is told.
 function withWindow(extra = {}) {
     const told = [];
@@ -119,6 +133,65 @@ function withWindow(extra = {}) {
     });
     return told;
 }
+
+test('answers the dashboard overview and starts a backup when asked', async () => {
+    let socket;
+    const connected = new Promise((resolve) => { gateway((ws) => { socket = ws; resolve(); }).then((s) => { dashboard = s; connect(s); }); });
+    let dashboard;
+    const asked = [];
+    withWindow({
+        getOverview: async () => ({ cpu: 7 }),
+        startBackup: (id) => { if (id !== 'a') throw new Error('That server no longer exists.'); asked.push(id); },
+    });
+    try {
+        await connected;
+        const ask = async (message) => {
+            const reply = nextMessage(socket, (m) => m.type === 'response' && m.msgId === message.msgId);
+            socket.send(JSON.stringify(message));
+            return (await reply).message;
+        };
+        assert.deepStrictEqual((await ask({ type: 'system', msgId: '1', system: { op: 'overview' } })).data, { cpu: 7 });
+        const started = await ask({ type: 'backup', msgId: '2', serverId: 'a' });
+        assert.strictEqual(started.success, true);
+        assert.match(started.data.message, /Backup of One started/);
+        assert.deepStrictEqual(asked, ['a']);
+        assert.strictEqual((await ask({ type: 'backup', msgId: '3', serverId: 'nope' })).error, 'Server not found');
+    } finally {
+        close(dashboard);
+    }
+});
+
+test('force kills a running server and reports when it could not', async () => {
+    let socket;
+    let dashboard;
+    const connected = new Promise((resolve) => { gateway((ws) => { socket = ws; resolve(); }).then((s) => { dashboard = s; connect(s); }); });
+    const killed = [];
+    const set = [];
+    withWindow({
+        killServer: (id, done) => { killed.push(id); done(killed.length > 1 ? 'Force kill failed' : undefined); },
+        setAutoRestart: (id, enabled) => { set.push([id, enabled]); },
+        getManagedServers: () => [...servers, { id: 'b', name: 'Stopped' }],
+    });
+    try {
+        await connected;
+        const ask = async (message) => {
+            const reply = nextMessage(socket, (m) => m.type === 'response' && m.msgId === message.msgId);
+            socket.send(JSON.stringify(message));
+            return (await reply).message;
+        };
+        assert.match((await ask({ type: 'kill', msgId: '1', serverId: 'a' })).data.message, /One was force killed/);
+        assert.strictEqual((await ask({ type: 'kill', msgId: '2', serverId: 'a' })).error, 'Force kill failed');
+        assert.strictEqual((await ask({ type: 'kill', msgId: '3', serverId: 'b' })).error, 'Server is not running');
+        assert.strictEqual((await ask({ type: 'kill', msgId: '4', serverId: 'nope' })).error, 'Server not found');
+        assert.deepStrictEqual(killed, ['a', 'a']);
+        assert.strictEqual((await ask({ type: 'autorestart', msgId: '5', serverId: 'b', enabled: true })).success, true);
+        assert.match((await ask({ type: 'autorestart', msgId: '6', serverId: 'b', enabled: 'yes' })).error, /true or false/);
+        assert.strictEqual((await ask({ type: 'autorestart', msgId: '7', serverId: 'nope', enabled: false })).error, 'Server not found');
+        assert.deepStrictEqual(set, [['b', true]]);
+    } finally {
+        close(dashboard);
+    }
+});
 
 async function askAgent(message, deps) {
     withWindow(deps);
@@ -182,4 +255,11 @@ test('an address typed without https:// still connects securely', () => {
         agent.stop();
     }
     assert.ok(lines.some((line) => line.includes('wss://portal.invalid/org/machines/machine')), lines.join('|'));
+});
+
+test('reads when a running program really started', async () => {
+    const { processStartTime } = require('../windows-processes');
+    const started = await processStartTime(process.pid);
+    assert.ok(Math.abs(started - (Date.now() - process.uptime() * 1000)) < 5000, String(started));
+    assert.strictEqual(await processStartTime('nonsense'), null);
 });

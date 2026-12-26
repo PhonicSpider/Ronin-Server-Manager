@@ -1,3 +1,4 @@
+import { win } from './server-files.js';
 // Sons of the Forest uses only launch arguments -- no config file in the install folder.
 import { setJson } from './config-writers.js';
 
@@ -5,6 +6,13 @@ const OWNERS = 'userdata\\ownerswhitelist.txt';
 const OWNERS_TEXT = '# Add the SteamID of each server owner below, one per line, to manage the server from inside the game.\n';
 
 export const sonsOfTheForest = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, dirs }) => {
+        const base = resolve(arg('userdatapath')) || win.join(dirs.localLow, 'Endnight', 'SonsOfTheForestDS');
+        return [['Saves', win.join(base, 'Saves')], ['Settings', win.join(base, 'dedicatedserver.cfg')], ['Owners', win.join(base, 'ownerswhitelist.txt')]];
+    },
+    connection: ({ arg }) => ({ players: arg('maxplayers'), ports: { game: arg('port'), query: arg('queryport'), blob: arg('blobsyncport') } }),
+
     meta: {
         displayName: 'Sons of the Forest',
         icon: 'logos/sotfLogo.png',

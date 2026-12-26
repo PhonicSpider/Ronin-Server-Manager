@@ -1,5 +1,25 @@
+import { win, line } from './server-files.js';
 // Valheim has no config file -- all settings are launch arguments.
 export const valheim = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, dirs }) => {
+        const base = resolve(arg('savedir')) || win.join(dirs.localLow, 'IronGate', 'Valheim');
+        const world = arg('world') || 'Dedicated';
+        return [
+            // Current versions keep a world as a folder, older ones as two files.
+            ['World', win.join(base, 'worlds_local', world)],
+            ...['db', 'fwl'].map(kind => [`World ${kind}`, win.join(base, 'worlds_local', `${world}.${kind}`)]),
+            ...['adminlist', 'bannedlist', 'permittedlist'].map(name => [name, win.join(base, `${name}.txt`)]),
+        ];
+    },
+    connection: ({ arg }) => {
+        const game = Number(arg('port'));
+        return { world: arg('world'), ports: game ? { game, gamea: game + 1, gameb: game + 2 } : {} };
+    },
+    upkeep: {
+        ownBackups: 'Valheim keeps its own rolling backups (-backups in the start line).',
+    },
+
     meta: {
         displayName: 'Valheim',
         icon: 'logos/valheimLogo.png',

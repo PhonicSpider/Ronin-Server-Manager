@@ -14,6 +14,10 @@ let _getManagedServers;
 let _getServerListState;
 let _getActiveProcesses;
 let _getServerStats;
+let _getOverview = null;
+let _startBackup = null;
+let _killServer = null;
+let _setAutoRestart = null;
 let _getMainWindow;
 let _ipcMain;
 let _getAppVersion;
@@ -35,6 +39,7 @@ let _retryTimer  = null;
 let _pingTimer   = null;
 let _stopping    = false;
 let _status      = 'disconnected'; // 'disconnected' | 'connecting' | 'connected'
+let _reason = ''; // why the link is down
 
 const MAX_RETRY  = 60_000;
 // The portal gives up on a command after 15 s, so answer before that.
@@ -53,10 +58,12 @@ const MAX_FRAME_BYTES        = 1024 * 1024;
 
 // Close codes from the portal gateway that retrying cannot fix.
 const PERMANENT_CLOSE_CODES = {
-    4001: 'the portal rejected the agent token. Create a new token for this machine in the portal and paste it in Settings.',
-    4004: 'the portal does not know this organisation and machine. Check both slugs in Settings.',
+    4001: 'the portal rejected the agent token. Make a new connection code in the portal and paste it in Settings.',
+    4004: 'the portal does not know this organisation and machine. Make a new connection code in the portal and paste it in Settings.',
 };
 const REPLACED_CLOSE_CODE = 4000;
+// Short names for the settings screen.
+const CLOSE_REASONS = { 4000: 'replaced', 4001: 'refused', 4004: 'unknown-machine' };
 const SERVER_LIST_ERROR_MESSAGE = 'Ronin Server Manager could not read its server list on this machine.';
 
 // ── Public interface ───────────────────────────────────────────────────────
@@ -68,6 +75,10 @@ function init(deps) {
     _getServerListState = deps.getServerListState || (() => 'ok');
     _getActiveProcesses = deps.getActiveProcesses;
     _getServerStats     = deps.getServerStats;
+    _getOverview        = deps.getOverview || null;
+    _startBackup        = deps.startBackup || null;
+    _killServer         = deps.killServer || null;
+    _setAutoRestart     = deps.setAutoRestart || null;
     _getMainWindow      = deps.getMainWindow;
     _ipcMain            = deps.ipcMain;
     _getAppVersion      = deps.getAppVersion || (() => '?');
@@ -143,6 +154,11 @@ function isConnected() {
 // and attached its IPC listener, so early pushes are simply missed).
 function getStatus() {
     return _status;
+}
+
+// Why the link is down: a CLOSE_REASONS name, 'unreachable', or ''.
+function getStatusReason() {
+    return _reason;
 }
 
 // Called by main.js whenever a server's status changes (Online / Offline).
@@ -300,7 +316,7 @@ function _connect() {
             const permanentReason = PERMANENT_CLOSE_CODES[code];
             if (permanentReason) {
                 console.error(`[Citadel] Not reconnecting (${code}): ${permanentReason}`);
-                _setStatus('rejected');
+                _setStatus('rejected', CLOSE_REASONS[code]);
                 _tellUser(`[RSM-ERR] Citadel Portal: ${permanentReason}`);
                 return;
             }
@@ -308,7 +324,7 @@ function _connect() {
             // would make the two replace each other without end.
             if (code === REPLACED_CLOSE_CODE) _retryDelay = MAX_RETRY;
             console.log(`[Citadel] Disconnected (${code}). Reconnecting in ${_retryDelay / 1000}s…`);
-            _setStatus('disconnected');
+            _setStatus('disconnected', CLOSE_REASONS[code] || 'unreachable');
             _scheduleReconnect();
         }
     });
@@ -399,6 +415,39 @@ function _handleMessage(msg) {
             break;
         }
 
+        case 'backup': {
+            const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
+            if (!srv) { respond(null, 'Server not found'); break; }
+            if (!_startBackup) { respond(null, 'Backups are not available'); break; }
+            // Answers once the backup is accepted; its result shows in the overview.
+            try {
+                _startBackup(srv.id);
+                respond({ message: `Backup of ${srv.name} started` });
+            } catch (error) {
+                respond(null, error.message);
+            }
+            break;
+        }
+
+        case 'kill': {
+            const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
+            if (!srv) { respond(null, 'Server not found'); break; }
+            if (!_killServer) { respond(null, 'Force kill is not available'); break; }
+            if (!_getActiveProcesses()[srv.id]) { respond(null, 'Server is not running'); break; }
+            _killServer(srv.id, error => respond({ message: `${srv.name} was force killed` }, error));
+            break;
+        }
+
+        case 'autorestart': {
+            const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
+            if (!srv) { respond(null, 'Server not found'); break; }
+            if (typeof msg.enabled !== 'boolean') { respond(null, 'enabled must be true or false'); break; }
+            if (!_setAutoRestart) { respond(null, 'Auto-restart is not available'); break; }
+            _setAutoRestart(srv.id, msg.enabled);
+            respond({ message: `Auto-restart ${msg.enabled ? 'on' : 'off'} for ${srv.name}` });
+            break;
+        }
+
         case 'logs': {
             const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
             if (!srv) { respond(null, 'Server not found'); break; }
@@ -483,6 +532,11 @@ async function _handleFirewall({ op, rule = {} }, respond) {
 // Relay system-level operations (RSM process status / restart).
 function _handleSystem({ op }, respond) {
     switch (op) {
+        case 'overview': {
+            if (!_getOverview) { respond(null, 'Overview is not available'); break; }
+            _getOverview().then(data => respond(data), error => respond(null, error.message));
+            break;
+        }
         case 'status': {
             const servers = _getManagedServers();
             respond({
@@ -521,11 +575,12 @@ function _send(msg) {
     }
 }
 
-function _setStatus(status) {
+function _setStatus(status, reason = '') {
     _status = status;
+    _reason = reason;
     const win = _getMainWindow ? _getMainWindow() : null;
     if (win && !win.isDestroyed()) {
-        win.webContents.send('citadel-status', status);
+        win.webContents.send('citadel-status', status, reason);
     }
 }
 
@@ -681,7 +736,7 @@ function _sha256File(filePath) {
 }
 
 module.exports = {
-    init, start, stop, isConnected, getStatus, notifyStatusChange, notifyPerfUpdate,
+    init, start, stop, isConnected, getStatus, getStatusReason, notifyStatusChange, notifyPerfUpdate,
     notifyConsoleOutput, announce,
     setApiBase, fetchGameLibrary, fetchGameVersions, downloadGameVersion,
 };

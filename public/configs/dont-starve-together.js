@@ -1,3 +1,4 @@
+import { win } from './server-files.js';
 // Don't Starve Together dedicated server: one world (no caves), kept in the
 // server folder instead of Documents. https://dontstarve.wiki.gg/wiki/Dedicated_Server
 import { readIni, setIni } from './config-writers.js';
@@ -8,6 +9,17 @@ const TOKEN = 'saves\\Cluster_1\\cluster_token.txt';
 const startArgs = (installDir) => `-persistent_storage_root "${installDir}" -conf_dir saves -cluster Cluster_1 -shard Master`;
 
 export const dontStarveTogether = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, dirs }) => {
+        const storage = resolve(arg('persistent_storage_root')) || win.join(dirs.documents, 'Klei');
+        const folder = arg('conf_dir') || 'DoNotStarveTogether';
+        return [['World', win.join(storage, folder, arg('cluster') || 'Cluster_1')]];
+    },
+    upkeep: {
+        save: ['c_save()'],
+        announce: text => `c_announce("${text}")`,
+    },
+
     meta: {
         displayName: "Don't Starve Together",
         icon: 'logos/dstLogo.png',

@@ -1,3 +1,4 @@
+import { win } from './server-files.js';
 // Unturned dedicated server.
 // https://docs.smartlydressedgames.com/en/stable/servers/server-hosting.html
 // It has no remote console and ignores typed input from another program, so
@@ -19,6 +20,12 @@ function set(content, key, value) {
 }
 
 export const unturned = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ args, root }) => {
+        const id = String(args || '').match(/\+(?:InternetServer|LanServer)\/(\S+)/i)?.[1];
+        return [['Server', win.join(root, 'Servers', ...(id ? [id] : []))]];
+    },
+
     meta: {
         displayName: 'Unturned',
         icon: 'logos/unturnedLogo.png',

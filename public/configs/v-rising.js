@@ -1,3 +1,4 @@
+import { win, json, join } from './server-files.js';
 import { setJson } from './config-writers.js';
 
 const V_SHIPPED = 'VRisingServer_Data\\StreamingAssets\\Settings\\ServerHostSettings.json';
@@ -18,6 +19,24 @@ function vRisingSettings({ files, lists, fresh }) {
 }
 
 export const vRising = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, dirs }) => {
+        const base = resolve(arg('persistentDataPath')) || win.join(dirs.localLow, 'Stunlock Studios', 'VRisingServer');
+        return [['Saves', win.join(base, 'Saves')], ['Settings', win.join(base, 'Settings')]];
+    },
+    connection: ({ arg, file, read }) => {
+        const settings = json(read(file('Settings') && join(file('Settings'), 'ServerHostSettings.json')));
+        return {
+            world: arg('saveName') || settings.SaveName,
+            players: arg('maxConnectedUsers') || settings.MaxConnectedUsers,
+            ports: { game: arg('gamePort') || settings.Port, query: arg('queryPort') || settings.QueryPort },
+        };
+    },
+    upkeep: {
+        announce: text => `announce ${text}`,
+        ownBackups: 'V Rising keeps several saves (AutoSaveCount in ServerHostSettings.json).',
+    },
+
     meta: {
         displayName: 'V Rising',
         icon: 'logos/vRisingLogo.png',

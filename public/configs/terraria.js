@@ -1,3 +1,4 @@
+import { win, line, baseName } from './server-files.js';
 import { readLine, setLine } from './config-writers.js';
 
 // Where the game itself keeps worlds, under Documents.
@@ -6,6 +7,31 @@ const profileWorlds = ({ documentLists }) => (documentLists?.[WORLDS] || []).fil
 const configuredWorld = ({ files }) => Boolean(readLine(files['serverconfig.txt'] || '', 'world'));
 
 export const terraria = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, read, root, dirs }) => {
+        const config = read(resolve(arg('config') || 'serverconfig.txt'));
+        const named = arg('world') || line(config, 'world');
+        const folder = win.join(dirs.documents, 'My Games', 'Terraria', 'Worlds');
+        const world = named ? resolve(named) : (line(config, 'worldpath') || folder);
+        return [
+            ['World', world],
+            ...(named ? [['Previous world', `${world}.bak`]] : []),
+            ['Settings', win.join(root, 'serverconfig.txt')],
+        ];
+    },
+    connection: ({ arg, read, resolve }) => {
+        const text = read(resolve(arg('config') || 'serverconfig.txt'));
+        return {
+            world: baseName(arg('world') || line(text, 'world')).replace(/\.wld$/i, '') || line(text, 'worldname'),
+            players: arg('players') || arg('maxplayers') || line(text, 'maxplayers'),
+            ports: { game: arg('port') || line(text, 'port') },
+        };
+    },
+    upkeep: {
+        save: ['save'],
+        announce: text => `say ${text}`,
+    },
+
     meta: {
         displayName: 'Terraria',
         icon: 'logos/trLogo.png',

@@ -26,6 +26,8 @@ theme:
 nav:
   - 🏠 Home: index.md
   - 🚀 Getting Started: getting-started.md
+  - 💾 Backups and Updates: upkeep.md
+  - 🌐 Control from the Web: portal.md
   - 🖥️ Server Setup:
       - 🏗️ Overview: servers/index.md
       - 🧟 7 Days to Die: servers/7-days-to-die.md
@@ -62,6 +64,10 @@ nav:
       - 🧩 UI Guide: contributing/ui-guide.md
       - 🌐 REST API: contributing/rest-api.md
       - ✅ Checklist: contributing/checklist.md
+
+# Internal design notes stay off the public site.
+exclude_docs: |
+  superpowers/
 
 markdown_extensions:
   - admonition

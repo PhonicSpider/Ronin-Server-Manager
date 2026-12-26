@@ -326,6 +326,19 @@ Executes a command on the server and returns the output. The command also appear
 
 ---
 
+### Backups and Updates
+
+```
+GET  /api/servers/:id/world-backups
+POST /api/servers/:id/world-backup
+POST /api/servers/:id/update
+POST /api/servers/:id/world-restore   { "name": "<backup file name>" }
+```
+
+`world-backups` lists the kept copies. `world-backup` and `update` can take several minutes before they answer. `world-restore` only works from the PC Server Manager runs on, with the server stopped. A `409` answer says why it was refused, for example that the server is busy.
+
+---
+
 ## <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">⚠️ Error Reference</p>
 
 | Code | Meaning |

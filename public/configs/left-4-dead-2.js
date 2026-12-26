@@ -1,7 +1,15 @@
+import { win } from './server-files.js';
 // Left 4 Dead 2 dedicated server (Source engine).
-import { sourceQuickSetup } from './source-quick-setup.js';
+import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
 
 export const left4Dead2 = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ rootWith }) => [['Settings', win.join(rootWith('left4dead2'), 'left4dead2', 'cfg')]],
+    connection: sourceConnection,
+    upkeep: {
+        announce: text => `say ${text}`,
+    },
+
     meta: {
         displayName: 'Left 4 Dead 2',
         icon: '🧟',

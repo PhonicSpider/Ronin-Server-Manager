@@ -1,8 +1,23 @@
+import { win, join } from './server-files.js';
 import { readPalworldOption, setPalworldOptions } from './config-writers.js';
 
 const SETTINGS = 'Pal\\Saved\\Config\\WindowsServer\\PalWorldSettings.ini';
 
 export const palworld = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ rootWith }) => {
+        const saved = win.join(rootWith('Pal'), 'Pal', 'Saved');
+        return [['Saves', win.join(saved, 'SaveGames')], ['Settings', win.join(saved, 'Config')]];
+    },
+    connection: ({ arg, file, read }) => {
+        const text = read(file('Settings') && join(file('Settings'), 'WindowsServer\\PalWorldSettings.ini'));
+        const option = (name) => text.match(new RegExp(`[(,]${name}=(\\d+)`))?.[1] || '';
+        return { players: arg('players') || option('ServerPlayerMaxNum'), ports: { game: arg('port') || option('PublicPort'), query: arg('queryport') } };
+    },
+    upkeep: {
+        ownBackups: 'Palworld keeps its own rolling backups (bIsUseBackupSaveData in its settings).',
+    },
+
     meta: {
         displayName: 'Palworld',
         icon: 'logos/palworldLogo.png',

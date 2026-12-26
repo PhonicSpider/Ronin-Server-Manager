@@ -96,4 +96,13 @@ function tailLog({ logPath, onText, onFile = () => {}, intervalMilliseconds = 10
     return { stop: () => clearInterval(timer), hasFile: () => currentPath !== null };
 }
 
-module.exports = { tailLog, findCurrentLog };
+// Drops blank lines and the game's console noise. The server keeps the filters
+// it was saved with; the game's current ones are added so later fixes reach it.
+function keepLines(text, server, game) {
+    const patterns = [...(server.logNoisePatterns || []), ...(game?.backend?.logNoisePatterns || [])];
+    return text.split(/\r?\n/)
+        .filter(line => line.trim() !== '' && !patterns.some(pattern => line.toLowerCase().includes(pattern)))
+        .join('\n');
+}
+
+module.exports = { tailLog, findCurrentLog, keepLines };

@@ -1,4 +1,5 @@
 // Quick setup for the Source engine games, which share server.cfg and RCON.
+import {  } from './server-files.js';
 import { readCfg, setCfg } from './config-writers.js';
 
 // options: cfg (path of server.cfg), maps [[id, label]], players, maxPlayers,
@@ -47,4 +48,8 @@ export function sourceQuickSetup({ title, cfg, log, maps, players, maxPlayers, t
             `Type connect ${address}:${port} and press Enter.`,
         ],
     };
+}
+
+export function sourceConnection({ arg }) {
+    return { world: arg('map'), players: arg('maxplayers'), ports: { game: arg('port') } };
 }

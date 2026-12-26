@@ -1,8 +1,19 @@
+import { win } from './server-files.js';
 // Garry's Mod dedicated server (Source engine).
 // Launch arguments: https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server
-import { sourceQuickSetup } from './source-quick-setup.js';
+import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
 
 export const garrysMod = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ rootWith }) => {
+        const mod = win.join(rootWith('garrysmod'), 'garrysmod');
+        return [['Settings', win.join(mod, 'cfg')], ['Add-on data', win.join(mod, 'data')], ['Database', win.join(mod, 'sv.db')]];
+    },
+    connection: sourceConnection,
+    upkeep: {
+        announce: text => `say ${text}`,
+    },
+
     meta: {
         displayName: "Garry's Mod",
         icon: 'logos/gmodLogo.png',

@@ -1,3 +1,4 @@
+import { win, line } from './server-files.js';
 import { readLine, setLine } from './config-writers.js';
 
 // Fabric, Quilt and older Forge add their own file beside Minecraft's. Starting
@@ -18,6 +19,23 @@ function serverJar(jars, names) {
 }
 
 export const minecraft = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ root, read }) => {
+        const level = line(read(win.join(root, 'server.properties')), 'level-name') || 'world';
+        return [
+            ['World', win.join(root, level)], ['Nether', win.join(root, `${level}_nether`)], ['End', win.join(root, `${level}_the_end`)],
+            ...['server.properties', 'ops.json', 'whitelist.json', 'banned-players.json', 'banned-ips.json'].map(name => [name, win.join(root, name)]),
+        ];
+    },
+    connection: ({ setting }) => {
+        const text = setting('server.properties');
+        return { world: line(text, 'level-name'), players: line(text, 'max-players'), ports: { game: line(text, 'server-port') } };
+    },
+    upkeep: {
+        save: ['save-all'],
+        announce: text => `say ${text}`,
+    },
+
     meta: {
         displayName: 'Minecraft',
         icon: 'logos/mcLogo.png',

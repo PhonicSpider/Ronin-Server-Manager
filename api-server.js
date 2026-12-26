@@ -25,8 +25,8 @@ const ROUTE_METHODS = [
     [/^\/api\/firewall\/rules\/.+$/, ['DELETE', 'PATCH']],
     [/^\/api\/install\/jobs\/[a-f0-9]+$/, ['GET', 'DELETE']],
     [/^\/api\/servers\/[^/]+$/, ['GET', 'PUT', 'PATCH', 'DELETE']],
-    [/^\/api\/servers\/[^/]+\/(start|stop|restart|kill|command|backups\/restore)$/, ['POST']],
-    [/^\/api\/servers\/[^/]+\/(logs|players|backups)$/, ['GET']],
+    [/^\/api\/servers\/[^/]+\/(start|stop|restart|kill|command|backups\/restore|world-backup|world-restore|update)$/, ['POST']],
+    [/^\/api\/servers\/[^/]+\/(logs|players|backups|world-backups)$/, ['GET']],
     [/^\/api\/servers\/[^/]+\/config$/, ['GET', 'POST']],
 ];
 
@@ -127,6 +127,7 @@ let _logConsoleOut;
 // Server CRUD helpers
 let _addServer;
 let _updateServer;
+let _getUpkeep;
 let _deleteServer;
 // Firewall helpers
 let _getFirewallRules;
@@ -170,6 +171,7 @@ function init(deps) {
     // New deps — fall back gracefully so old callers without them still boot
     _addServer          = deps.addServer          || null;
     _updateServer       = deps.updateServer        || null;
+    _getUpkeep          = deps.getUpkeep           || null;
     _deleteServer       = deps.deleteServer        || null;
     _getFirewallRules   = deps.getFirewallRules    || null;
     _addFirewallRule    = deps.addFirewallRule      || null;
@@ -733,6 +735,24 @@ function dispatch(req, res, body) {
                     .then(wr => send(res, fileStatus(wr), wr));
             })
             .catch(error => fail(res, error));
+        return;
+    }
+
+    // World backups and game updates. These can take minutes.
+    if (['world-backups', 'world-backup', 'world-restore', 'update'].includes(srvSub)) {
+        const upkeep = _getUpkeep?.();
+        if (!upkeep) { send(res, 501, { error: 'Not implemented' }); return; }
+        if (srvSub === 'world-restore' && !isLoopbackAddress(clientIp)) {
+            send(res, 403, { error: 'Worlds can only be restored from the computer RSM runs on.' }); return;
+        }
+        const work = {
+            'world-backups': async () => ({ backups: upkeep.list(srvId).map(({ name, created, reason, bytes }) => ({ name, created, reason, bytes })) }),
+            'world-backup':  async () => ({ backup: (await upkeep.backup(srvId)).name }),
+            'world-restore': async () => upkeep.restore(srvId, String(body?.name || '')),
+            'update':        async () => upkeep.update(srvId),
+        }[srvSub];
+        // A refusal (busy, running, not updatable) is the caller's to fix.
+        work().then(result => send(res, 200, result)).catch(error => send(res, 409, { error: error.message }));
         return;
     }
 

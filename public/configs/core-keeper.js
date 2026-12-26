@@ -1,6 +1,14 @@
+import { win } from './server-files.js';
 // Core Keeper dedicated server. Launch arguments are in the README.txt and
 // ARGUMENTS.txt that ship with the server. It has no console commands.
 export const coreKeeper = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, dirs }) => {
+        const base = resolve(arg('datapath')) || win.join(dirs.localLow, 'Pugstorm', 'Core Keeper', 'DedicatedServer');
+        return [['Worlds', win.join(base, 'worlds')], ['World list', win.join(base, 'worldinfos')], ['Settings', win.join(base, 'ServerConfig.json')], ['Admins', win.join(base, 'admins.json')], ['Bans', win.join(base, 'PlayerBans.json')]];
+    },
+    connection: ({ arg }) => ({ world: arg('worldname'), players: arg('maxplayers'), ports: { game: arg('port') } }),
+
     meta: {
         displayName: 'Core Keeper',
         icon: 'logos/coreKeeperLogo.png',

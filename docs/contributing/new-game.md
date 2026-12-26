@@ -239,4 +239,34 @@ When you press **Stop** (or restart a server), RSM first asks the game to save a
 
 ---
 
+### Step 6--Say Where Saves and Join Details Are {: .rsm-header }
+
+Everything RSM knows about one game stays in that game's config.
+
+```js
+// Required: what a backup copies. Each entry is [label, full path, names to leave out].
+saveLocations: ({ root, read }) => [['World', win.join(root, 'world')]],
+
+// Optional: where the portal reads the world name, player limit and ports.
+// Return only what the server's own start line or settings files say.
+connection: ({ arg }) => ({ world: arg('world'), players: arg('maxplayers'), ports: { game: arg('port') } }),
+
+// Optional: how to ask a running server to save, and to warn players.
+upkeep: {
+    save: ['save-all'],
+    announce: text => `say ${text}`,
+    ownBackups: 'Say here if the game keeps its own backups.',
+},
+```
+
+| Given to the function | What it is |
+| :--- | :--- |
+| `arg('name')` | The value after `-name` or `+name` on the start line |
+| `root` | The server's folder |
+| `read(path)` | A file's text, or an empty string |
+
+Shared readers such as `win.join` come from `public/configs/server-files.js`. The keys under `ports` are the `id`s in `firewallPorts`; a port defined with both `tcp` and `udp` false is never sent to the portal.
+
+---
+
 <p align="center"><i>Once your game is added, don't forget to add a docs page at <code>docs/servers/your-game.md</code> and check the <a href="checklist.md">Checklist</a> before opening a PR.</i></p>

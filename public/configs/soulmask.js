@@ -1,5 +1,17 @@
+import { win } from './server-files.js';
 // Soulmask uses only launch arguments -- no pre-existing config file.
 export const soulmask = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ rootWith }) => {
+        const saved = win.join(rootWith('WS'), 'WS', 'Saved');
+        return [['Worlds', win.join(saved, 'Worlds')], ['Accounts', win.join(saved, 'Accounts')], ['Settings', win.join(saved, 'Config')], ['Gameplay settings', win.join(saved, 'GameplaySettings')]];
+    },
+    connection: ({ arg }) => ({ players: arg('MaxPlayers'), ports: { game: arg('Port'), query: arg('QueryPort') } }),
+    upkeep: {
+        save: ['SaveWorld 1'],
+        ownBackups: 'Soulmask copies its world on a timer.',
+    },
+
     meta: {
         displayName: 'Soulmask',
         icon: 'logos/soulmaskLogo.png',

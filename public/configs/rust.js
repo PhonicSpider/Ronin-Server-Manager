@@ -1,8 +1,18 @@
+import { win } from './server-files.js';
 // A "key value" line in server.cfg.
 const cfgLine = (key) => new RegExp(`^([ \\t]*${key.replace('.', '\\.')}[ \\t]+)("[^"\\r\\n]*"|[^\\s]+)`, 'm');
 const cfgValue = (content, key) => content.match(cfgLine(key))?.[2].replace(/^"|"$/g, '') || null;
 
 export const rust = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, rootWith }) => [['World', win.join(rootWith('server'), 'server', arg('server.identity') || 'my_server_identity')]],
+    connection: ({ arg }) => ({ world: arg('server.level'), players: arg('server.maxplayers'), ports: { game: arg('server.port'), query: arg('server.queryport') } }),
+    upkeep: {
+        save: ['server.save'],
+        announce: text => `say ${text}`,
+        ownBackups: 'Rust keeps its own save backups (server.savebackupcount).',
+    },
+
     meta: {
         displayName: 'Rust',
         icon: 'logos/rustLogo.png',

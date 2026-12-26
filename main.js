@@ -28,10 +28,13 @@ const serverProtocols = require('./server-protocols');
 const { createSecretStore } = require('./secret-store');
 const { buildLaunch, isExpectedStopCommand, gameExitCode } = require('./launch-command');
 const { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./server-store');
-const { tailLog } = require('./log-tail');
+const { tailLog, keepLines } = require('./log-tail');
+const { parseConnectionCode, mergeSettings } = require('./connection-code');
+const { createPortalOverview } = require('./portal-overview');
 const { ALLOW_CTRL_C_SCRIPT } = require('./console-signal');
 const { guardIpc } = require('./ipc-guard');
-const { createSecretSource } = require('./secret-mask');
+const { createSecretSource, mask } = require('./secret-mask');
+const { createUpkeepApp } = require('./upkeep-main');
 
 // Before any handler is registered: only RSM's own page may call them.
 guardIpc(ipcMain, path.join(__dirname, 'public/index.html'));
@@ -49,7 +52,7 @@ else app.on('second-instance', () => {
 
 // Encrypts the REST API key and Citadel agent token on disk (Windows DPAPI).
 const secretStore = createSecretStore(safeStorage);
-const { listProcessesByImageName, listChildProcesses, listRunningServices, createProcessSampler } = require('./windows-processes');
+const { listProcessesByImageName, listChildProcesses, listRunningServices, createProcessSampler, processStartTime } = require('./windows-processes');
 
 // Never download/install without an explicit user action -- checking is safe
 // to do silently on startup, but replacing the running exe is not.
@@ -106,6 +109,7 @@ apiServer.init({
     queryPlayerCount:   serverProtocols.queryPlayerCount,
     sendNetworkCommand: serverProtocols.sendNetworkCommand,
     noteServerCommand:  noteServerCommand,
+    getUpkeep:          () => upkeepApp?.api,
 });
 
 // Passwords hidden from console and log text before it goes to Citadel.
@@ -124,7 +128,41 @@ const getServerSecrets = createSecretSource({
     },
 });
 
+// A line for the SYSTEM & BOOT LOGS box.
+const tellWindow = message => {
+    console.log(message);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('system-info', message);
+};
+
+// Machine figures, warnings and activity for the portal's dashboard.
+const portalOverview = createPortalOverview({
+    getServers:   () => managedServers,
+    getStats:     () => serverStats,
+    getBackups:   () => upkeepApp?.api.overview() || [],
+    getSchedule:  () => upkeepApp?.api.schedule() || { next: null, totalBytes: 0, drive: null },
+    getStartedAt: id => activeProcesses[id]?.startedAt || null,
+    getDetails:   server => upkeepApp.api.details(server),
+    getQuickActions: async server => (await loadRegistry())[server.type]?.quickActions,
+    countPlayers: server => serverProtocols.queryPlayerCount(server),
+    // What the box shows, one line per entry.
+    readActivity: async () => (!mainWindow || mainWindow.isDestroyed()) ? [] : mainWindow.webContents.executeJavaScript(
+        "[...document.getElementById('system-console')?.children || []].map(line => line.textContent.replace(/\\s+/g, ' ').trim())"),
+    secretsFor:   server => getServerSecrets(server).secrets,
+    mask,
+});
+
 roninAgent.init({
+    getOverview:        () => portalOverview.read(),
+    startBackup:        id => {
+        if (!upkeepApp) throw new Error('Server Manager is still starting.');
+        upkeepApp.api.startBackup(id, tellWindow);
+    },
+    killServer:         (id, done) => ipcMain.emit('kill-server', {
+        reply: (channel, data) => {
+            if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data);
+        }
+    }, activeProcesses[id]?.pid, done),
+    setAutoRestart,
     getManagedServers:  () => managedServers,
     getServerSecrets,
     report: (message) => {
@@ -151,10 +189,12 @@ roninAgent.init({
 });
 
 let mainWindow;
+let upkeepApp = null; // backups, updates and schedules, set up near the end of this file
 let tray = null;
 const activeProcesses  = {};
 const serverStats      = {}; // { [srvId]: { cpu, ramMB } } -- updated each heartbeat tick
 const pendingRestarts  = {}; // { [srvId]: srv } -- set by restart-server, consumed by stopServerCleanup
+const STARTED_WITH_WINDOWS = '--started-with-windows';
 const DATA_FILE       = path.join(app.getPath('userData'), 'servers.json');
 const API_CONFIG_FILE = path.join(app.getPath('userData'), 'api-config.json');
 const TLS_CERT_FILE   = path.join(app.getPath('userData'), 'rsm-tls-cert.pem');
@@ -377,6 +417,10 @@ function relinkServer(srv, pid, serviceName = null) {
     managedServers[index].pid = pid;
     managedServers[index].status = 'Online';
     activeProcesses[srv.id] = { pid, shell: null, cleanup: stopServerCleanup, startedAt: Date.now(), serviceName: serviceName || null };
+    // It was running before RSM found it: ask Windows when it really started.
+    processStartTime(pid).then(started => {
+        if (started && activeProcesses[srv.id]?.pid === pid) activeProcesses[srv.id].startedAt = started;
+    }).catch(() => {});
 
     // Persist Online status so it survives a second app restart
     persistServers();
@@ -492,7 +536,11 @@ app.whenReady().then(async () => {
     if (startupProblem) dialog.showErrorBox('Server list could not be loaded', startupProblem);
 
     // Give the UI 3 seconds to load before reporting re-linked processes
-    setTimeout(syncActiveServers, 3000);
+    // Schedules start once it is known which servers are already running.
+    setTimeout(async () => {
+        await syncActiveServers();
+        upkeepApp.begin(process.argv.includes(STARTED_WITH_WINDOWS));
+    }, 3000);
 
     // Startup update check -- runs concurrently with the relink scan above so
     // it doesn't add extra wait on top in the common case. The renderer's init
@@ -529,6 +577,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
     console.log('[RSM] will-quit -- stopping API server and shutting down');
+    upkeepApp?.end();
     apiServer.stop();
     roninAgent.stop();
 });
@@ -707,6 +756,11 @@ ipcMain.on('save-servers', (event, updatedList) => {
         const existing = managedServers.find(managedServer => managedServer.id === newSrv.id);
         return {
             ...newSrv,
+            // Kept by the main process; the window's copy may be older.
+            upkeep: existing?.upkeep,
+            backupPaths: existing?.backupPaths,
+            lastMemoryMB: existing?.lastMemoryMB,
+            autoRestart: existing?.autoRestart,
             pid: existing ? existing.pid : null,
             status: existing ? existing.status : 'Offline',
             logs: existing ? existing.logs : ""
@@ -726,6 +780,7 @@ function sendConsoleOut(event, id, msg) {
     event.reply('console-out', { id, msg });
     // Forward to the Citadel portal SSE stream (no-op if the agent is offline).
     roninAgent.notifyConsoleOutput(id, msg);
+    upkeepApp?.consoleLine(id, msg);
     const idx = managedServers.findIndex(managedServer => managedServer.id === id);
     if (idx === -1) return;
     const current = managedServers[idx].logs || '';
@@ -735,12 +790,14 @@ function sendConsoleOut(event, id, msg) {
 }
 
 // --- LAUNCH ON STARTUP TOGGLE ---
+// Tells a launch by Windows apart from the owner opening RSM.
 ipcMain.on('update-startup-settings', (event, isEnabled) => {
     // From source the "app" is electron.exe, which must not be registered.
     if (!app.isPackaged) return;
     app.setLoginItemSettings({
         openAtLogin: !!isEnabled,
-        path: app.getPath('exe')
+        path: app.getPath('exe'),
+        args: [STARTED_WITH_WINDOWS],
     });
     console.log(`[RSM] Launch on startup set to: ${isEnabled}`);
 });
@@ -859,6 +916,11 @@ ipcMain.on('start-server', (event, requested) => {
     if (running || startingServers.has(srv.id)) {
         event.reply('system-info', `[RSM-WARN] "${srv.name}" is already running or starting.`);
         if (running) event.reply('status-change', { id: srv.id, status: 'Online', pid: running.pid, startedAt: running.startedAt });
+        return;
+    }
+    const doing = upkeepApp?.startBlocked(srv.id);
+    if (doing) {
+        event.reply('system-info', `[RSM-WARN] "${srv.name}" is ${doing}. Start it when that has finished.`);
         return;
     }
     event.reply('system-info', `[RSM] Gathering information for: ${srv.name}`);
@@ -1263,11 +1325,13 @@ ipcMain.on('stop-server', async (event, srvId) => {
 });
 
 // --- FORCE KILL LOGIC ---
-ipcMain.on('kill-server', async (event, rawProcessId) => {
+// `done` tells the Citadel relay how it went.
+ipcMain.on('kill-server', async (event, rawProcessId, done = () => {}) => {
     console.log(`[RSM] kill-server -- PID: ${rawProcessId}`);
     const pid = parseProcessId(rawProcessId);
     if (pid === null) {
         event.reply('system-info', '[RSM-WARN] Force kill ignored: invalid process id.');
+        done('Server is not running');
         return;
     }
 
@@ -1285,10 +1349,14 @@ ipcMain.on('kill-server', async (event, rawProcessId) => {
         console.log(`[RSM] kill-server -- PID ${pid} requires elevation, RSM is not elevated. Aborting.`);
         event.reply('elevation-required', { srvId, srvName, pid });
         event.reply('system-info', `[RSM-WARN] "${srvName}" is running with elevated permissions RSM does not have. Restart RSM as Administrator to manage it.`);
+        done('Server Manager needs to run as Administrator to stop this server');
         return;
     }
 
-    if (processEntry) expectedExits.add(processEntry[0]);
+    if (processEntry) {
+        expectedExits.add(processEntry[0]);
+        delete pendingRestarts[processEntry[0]]; // killed means stay stopped
+    }
 
     if (serviceName) {
         event.reply('system-info', `[RSM] Stopping service "${serviceName}" before force kill...`);
@@ -1301,11 +1369,30 @@ ipcMain.on('kill-server', async (event, rawProcessId) => {
     if (killOutcome.error) {
         console.error(`[RSM] kill-server -- taskkill failed for PID ${pid}:`, killOutcome.error.message);
         event.reply('system-info', `[RSM-WARN] Force kill failed for PID ${pid}: ${killOutcome.stderr.trim() || killOutcome.error.message}`);
+        if (processEntry) expectedExits.delete(processEntry[0]);
+        done(`Force kill failed: ${killOutcome.stderr.trim() || killOutcome.error.message}`);
     } else {
         console.log(`[RSM] kill-server -- process tree ${pid} force terminated`);
         const killedEntry = Object.entries(activeProcesses).find(([, processInfo]) => processInfo.pid === pid);
         if (killedEntry) killedEntry[1].cleanup();
+        done();
     }
+});
+
+// --- AUTO-RESTART AFTER A CRASH, set per server ---
+function setAutoRestart(serverId, enabled) {
+    const srv = managedServers.find(managedServer => managedServer.id === serverId);
+    if (!srv) return;
+    srv.autoRestart = enabled === true;
+    persistServers();
+    if (mainWindow && !mainWindow.isDestroyed())
+        mainWindow.webContents.send('auto-restart-changed', { id: serverId, enabled: srv.autoRestart });
+}
+ipcMain.on('set-auto-restart', (event, { id, enabled } = {}) => setAutoRestart(id, enabled));
+// Older versions had one tick box for every server: hand it on to each, once.
+ipcMain.on('adopt-auto-restart', () => {
+    for (const srv of managedServers) srv.autoRestart ??= true;
+    persistServers();
 });
 
 // --- MANUAL RE-SCAN ---
@@ -1354,13 +1441,10 @@ ipcMain.on('restart-server', (event, srvId) => {
 
 // --- LOG TAILING FUNCTION ---
 const startLogging = (logPath, event, srv, { since } = {}) => {
-    // Per-game noise patterns, declared in that game's own config
-    // (backend.logNoisePatterns) and copied onto srv at registration. Each is a
-    // lowercase substring checked against the raw line.
-    const noisePatterns = srv.logNoisePatterns || [];
-    const cleanAndFormat = (incomingText) => incomingText
-        .split(/\r?\n/)
-        .filter(line => line.trim() !== '' && !noisePatterns.some(pattern => line.toLowerCase().includes(pattern)))
+    // Per-game noise patterns are declared in that game's own config
+    // (backend.logNoisePatterns): lowercase substrings checked against the raw line.
+    const cleanAndFormat = (incomingText) => keepLines(incomingText, srv, maskRegistry?.[srv.type])
+        .split('\n')
         .map(line => line.replace(/Thread:\s+\d+\s+->\s+/, '| '))
         .join('\n');
 
@@ -1911,10 +1995,11 @@ function steamcmdBufferLines (stream, onLine) {
     stream.on('end', () => { if (buf.length) onLine(buf); });
 }
 
-function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onProgress = () => {}, extraArgs = [] }) {
+// validate is left out for updates, because it can replace files the owner changed.
+function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onProgress = () => {}, extraArgs = [], validate = true }) {
     if (!fs.existsSync(exePath)) return Promise.reject(new Error(`steamcmd.exe not found at ${exePath}`));
     fs.mkdirSync(installDir, { recursive: true });
-    const args = ['+force_install_dir', installDir, '+login', 'anonymous', '+app_update', String(appId), 'validate', ...extraArgs, '+quit'];
+    const args = ['+force_install_dir', installDir, '+login', 'anonymous', '+app_update', String(appId), ...(validate ? ['validate'] : []), ...extraArgs, '+quit'];
     onLog(`[steamcmd] ${exePath} ${args.join(' ')}`);
 
     function attempt () {
@@ -2548,29 +2633,66 @@ async function saveCitadelConfig(config) {
     });
 }
 
-ipcMain.handle('get-citadel-config', () => loadCitadelConfig());
+// The window is told whether a token is saved, never what it is.
+const citadelView = ({ agentToken, ...config }) => ({ ...config, hasToken: !!agentToken });
+const citadelComplete = config => !!(config.portalUrl && config.agentToken && config.orgSlug && config.machSlug);
+
+// Saves the portal settings and brings the link in line with them.
+async function applyCitadelConfig(config) {
+    await saveCitadelConfig(config);
+    if (config.enabled && citadelComplete(config)) {
+        roninAgent.start(config.portalUrl, config.agentToken, config.citadelApiUrl, config.orgSlug, config.machSlug);
+    } else {
+        roninAgent.stop();
+    }
+    return { success: true, config: citadelView(config) };
+}
+
+const citadelAction = work => async (event, value) => {
+    try {
+        return await work(value);
+    } catch (error) {
+        console.error('[RSM] Citadel settings not saved:', error.message);
+        return { success: false, error: `Could not save: ${error.message}` };
+    }
+};
+
+ipcMain.handle('get-citadel-config', async () => citadelView(await loadCitadelConfig()));
+
+ipcMain.handle('citadel:connect-code', citadelAction(async code => {
+    const parsed = parseConnectionCode(code);
+    if (parsed.error) return { success: false, error: parsed.error };
+    // A code from someone else would give their portal control of these servers.
+    const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'question', buttons: ['Connect', 'Cancel'], defaultId: 1, cancelId: 1,
+        message: `Connect to ${parsed.host}?`,
+        detail: 'That site will be able to start, stop and send commands to your servers. Only continue if you made this code yourself.',
+    });
+    if (response !== 0) return { success: false, cancelled: true };
+    return applyCitadelConfig({ ...parsed.settings, enabled: true });
+}));
+
+// The Connect and Disconnect buttons: the saved values stay either way.
+ipcMain.handle('citadel:set-enabled', citadelAction(async enabled => {
+    const config = { ...await loadCitadelConfig(), enabled: !!enabled };
+    if (config.enabled && !citadelComplete(config)) return { success: false, error: 'Paste a connection code first.' };
+    return applyCitadelConfig(config);
+}));
+
+// "Advanced": the settings typed one by one.
+ipcMain.handle('citadel:save-advanced', citadelAction(async typed => {
+    const stored = await loadCitadelConfig();
+    const merged = mergeSettings(stored, typed || {});
+    if (stored.agentToken && !merged.agentToken) return { success: false, error: 'The address changed, so type the agent token again.' };
+    return applyCitadelConfig(merged);
+}));
 
 // Lets the renderer sync its badge/status-text to the agent's real current
 // state on load, rather than relying solely on the 'citadel-status' push --
 // the agent connects synchronously during app.whenReady(), which can (and
 // often does) complete before the renderer's script has attached that
 // listener, leaving the UI stuck showing its default disconnected state.
-ipcMain.handle('get-citadel-status', () => roninAgent.getStatus());
-
-ipcMain.on('save-citadel-config', async (event, config) => {
-    console.log(`[RSM] save-citadel-config -- enabled: ${config.enabled}`);
-    try {
-        await saveCitadelConfig(config);
-    } catch (error) {
-        console.error('[RSM] save-citadel-config -- could not save, leaving the agent as it was:', error.message);
-        return;
-    }
-    if (config.enabled && config.portalUrl && config.agentToken && config.orgSlug && config.machSlug) {
-        roninAgent.start(config.portalUrl, config.agentToken, config.citadelApiUrl, config.orgSlug, config.machSlug);
-    } else {
-        roninAgent.stop();
-    }
-});
+ipcMain.handle('get-citadel-status', () => ({ status: roninAgent.getStatus(), reason: roninAgent.getStatusReason() }));
 
 // ── Citadel game-library (file repository) ─────────────────────────────────────
 // These expose the published game-server build catalog to the renderer. If the
@@ -2613,4 +2735,47 @@ ipcMain.handle('citadel-download-version', async (event, { game, versionId, dest
     } catch (err) {
         return { ok: false, error: err.message };
     }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  UPKEEP: backups, game updates, daily restarts, start after reboot
+// ─────────────────────────────────────────────────────────────────────────────
+
+upkeepApp = createUpkeepApp({
+    app, ipcMain, dialog, replyToWindow, loadRegistry, runExecutable,
+    getServers:     () => managedServers,
+    getStats:       () => serverStats,
+    getMainWindow:  () => mainWindow,
+    processInfo:    (id) => activeProcesses[id],
+    isStarting:     (id) => startingServers.has(id),
+    persist:        persistServers,
+    writeConsole:   (id, text) => sendConsoleOut(replyToWindow(), id, text),
+    rescan:         () => syncActiveServers(true),
+    canStop:        async (pid) => (await _canTerminateProcess(pid)) || _isElevated(),
+    trustDirectory: (folder) => configFileGuard.trustDirectory(folder),
+    updateInstall:  async ({ root, appId, onLog }) => {
+        const { exePath } = await steamcmdEnsure(path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD'));
+        await steamcmdInstallApp({ exePath, appId, installDir: root, onLog, validate: false });
+    },
+    addServers: (added) => {
+        if (!added.length) return;
+        for (const server of added) {
+            managedServers.push(normalizeServer(server));
+            if (server.workingDir) configFileGuard.trustDirectory(server.workingDir);
+        }
+        persistServers();
+        publishServerList({ refreshWindow: true });
+    },
+    // Keys and tokens are encrypted for this PC, so they are never exported.
+    readAppSettings: async () => {
+        const { apiKey, ...api } = await loadApiConfig();
+        const { agentToken, ...citadel } = await loadCitadelConfig();
+        return { api, citadel };
+    },
+    // Only fills in what this PC does not have yet, switched off until the key
+    // or token is entered again.
+    applyAppSettings: async ({ api, citadel }) => {
+        if (api && !fs.existsSync(API_CONFIG_FILE)) await saveApiConfig({ ...api, enabled: false, apiKey: '' });
+        if (citadel?.portalUrl && !(await loadCitadelConfig()).portalUrl) await saveCitadelConfig({ ...citadel, enabled: false, agentToken: '' });
+    },
 });

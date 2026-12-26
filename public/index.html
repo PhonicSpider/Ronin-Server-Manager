@@ -90,7 +90,7 @@
          ================================================================ -->
     <div id="no-selection" class="placeholder-view">
         <header class="header" style="width: 100%; text-align: left; margin-bottom: 30px;">
-            <h1>Server Overview</h1>
+            <h1>Machine Overview</h1>
             <p class="tiny-label" id="current-time">System Status: Active</p>
         </header>
 
@@ -111,6 +111,15 @@
                     <text x="60" y="55" class="gauge-val-text gauge-val-ram" id="total-ram-val" text-anchor="middle">0%</text>
                 </svg>
             </div>
+        </div>
+
+        <div id="upkeep-home" class="card" style="display:none;">
+            <div class="upkeep-row">
+                <span class="stat-label">YOUR SERVERS</span>
+                <button id="upkeep-all" class="btn btn-outline">Back up all</button>
+            </div>
+            <div id="upkeep-home-list"></div>
+            <p id="upkeep-home-note" class="upkeep-note" aria-live="polite"></p>
         </div>
 
         <!-- System-wide network throughput graph -->
@@ -149,6 +158,53 @@
                 </div>
             </div>
         </header>
+
+        <div class="server-tabs" role="tablist">
+            <button id="tab-console" class="server-tab active" role="tab">Server</button>
+            <button id="tab-upkeep" class="server-tab" role="tab">Upkeep</button>
+        </div>
+
+        <div id="upkeep-panel">
+            <p id="upkeep-note" class="upkeep-note" aria-live="polite"></p>
+            <div class="card">
+                <h3>Backups</h3>
+                <p class="upkeep-hint">A copy of the world and settings, so a mistake or a bad update can be undone.</p>
+                <p id="upkeep-own" class="upkeep-hint"></p>
+                <div class="upkeep-line">
+                    <button id="upkeep-now" class="btn btn-launch">Back up now</button>
+                    <label>Every <input type="number" id="upkeep-every" min="0" max="168" placeholder="off"> hours while running</label>
+                    <label>Keep <input type="number" id="upkeep-keep" min="1" max="100"></label>
+                </div>
+                <div id="upkeep-list" class="upkeep-list"></div>
+                <details>
+                    <summary>What is copied, and where to</summary>
+                    <ul id="upkeep-places"></ul>
+                    <p id="upkeep-destination" class="upkeep-hint"></p>
+                    <div class="upkeep-line">
+                        <button id="upkeep-choose-folder" class="btn btn-outline">Choose the world folder myself</button>
+                        <button id="upkeep-reset-folder" class="btn btn-outline">Use the usual folders</button>
+                        <button id="upkeep-change-destination" class="btn btn-outline">Change where backups go</button>
+                    </div>
+                </details>
+            </div>
+            <div class="card">
+                <h3>Game updates</h3>
+                <p id="upkeep-update-note" class="upkeep-hint"></p>
+                <button id="upkeep-update" class="btn btn-outline">Update game</button>
+            </div>
+            <div class="card">
+                <h3>Schedule</h3>
+                <div class="upkeep-line">
+                    <label><input type="checkbox" id="upkeep-restart"> Restart every day at</label>
+                    <input type="time" id="upkeep-restart-at">
+                </div>
+                <p class="upkeep-hint">Players are warned first, and the world is backed up while the server is stopped.</p>
+                <div class="upkeep-line">
+                    <label><input type="checkbox" id="upkeep-boot"> Start this server after the PC restarts</label>
+                </div>
+                <p class="upkeep-hint">Servers start one at a time once you are signed in to Windows.</p>
+            </div>
+        </div>
 
         <!-- Shown after quick setup creates this server -->
         <div id="ready-panel" class="card ready-panel" style="display:none;" aria-live="polite"></div>
@@ -266,6 +322,17 @@
         <header class="header">
             <h1>Global Settings</h1>
         </header>
+
+        <div class="card" style="margin-bottom: 25px;">
+            <h3>Back up everything</h3>
+            <p class="upkeep-hint">One file with your server list, ports and settings, for moving to a new PC or surviving a dead drive. Games are not included.</p>
+            <div class="upkeep-line">
+                <button id="everything-export" class="btn btn-launch">Back up everything</button>
+                <button id="everything-import" class="btn btn-outline">Bring in a backup</button>
+                <label><input type="checkbox" id="everything-worlds" checked> Include the worlds</label>
+            </div>
+            <p id="everything-note" class="upkeep-note" aria-live="polite"></p>
+        </div>
 
         <!-- Storage Paths -->
         <div class="card" style="margin-bottom: 25px; border: 1px solid var(--border); background: rgba(255,255,255,0.02);">
@@ -491,76 +558,43 @@
         <div class="card" style="margin-top: 20px;">
             <h3>⬡ Ronin Citadel Portal</h3>
             <div class="setting-info">
-                <p style="margin: 0 0 14px;">Connect this RSM instance to your Ronin Citadel portal so you can monitor and control servers remotely from the web.</p>
+                <p style="margin: 0 0 14px;">See and control your servers from the web. In the portal, open your machine, make a connection code, copy it and paste it here.</p>
             </div>
 
-            <div class="setting-row" style="margin-bottom: 16px;">
-                <span>Enable Citadel Connection</span>
-                <input type="checkbox" id="citadel-enabled-chk" onchange="toggleCitadelEnabled(this.checked)">
+            <div id="citadel-status-text" role="status" style="font-size: 13px; color: var(--dim); margin-bottom: 8px;">Not connected</div>
+            <button class="btn btn-outline" id="citadel-toggle-btn" onclick="toggleCitadelLink()" style="display:none; margin-bottom: 12px;">Disconnect</button>
+
+            <label class="tiny-label" for="citadel-code-input" style="display:block;">CONNECTION CODE</label>
+            <div class="path-group" style="gap: 8px;">
+                <input type="password" id="citadel-code-input" placeholder="Paste your connection code" autocomplete="off" spellcheck="false" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
+                <button class="btn btn-outline" onclick="connectWithCode()">Connect</button>
             </div>
+            <p style="font-size: 11px; color: var(--dim); margin-top: 8px;">Keep the code private, like a password.</p>
 
-            <div id="citadel-settings-body">
-                <div style="margin-bottom: 14px;">
-                    <label class="tiny-label">PORTAL URL</label>
-                    <div class="path-group" style="gap: 8px;">
-                        <input type="text" id="citadel-url-input" placeholder="https://your-portal.example.com"
-                               style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
-                        <button class="btn btn-outline" onclick="saveCitadelSettings()">Save</button>
+            <details style="margin-top: 14px;">
+                <summary style="cursor: pointer; color: var(--dim);">Advanced</summary>
+                    <label class="tiny-label" for="citadel-url-input" style="display:block; margin-top: 12px;">PORTAL URL</label>
+                    <div class="path-group">
+                        <input type="text" id="citadel-url-input" placeholder="https://your-portal.example.com" autocomplete="off" spellcheck="false" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
                     </div>
-                </div>
-
-                <div>
-                    <label class="tiny-label">AGENT TOKEN</label>
-                    <div class="path-group" style="gap: 8px;">
-                        <input type="text" id="citadel-token-input" placeholder="Paste agent token from portal"
-                               style="font-family: monospace; font-size: 11px; letter-spacing: 0.5px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
+                    <label class="tiny-label" for="citadel-token-input" style="display:block; margin-top: 12px;">AGENT TOKEN</label>
+                    <div class="path-group">
+                        <input type="password" id="citadel-token-input" placeholder="Not saved yet" autocomplete="off" spellcheck="false" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
                     </div>
-                    <p style="font-size: 11px; color: var(--dim); margin-top: 8px; line-height: 1.5;">
-                        Generate an agent token from <strong>Portal → Machines → your machine → Setup</strong>, then paste it here.
-                        The token is stored locally and never sent anywhere except your portal.
-                    </p>
-                </div>
-
-                <div style="margin-top: 14px;">
-                    <label class="tiny-label">ORG SLUG</label>
-                    <div class="path-group" style="gap: 8px;">
-                        <input type="text" id="citadel-org-input" placeholder="e.g. ronin-empire"
-                               style="font-family: monospace; font-size: 11px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
+                    <label class="tiny-label" for="citadel-org-input" style="display:block; margin-top: 12px;">ORG NAME FROM THE PORTAL ADDRESS</label>
+                    <div class="path-group">
+                        <input type="text" id="citadel-org-input" placeholder="e.g. ronin-empire" autocomplete="off" spellcheck="false" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
                     </div>
-                </div>
-
-                <div style="margin-top: 14px;">
-                    <label class="tiny-label">MACHINE SLUG</label>
-                    <div class="path-group" style="gap: 8px;">
-                        <input type="text" id="citadel-mach-input" placeholder="e.g. main-dedi"
-                               style="font-family: monospace; font-size: 11px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
-                        <button class="btn btn-outline" onclick="saveCitadelSettings()">Save</button>
+                    <label class="tiny-label" for="citadel-mach-input" style="display:block; margin-top: 12px;">MACHINE NAME FROM THE PORTAL ADDRESS</label>
+                    <div class="path-group">
+                        <input type="text" id="citadel-mach-input" placeholder="e.g. main-dedi" autocomplete="off" spellcheck="false" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
                     </div>
-                    <p style="font-size: 11px; color: var(--dim); margin-top: 8px; line-height: 1.5;">
-                        Org &amp; machine slugs come from the portal machine's URL
-                        (<code>/{orgSlug}/machines/{machSlug}</code>). Both are required — the agent
-                        connects to <code>wss://&lt;portal&gt;/{orgSlug}/machines/{machSlug}</code>.
-                    </p>
-                </div>
-
-                <div style="margin-top: 14px;">
-                    <label class="tiny-label">CITADEL API URL (OPTIONAL)</label>
-                    <div class="path-group" style="gap: 8px;">
-                        <input type="text" id="citadel-api-url-input" placeholder="Defaults to the portal URL"
-                               style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
-                        <button class="btn btn-outline" onclick="saveCitadelSettings()">Save</button>
+                    <label class="tiny-label" for="citadel-api-url-input" style="display:block; margin-top: 12px;">FILE LIBRARY ADDRESS (USUALLY EMPTY)</label>
+                    <div class="path-group">
+                        <input type="text" id="citadel-api-url-input" placeholder="Same as the portal URL" autocomplete="off" spellcheck="false" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 10px;">
                     </div>
-                    <p style="font-size: 11px; color: var(--dim); margin-top: 8px; line-height: 1.5;">
-                        Override only if the Citadel REST API (game-server file library) lives at a
-                        different origin than the portal. Leave blank to use the portal URL.
-                    </p>
-                </div>
-
-                <div style="margin-top: 14px;">
-                    <label class="tiny-label">CONNECTION STATUS</label>
-                    <div id="citadel-status-text" style="font-size: 12px; color: var(--dim); margin-top: 4px;">Not connected</div>
-                </div>
-            </div>
+                <button class="btn btn-outline" onclick="saveCitadelSettings()" style="margin-top: 12px;">Save</button>
+            </details>
         </div>
     </div>
 
@@ -1018,5 +1052,6 @@
 
 
 <script type="module" src="renderer.js"></script>
+<script type="module" src="upkeep-ui.js"></script>
 </body>
 </html>

@@ -1,5 +1,13 @@
+import { win } from './server-files.js';
 // Satisfactory uses a browser-based manager API; settings are configured in-game.
 export const satisfactory = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, dirs }) => {
+        const base = resolve(arg('UserDir'));
+        const saved = base ? win.join(base, 'Saved') : win.join(dirs.localAppData, 'FactoryGame', 'Saved');
+        return [['Saves', win.join(saved, 'SaveGames')]];
+    },
+
     meta: {
         displayName: 'Satisfactory',
         icon: 'logos/satisfactoryLogo.png',

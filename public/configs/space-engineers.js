@@ -1,3 +1,4 @@
+import { win, baseName, tag, join } from './server-files.js';
 import { readXmlTag, setXmlTag } from './config-writers.js';
 
 // The smallest settings file the server builds a world from.
@@ -15,6 +16,28 @@ const SE_CONFIG = `<?xml version="1.0"?>
 `;
 
 export const spaceEngineers = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ arg, resolve, root }) => {
+        const instance = resolve(arg('path')) || root;
+        return [['Worlds', win.join(instance, 'Saves')], ['Settings', win.join(instance, 'SpaceEngineers-Dedicated.cfg')]];
+    },
+    connection: ({ file, read }) => {
+        const config = file('Settings');
+        const text = read(config);
+        // LoadWorld names the world's folder, or the save file inside it.
+        const loaded = tag(text, 'LoadWorld').replace(/[\\/]Sandbox\.sbc$/i, '');
+        return {
+            world: baseName(loaded) || tag(text, 'WorldName'),
+            players: (loaded && tag(read(join(loaded, 'Sandbox_config.sbc')), 'MaxPlayers')) || tag(text, 'MaxPlayers'),
+            ports: { game: tag(text, 'ServerPort'), steam: tag(text, 'SteamPort') },
+        };
+    },
+    upkeep: {
+        save: ['save'],
+        announce: text => `say ${text}`,
+        ownBackups: 'Space Engineers keeps its own backups (MaxBackupSaves in the world settings).',
+    },
+
     meta: {
         displayName: 'Space Engineers',
         icon: 'logos/seLogo.png',
@@ -38,6 +61,7 @@ export const spaceEngineers = {
             'memory values',
             'statistics legend',
             'statistics values',
+            'statistics,', // the once-a-minute rows of numbers
             // 'loading cube blocks' intentionally not filtered -- kept visible.
             'created block definitions',
         ],

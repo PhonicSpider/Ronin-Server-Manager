@@ -104,10 +104,22 @@ async function init() {
     if (startupChk) startupChk.checked = startupPref;
     // Older versions removed the Windows startup entry on every launch.
     if (startupPref) window.api.send('update-startup-settings', true);
+    // Older versions had one Auto-Restart tick for every server.
+    if (servers.length && localStorage.getItem('auto-restart') !== null) {
+        if (localStorage.getItem('auto-restart') === 'true') {
+            window.api.send('adopt-auto-restart');
+            for (const server of servers) server.autoRestart ??= true;
+        }
+        localStorage.removeItem('auto-restart');
+    }
     const autoRestartChk = document.getElementById('auto-restart-chk');
     if (autoRestartChk) {
-        autoRestartChk.checked = localStorage.getItem('auto-restart') === 'true';
-        autoRestartChk.onchange = () => localStorage.setItem('auto-restart', autoRestartChk.checked);
+        autoRestartChk.onchange = () => {
+            const server = servers.find(candidate => candidate.id === activeId);
+            if (!server) return;
+            server.autoRestart = autoRestartChk.checked;
+            window.api.send('set-auto-restart', { id: server.id, enabled: server.autoRestart });
+        };
     }
 
     if (!cfgBackupDir) {
@@ -270,6 +282,8 @@ window.showView = (viewName) => {
     if (viewName === 'home')    document.querySelector('.nav-item[onclick*="home"]')?.style.setProperty('border-left', '3px solid var(--accent)');
     if (viewName === 'portier') document.getElementById('nav-portier')?.style.setProperty('border-left', '3px solid var(--accent)');
 
+    if (viewName === 'home') window.upkeepUi?.homeShown();
+
     if (viewName !== 'manager') {
         activeId = null;
         renderSidebar();
@@ -362,6 +376,7 @@ function selectServer(id) {
     updateGauge('ram', 0, '...');
 
     showView('manager');
+    window.upkeepUi?.serverSelected(id);
     const typeLabel = srv.type ? ` [${srv.type}]` : "";
     document.getElementById('active-name').innerText = srv.name + typeLabel;
 
@@ -405,6 +420,9 @@ function selectServer(id) {
     if (editCfgBtn) {
         editCfgBtn.style.display = config?.gameFiles?.configs?.length ? 'inline-flex' : 'none';
     }
+
+    const autoRestartBox = document.getElementById('auto-restart-chk');
+    if (autoRestartBox) autoRestartBox.checked = srv.autoRestart === true;
 
     // Populate quick action buttons from the game config
     const actions = config?.quickActions || [];
@@ -1188,6 +1206,13 @@ function stopStatusDashboard() {
 //
 
 // Syncs the server list when a 3rd-party tool writes directly to servers.json
+window.api.receive('auto-restart-changed', ({ id, enabled }) => {
+    const server = servers.find(candidate => candidate.id === id);
+    if (server) server.autoRestart = enabled;
+    const box = document.getElementById('auto-restart-chk');
+    if (box && activeId === id) box.checked = enabled;
+});
+
 window.api.receive('servers-updated', (updatedList) => {
     if (!Array.isArray(updatedList)) return;
     servers = updatedList;
@@ -1277,7 +1302,7 @@ function handleCrash(srv, crash) {
         document.getElementById('crash-alert').style.display = 'block';
         document.getElementById('crash-msg').innerText = `Crash at ${crash.time}`;
     }
-    if (!document.getElementById('auto-restart-chk')?.checked) return;
+    if (!servers.find(server => server.id === srv.id)?.autoRestart) return;
 
     const now = Date.now();
     const recent = (recentAutoRestarts[srv.id] || []).filter(time => now - time < AUTO_RESTART_WINDOW_MILLISECONDS);
@@ -2401,94 +2426,91 @@ window.regenerateApiKey = async () => {
 //      \____|___| |_/_/   \_\____/|_____|_____|
 //
 
-let _citadelConfig = { enabled: false, portalUrl: '', agentToken: '', citadelApiUrl: '', orgSlug: '', machSlug: '' };
+let _citadelConfig = { enabled: false, hasToken: false };
+let _citadelStatus = { status: 'disconnected', reason: '' };
+
+const citadelField = id => document.getElementById(`citadel-${id}-input`);
+const CITADEL_FIELDS = { portalUrl: 'url', citadelApiUrl: 'api-url', orgSlug: 'org', machSlug: 'mach' };
+
+// Puts the saved settings on screen. The token itself never reaches the window.
+function _showCitadelConfig(config) {
+    _citadelConfig = config;
+    for (const [key, id] of Object.entries(CITADEL_FIELDS)) {
+        const input = citadelField(id);
+        if (input) input.value = config[key] || '';
+    }
+    const token = citadelField('token');
+    if (token) {
+        token.value = '';
+        token.placeholder = config.hasToken ? 'Saved. Type here only to replace it' : 'Not saved yet';
+    }
+    const badge = document.getElementById('citadel-badge');
+    if (badge && (config.enabled || config.portalUrl)) badge.style.display = 'inline-block';
+    _applyCitadelStatus(_citadelStatus.status, _citadelStatus.reason);
+}
 
 async function loadCitadelSettings() {
     try {
-        _citadelConfig = await window.api.invoke('get-citadel-config');
-    } catch (error) {
-        _citadelConfig = { enabled: false, portalUrl: '', agentToken: '', citadelApiUrl: '', orgSlug: '', machSlug: '' };
-    }
-    const enabledChk  = document.getElementById('citadel-enabled-chk');
-    const urlInput    = document.getElementById('citadel-url-input');
-    const tokenInput  = document.getElementById('citadel-token-input');
-    const apiUrlInput = document.getElementById('citadel-api-url-input');
-    const orgInput    = document.getElementById('citadel-org-input');
-    const machInput   = document.getElementById('citadel-mach-input');
-    if (enabledChk) enabledChk.checked = !!_citadelConfig.enabled;
-    if (urlInput)   urlInput.value     = _citadelConfig.portalUrl  || '';
-    if (tokenInput) tokenInput.value   = _citadelConfig.agentToken || '';
-    if (apiUrlInput) apiUrlInput.value = _citadelConfig.citadelApiUrl || '';
-    if (orgInput)   orgInput.value     = _citadelConfig.orgSlug  || '';
-    if (machInput)  machInput.value    = _citadelConfig.machSlug || '';
-    _updateCitadelBodyOpacity(_citadelConfig.enabled);
-
-    const badge = document.getElementById('citadel-badge');
-    if (badge && (_citadelConfig.enabled || _citadelConfig.portalUrl)) {
-        badge.style.display = 'inline-block';
-    }
-
-    // Pull the agent's actual current status rather than waiting on the next
-    // 'citadel-status' push. The agent connects synchronously during
-    // app.whenReady(), which routinely finishes (or even fully connects)
-    // before this script attaches its listener -- without this pull, an
-    // early push is simply missed and the badge is stuck showing its default
-    // disconnected state even while the agent is genuinely connected.
-    try {
-        const status = await window.api.invoke('get-citadel-status');
-        if (status) _applyCitadelStatus(status);
-    } catch (error) { /* main process not ready yet -- next status push will catch up */ }
+        _showCitadelConfig(await window.api.invoke('get-citadel-config'));
+        // Pull the current status too: the agent can connect before this script
+        // starts listening, and that push would be missed.
+        const current = await window.api.invoke('get-citadel-status');
+        if (current) _applyCitadelStatus(current.status, current.reason);
+    } catch (error) { /* main process not ready yet -- the next status push will catch up */ }
 }
 
-function _updateCitadelBodyOpacity(enabled) {
-    const body = document.getElementById('citadel-settings-body');
-    if (body) {
-        body.style.opacity       = enabled ? '1' : '0.5';
-        body.style.pointerEvents = enabled ? '' : 'none';
+// Runs one settings change and shows what came of it.
+async function _changeCitadel(channel, value, done) {
+    const result = await window.api.invoke(channel, value);
+    if (result.cancelled) return false;
+    if (!result.success) {
+        window.updateSystemLog(`Citadel Portal: ${result.error}`);
+        const line = document.getElementById('citadel-status-text');
+        if (line) { line.textContent = result.error; line.style.color = '#e6a817'; }
+        return false;
     }
+    _showCitadelConfig(result.config);
+    window.updateSystemLog(done);
+    return true;
 }
 
-// Pull the current values of every Citadel field into _citadelConfig. When
-// `keepExisting` is true, blank inputs fall back to the stored value (used by the
-// enable toggle so flipping the switch never wipes saved settings).
-function _readCitadelInputs(keepExisting) {
-    const urlInput    = document.getElementById('citadel-url-input');
-    const tokenInput  = document.getElementById('citadel-token-input');
-    const apiUrlInput = document.getElementById('citadel-api-url-input');
-    const orgInput    = document.getElementById('citadel-org-input');
-    const machInput   = document.getElementById('citadel-mach-input');
-    const pick = (el, prev) => keepExisting ? (el?.value.trim() || prev) : (el?.value.trim() || '');
-    _citadelConfig.portalUrl     = pick(urlInput,    _citadelConfig.portalUrl);
-    _citadelConfig.agentToken    = pick(tokenInput,  _citadelConfig.agentToken);
-    _citadelConfig.citadelApiUrl = pick(apiUrlInput, _citadelConfig.citadelApiUrl);
-    _citadelConfig.orgSlug       = pick(orgInput,    _citadelConfig.orgSlug);
-    _citadelConfig.machSlug      = pick(machInput,   _citadelConfig.machSlug);
-}
+window.connectWithCode = async () => {
+    const input = citadelField('code');
+    if (await _changeCitadel('citadel:connect-code', input.value, 'Citadel Portal connecting…')) input.value = '';
+};
 
-window.toggleCitadelEnabled = (enabled) => {
-    _citadelConfig.enabled = enabled;
-    _updateCitadelBodyOpacity(enabled);
-    _readCitadelInputs(true);
-    window.api.send('save-citadel-config', _citadelConfig);
-    window.updateSystemLog(`Citadel Portal ${enabled ? 'enabled — connecting…' : 'disabled.'}`);
-    const badge = document.getElementById('citadel-badge');
-    if (badge) badge.style.display = 'inline-block';
+window.toggleCitadelLink = () => {
+    const enabled = !_citadelConfig.enabled;
+    return _changeCitadel('citadel:set-enabled', enabled, `Citadel Portal ${enabled ? 'connecting…' : 'disconnected.'}`);
 };
 
 window.saveCitadelSettings = () => {
-    _readCitadelInputs(false);
-    window.api.send('save-citadel-config', _citadelConfig);
-    window.updateSystemLog('Citadel Portal settings saved.');
+    const typed = { agentToken: citadelField('token').value };
+    for (const [key, id] of Object.entries(CITADEL_FIELDS)) typed[key] = citadelField(id).value;
+    return _changeCitadel('citadel:save-advanced', typed, 'Citadel Portal settings saved.');
 };
+
+function _citadelStatusLine(status, reason) {
+    const { orgName, orgSlug, machineName, machSlug, enabled, hasToken } = _citadelConfig;
+    if (status === 'connected') return `Connected to ${orgName || orgSlug} / ${machineName || machSlug}`;
+    if (status === 'connecting') return 'Connecting…';
+    if (reason === 'refused') return 'The portal refused this code. Make a new one in the portal.';
+    if (reason === 'unknown-machine') return 'The portal does not know this organisation or machine. Make a new code.';
+    if (reason === 'replaced') return 'Another Server Manager is using this machine. Trying again shortly.';
+    if (reason === 'unreachable') return 'Cannot reach the portal. Trying again.';
+    if (!enabled && hasToken) return 'Disconnected. Your settings are saved.';
+    return 'Not connected';
+}
 
 // Shared by the initial pull (get-citadel-status, in loadCitadelSettings)
 // and the live push listener below, so both paths render identically.
-function _applyCitadelStatus(status) {
+function _applyCitadelStatus(status, reason = '') {
+    _citadelStatus = { status, reason };
     const badge      = document.getElementById('citadel-badge');
     const statusText = document.getElementById('citadel-status-text');
+    const toggle     = document.getElementById('citadel-toggle-btn');
 
     if (badge) {
-        badge.style.display = 'inline-block';
         badge.classList.remove('citadel-connecting', 'citadel-connected');
         if (status === 'connected') {
             badge.classList.add('citadel-connected');
@@ -2502,14 +2524,17 @@ function _applyCitadelStatus(status) {
     }
 
     if (statusText) {
-        const labels = { connected: 'Connected', connecting: 'Connecting…', disconnected: 'Disconnected', rejected: 'Rejected by portal. Check the token and names, then save.' };
-        statusText.textContent = labels[status] || status;
+        statusText.textContent = _citadelStatusLine(status, reason);
         statusText.style.color = status === 'connected' ? 'var(--success)' : status === 'connecting' ? '#e6a817' : 'var(--dim)';
+    }
+    if (toggle) {
+        toggle.style.display = _citadelConfig.hasToken ? 'inline-block' : 'none';
+        toggle.textContent = _citadelConfig.enabled ? 'Disconnect' : 'Connect';
     }
 }
 
 // IPC listener: main.js → renderer whenever connection state changes
-window.api.receive('citadel-status', (status) => _applyCitadelStatus(status));
+window.api.receive('citadel-status', (status, reason) => _applyCitadelStatus(status, reason));
 
 // Badge click → open settings view
 document.addEventListener('DOMContentLoaded', () => {

@@ -1,5 +1,6 @@
 // Quick setup for the two ARK games. The name and join password live in
 // GameUserSettings.ini (spaces are safe there); the rest is on the start line.
+import { win, line, join } from './server-files.js';
 import { readIni, setIni } from './config-writers.js';
 
 const INI = 'ShooterGame\\Saved\\Config\\WindowsServer\\GameUserSettings.ini';
@@ -73,5 +74,24 @@ export function arkQuickSetup({ title, maps, players, start }) {
             'Press the ~ key to open the console (the Tab key in some versions).',
             `Type open ${address}:${port}${password ? `?${password}` : ''} and press Enter.`,
         ],
+    };
+}
+
+// Both games keep worlds and settings the same way.
+export function arkSaveLocations({ arg, rootWith }) {
+    const saved = win.join(rootWith('ShooterGame'), 'ShooterGame', 'Saved');
+    const other = arg('AltSaveDirectoryName');
+    return [['Worlds', win.join(saved, other || 'SavedArks')], ['Settings', win.join(saved, 'Config')]];
+}
+
+export function arkConnection({ args, arg, file, read }) {
+    const folder = file('Settings');
+    const text = folder ? read(join(folder, 'WindowsServer\\GameUserSettings.ini')) : '';
+    const map = String(args || '').trim().split(/[?\s]/)[0];
+    const game = Number(arg('Port') || line(text, 'Port'));
+    return {
+        world: /^[-+]/.test(map) ? '' : map,
+        players: arg('WinLiveMaxPlayers') || arg('MaxPlayers') || line(text, 'MaxPlayers'),
+        ports: { ...(game ? { game, peer: game + 1 } : {}), query: arg('QueryPort') || line(text, 'QueryPort') },
     };
 }

@@ -1,6 +1,14 @@
+import { win } from './server-files.js';
 import { readIni, setIni } from './config-writers.js';
 
 export const conanExiles = {
+    // Backups, updates and the portal's join details.
+    saveLocations: ({ rootWith }) => [['Saved game and settings', win.join(rootWith('ConanSandbox'), 'ConanSandbox', 'Saved'), ['Logs', 'Crashes']]],
+    upkeep: {
+        announce: text => `broadcast ${text}`,
+        ownBackups: "Conan Exiles copies its database on a timer. The setting is in the game's settings files.",
+    },
+
     meta: {
         displayName: 'Conan Exiles',
         icon: 'logos/conanLogo.png',
