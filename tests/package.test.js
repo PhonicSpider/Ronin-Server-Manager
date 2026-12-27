@@ -26,5 +26,12 @@ test('the release draft exists before the installer files are uploaded', () => {
     const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');
     const created = workflow.indexOf('gh release create');
     assert.ok(created > -1 && created < workflow.indexOf('npm run dist'));
-    assert.match(workflow, /gh release create \$tag --draft/);
+    assert.match(workflow, /gh release create \$tag --draft /);
+});
+
+// A beta must not be offered to people on the released version.
+test('a version with a suffix is released as a pre-release', () => {
+    const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');
+    assert.match(workflow, /\$tag -match '-'[^\n]*--prerelease/);
+    assert.match(workflow, /gh release create \$tag --draft @kind /);
 });

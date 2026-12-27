@@ -38,9 +38,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $kind = @(); if ($tag -match '-') { $kind += '--prerelease' }
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft --title $tag --notes '' --target $env:GITHUB_SHA
+            gh release create $tag --draft @kind --title $tag --notes '' --target $env:GITHUB_SHA
           }
 
       - name: Build installer
