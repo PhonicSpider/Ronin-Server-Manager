@@ -9,6 +9,9 @@ export const coreKeeper = {
         const base = resolve(arg('datapath')) || win.join(dirs.localLow, 'Pugstorm', 'Core Keeper', 'DedicatedServer');
         return [['Worlds', win.join(base, 'worlds')], ['World list', win.join(base, 'worldinfos')], ['Settings', win.join(base, 'ServerConfig.json')], ['Admins', win.join(base, 'admins.json')], ['Bans', win.join(base, 'PlayerBans.json')]];
     },
+    portSettings: {
+        game: { arg: 'port' },
+    },
     connection: ({ arg }) => ({ world: arg('worldname'), players: arg('maxplayers'), ports: { game: arg('port') } }),
 
     meta: {

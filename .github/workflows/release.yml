@@ -30,6 +30,19 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      # The installer files upload at the same time. Without a draft already there,
+      # more than one upload creates its own and the files end up split.
+      - name: Create the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --draft --title $tag --notes '' --target $env:GITHUB_SHA
+          }
+
       - name: Build installer
         run: npm run dist
         env:

@@ -22,6 +22,10 @@ export const armaReforger = {
         const profile = arg('profile') ? resolve(arg('profile')) : win.join(root, PROFILE);
         return [['Saved game', win.join(profile, 'profile')], ['Settings', resolve(arg('config') || CONFIG)]];
     },
+    portSettings: {
+        game: { path: ({ arg, resolve }) => resolve(arg('config') || CONFIG), set: (text, port) => setJson(text, settings => { if (settings.publicPort) settings.publicPort = port; if (settings.bindPort) settings.bindPort = port; }) },
+        query: { path: ({ arg, resolve }) => resolve(arg('config') || CONFIG), set: (text, port) => setJson(text, settings => { if (settings.a2s) settings.a2s.port = port; }) },
+    },
     connection: ({ arg, read, resolve }) => {
         const config = json(read(resolve(arg('config') || CONFIG)));
         const scenario = SCENARIOS.find(known => known.value === config.game?.scenarioId);

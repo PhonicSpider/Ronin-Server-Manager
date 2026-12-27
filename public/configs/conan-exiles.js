@@ -1,6 +1,6 @@
 import { conanList } from './player-parsers.js';
 import { win } from './server-files.js';
-import { readIni, setIni } from './config-writers.js';
+import { setLine, readIni, setIni } from './config-writers.js';
 
 export const conanExiles = {
     // Backups, updates and the portal's join details.
@@ -72,6 +72,9 @@ export const conanExiles = {
     },
     // The port Server Manager sends commands to (Launch Settings).
     adminPort: 'rcon',
+    portSettings: {
+        rcon: { path: ({ at }) => at('ConanSandbox\\Saved\\Config\\WindowsServer\\Game.ini'), set: (text, port) => setLine(text, 'RconPort', port) },
+    },
     connection: ({ setting }) => ({ ports: { rcon: setting('ConanSandbox\\Saved\\Config\\WindowsServer\\Game.ini').match(/^\s*RconPort\s*=\s*(\d+)/m)?.[1] } }),
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 7777, tcp: false, udp: true, description: 'Player connections' },

@@ -13,26 +13,35 @@ const validPort = value => {
     return Number.isInteger(port) && port > 0 && port <= 65535 ? port : null;
 };
 
-// What the game's own start line and settings files say, unchecked.
-// The same dirs, readText and exists as saveLocations.
-export function statedConnection(server, { dirs, readText, exists }) {
-    const game = ServerTypeRegistry[server.type];
+// How a game's config reads its start line and settings files.
+export function connectionContext(server, { dirs, readText, exists }) {
     const root = server.workingDir || win.dirname(server.path || '');
     const read = file => (file ? readText(file) || '' : '');
-    let found = {};
-    if (game?.connection && root) {
-        // The settings files are the ones a backup copies, whatever folders were chosen for it.
-        const places = saveLocations({ ...server, backupPaths: undefined }, { dirs, readText, exists });
-        found = game.connection({
-            args: server.args,
-            arg: flag => argument(server.args, flag),
-            file: label => places.find(entry => entry.label === label)?.path || '',
-            resolve: value => (win.isAbsolute(value) ? value : join(root, value)),
-            setting: name => read(join(root, name)),
-            read,
-        });
-    }
-    return found;
+    // The settings files are the ones a backup copies, whatever folders were chosen for it.
+    let places = null;
+    const file = label => {
+        places ??= saveLocations({ ...server, backupPaths: undefined }, { dirs, readText, exists });
+        return places.find(entry => entry.label === label)?.path || '';
+    };
+    const at = name => join(root, name);
+    return {
+        root,
+        args: server.args,
+        arg: flag => argument(server.args, flag),
+        file,
+        at,
+        resolve: value => (win.isAbsolute(value) ? value : at(value)),
+        setting: name => read(at(name)),
+        read,
+    };
+}
+
+// What the game's own start line and settings files say, unchecked.
+// The same dirs, readText and exists as saveLocations.
+export function statedConnection(server, io) {
+    const game = ServerTypeRegistry[server.type];
+    const context = connectionContext(server, io);
+    return game?.connection && context.root ? game.connection(context) : {};
 }
 
 export function connectionDetails(server, io) {

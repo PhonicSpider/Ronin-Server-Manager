@@ -26,6 +26,11 @@ export const vRising = {
         const base = resolve(arg('persistentDataPath')) || win.join(dirs.localLow, 'Stunlock Studios', 'VRisingServer');
         return [['Saves', win.join(base, 'Saves')], ['Settings', win.join(base, 'Settings')]];
     },
+    portSettings: {
+        game: { arg: 'gamePort', path: ({ file }) => file('Settings') && `${file('Settings')}\\ServerHostSettings.json`, set: (text, port) => setJson(text, settings => { settings.Port = port; }) },
+        query: { arg: 'queryPort', path: ({ file }) => file('Settings') && `${file('Settings')}\\ServerHostSettings.json`, set: (text, port) => setJson(text, settings => { settings.QueryPort = port; }) },
+        rcon: { arg: 'rconPort', path: ({ file }) => file('Settings') && `${file('Settings')}\\ServerHostSettings.json`, set: (text, port) => setJson(text, settings => { if (settings.Rcon) settings.Rcon.Port = port; }) },
+    },
     connection: ({ arg, file, read }) => {
         const settings = json(read(file('Settings') && join(file('Settings'), 'ServerHostSettings.json')));
         return {

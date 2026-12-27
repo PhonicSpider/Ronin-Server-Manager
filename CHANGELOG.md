@@ -13,7 +13,8 @@
 - tModLoader is downloaded from its makers' release page and checked against its published checksum. The Update button works for it too.
 
 ### Launch Settings
-- Warns when a port typed there does not match the game's own settings, or when two servers would use the same port. Nothing is changed for you.
+- Warns when a port typed there does not match the game's own settings, or when two servers would use the same port. Nothing is changed unless you press the button.
+- When a port there differs from the game's own settings, a button writes it into the settings. Stop the server first.
 - Plainer layout: the port and password come first, with a line saying what each is for. File paths and start-up options are under Advanced.
 
 ### Settings from Ronin Citadel

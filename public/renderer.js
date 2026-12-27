@@ -1848,18 +1848,46 @@ function launchDraft() {
     };
 }
 
-function showPortWarnings(warnings) {
+function showPortWarnings(warnings, fixes = [], note = '') {
     const box = document.getElementById('launch-port-warnings');
     box.innerHTML = warnings.length
         ? `<strong>⚠ Check the ports</strong><ul>${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>`
         : '';
-    box.style.display = warnings.length ? 'block' : 'none';
+    for (const fix of fixes) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn port-fix';
+        button.textContent = `Change ${fix.label} from ${fix.from} to ${fix.port} in ${fix.where}`
+            + (fix.also.length ? ` (also changes ${fix.also.join(', ')})` : '');
+        button.addEventListener('click', () => writePort(fix.id));
+        box.appendChild(button);
+    }
+    if (note) {
+        const line = document.createElement('p');
+        line.textContent = note;
+        box.appendChild(line);
+    }
+    box.style.display = box.childElementCount ? 'block' : 'none';
+}
+
+async function writePort(id) {
+    const result = await window.api.invoke('launch:write-port', { draft: launchDraft(), id });
+    // A start line change goes in the box, and is kept when the server is saved.
+    if (result.success && result.args !== undefined) document.getElementById('customArgs').value = result.args;
+    const note = !result.success ? result.error
+        : result.file ? `Saved in ${result.file}.` : 'Start line changed. Press Save to keep it.';
+    await refreshPorts(note);
+}
+
+async function refreshPorts(note) {
+    const { warnings, fixes } = await window.api.invoke('launch:port-warnings', launchDraft());
+    showPortWarnings(warnings, fixes, note);
 }
 
 let portCheckTimer = null;
 function checkPorts() {
     clearTimeout(portCheckTimer);
-    portCheckTimer = setTimeout(async () => showPortWarnings(await window.api.invoke('launch:port-warnings', launchDraft())), 300);
+    portCheckTimer = setTimeout(() => refreshPorts(), 300);
 }
 document.getElementById('wizard-step-2')?.addEventListener('input', checkPorts);
 

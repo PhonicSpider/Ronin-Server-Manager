@@ -1,6 +1,6 @@
 import { palworldList } from './player-parsers.js';
 import { win, join } from './server-files.js';
-import { readPalworldOption, setPalworldOptions } from './config-writers.js';
+import { setPalworldOptions, readPalworldOption } from './config-writers.js';
 
 const SETTINGS = 'Pal\\Saved\\Config\\WindowsServer\\PalWorldSettings.ini';
 
@@ -11,6 +11,11 @@ export const palworld = {
     saveLocations: ({ rootWith }) => {
         const saved = win.join(rootWith('Pal'), 'Pal', 'Saved');
         return [['Saves', win.join(saved, 'SaveGames')], ['Settings', win.join(saved, 'Config')]];
+    },
+    portSettings: {
+        game: { arg: 'port', path: ({ file }) => file('Settings') && `${file('Settings')}\\WindowsServer\\PalWorldSettings.ini`, set: (text, port) => setPalworldOptions(text, { PublicPort: port }) },
+        query: { arg: 'queryport' },
+        restapi: { path: ({ file }) => file('Settings') && `${file('Settings')}\\WindowsServer\\PalWorldSettings.ini`, set: (text, port) => setPalworldOptions(text, { RESTAPIPort: port }) },
     },
     connection: ({ arg, file, read }) => {
         const text = read(file('Settings') && join(file('Settings'), 'WindowsServer\\PalWorldSettings.ini'));

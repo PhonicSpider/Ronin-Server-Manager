@@ -8,6 +8,10 @@ export const abioticFactor = {
         const saved = win.join(rootWith('AbioticFactor'), 'AbioticFactor', 'Saved');
         return [['Saves', win.join(saved, 'SaveGames')], ['Settings', win.join(saved, 'Config')]];
     },
+    portSettings: {
+        game: { arg: 'PORT' },
+        query: { arg: 'QueryPort' },
+    },
     connection: ({ arg }) => ({ world: arg('WorldSaveName'), players: arg('MaxServerPlayers'), ports: { game: arg('PORT'), query: arg('QueryPort') } }),
 
     meta: {

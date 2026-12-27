@@ -1,13 +1,14 @@
 import { sourceList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Left 4 Dead 2 dedicated server (Source engine).
-import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
+import { sourceQuickSetup, sourceConnection, sourcePortSettings } from './source-quick-setup.js';
 
 import { SOURCE_COMMANDS } from './source-commands.js';
 
 export const left4Dead2 = {
     // Backups, updates and the portal's join details.
     saveLocations: ({ rootWith }) => [['Settings', win.join(rootWith('left4dead2'), 'left4dead2', 'cfg')]],
+    portSettings: sourcePortSettings,
     connection: sourceConnection,
     upkeep: {
         announce: text => `say ${text}`,

@@ -20,3 +20,11 @@ test('every module the app loads is put in the installer', () => {
 test('the fuses leave the app able to open its own page', () => {
     assert.notStrictEqual(build.electronFuses.grantFileProtocolExtraPrivileges, false);
 });
+
+// 1.11.0 came out as two half-filled drafts: the uploads each made their own.
+test('the release draft exists before the installer files are uploaded', () => {
+    const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');
+    const created = workflow.indexOf('gh release create');
+    assert.ok(created > -1 && created < workflow.indexOf('npm run dist'));
+    assert.match(workflow, /gh release create \$tag --draft/);
+});

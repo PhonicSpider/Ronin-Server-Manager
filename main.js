@@ -1738,17 +1738,39 @@ function settingsBackupFolder() {
 }
 
 // Port warnings for Launch Settings, for the server as typed and not yet saved.
+const portFiles = () => ({
+    dirs: knownFolders(app),
+    readText: (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } },
+    exists: file => fs.existsSync(file),
+});
+
 ipcMain.handle('launch:port-warnings', async (event, draft) => {
     try {
         const { portWarnings } = await import('./public/configs/port-check.js');
-        return portWarnings(draft, managedServers, {
-            dirs: knownFolders(app),
-            readText: (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } },
-            exists: file => fs.existsSync(file),
-        });
+        const { portFixes } = await import('./public/configs/port-write.js');
+        const io = portFiles();
+        return { warnings: portWarnings(draft, managedServers, io), fixes: portFixes(draft, io) };
     } catch (error) {
         console.warn(`[RSM] Ports not checked: ${error.message}`);
-        return [];
+        return { warnings: [], fixes: [] };
+    }
+});
+
+// Writes one typed port into the game's settings. The window names only the
+// port; what to change is worked out again here from the game's config.
+ipcMain.handle('launch:write-port', async (event, { draft, id } = {}) => {
+    try {
+        const saved = managedServers.find(server => String(server.id) === String(draft?.id));
+        if (saved && saved.status !== 'Offline') throw new Error('Stop the server first. A running server can write its old settings back.');
+        const { portFixes, portFix } = await import('./public/configs/port-write.js');
+        const io = portFiles();
+        const offer = portFixes(draft, io).find(entry => entry.id === id);
+        if (!offer) throw new Error('There is nothing to change for that port.');
+        const change = portFix(draft, id, offer.port, io);
+        if (change.file) fs.writeFileSync(change.file, change.content, 'utf8');
+        return { success: true, args: change.args, file: change.file };
+    } catch (error) {
+        return { success: false, error: error.message };
     }
 });
 

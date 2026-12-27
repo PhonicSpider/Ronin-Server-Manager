@@ -13,6 +13,11 @@ export const sonsOfTheForest = {
         const base = resolve(arg('userdatapath')) || win.join(dirs.localLow, 'Endnight', 'SonsOfTheForestDS');
         return [['Saves', win.join(base, 'Saves')], ['Settings', win.join(base, 'dedicatedserver.cfg')], ['Owners', win.join(base, 'ownerswhitelist.txt')]];
     },
+    portSettings: {
+        game: { arg: 'port' },
+        query: { arg: 'queryport' },
+        blob: { arg: 'blobsyncport' },
+    },
     connection: ({ arg }) => ({ players: arg('maxplayers'), ports: { game: arg('port'), query: arg('queryport'), blob: arg('blobsyncport') } }),
 
     meta: {

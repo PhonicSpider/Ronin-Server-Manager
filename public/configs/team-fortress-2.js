@@ -2,13 +2,14 @@ import { sourceList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Team Fortress 2 dedicated server (Source engine).
 // Launch arguments: https://wiki.teamfortress.com/wiki/Windows_dedicated_server
-import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
+import { sourceQuickSetup, sourceConnection, sourcePortSettings } from './source-quick-setup.js';
 
 import { SOURCE_COMMANDS } from './source-commands.js';
 
 export const teamFortress2 = {
     // Backups, updates and the portal's join details.
     saveLocations: ({ rootWith }) => [['Settings', win.join(rootWith('tf'), 'tf', 'cfg')]],
+    portSettings: sourcePortSettings,
     connection: sourceConnection,
     upkeep: {
         announce: text => `say ${text}`,

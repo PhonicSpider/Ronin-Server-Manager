@@ -2,7 +2,7 @@ import { zomboidList } from './player-parsers.js';
 import { win, line } from './server-files.js';
 // Project Zomboid stores its config in %USERPROFILE%\Zomboid\Server\ after first run.
 // All essential settings are passed as launch arguments.
-import { readLine, setLine } from './config-writers.js';
+import { setLine, readLine } from './config-writers.js';
 
 export const projectZomboid = {
     // Backups, updates and the portal's join details.
@@ -17,6 +17,11 @@ export const projectZomboid = {
             ['Players', win.join(base, 'db', `${name}.db`)],
             ...['.ini', '_SandboxVars.lua', '_spawnpoints.lua', '_spawnregions.lua'].map(end => [`Settings ${end}`, win.join(base, 'Server', `${name}${end}`)]),
         ];
+    },
+    portSettings: {
+        game: { arg: 'port', path: ({ file }) => file('Settings .ini'), set: (text, port) => setLine(text, 'DefaultPort', port) },
+        second: { arg: 'udpport', path: ({ file }) => file('Settings .ini'), set: (text, port) => setLine(text, 'UDPPort', port) },
+        rcon: { path: ({ file }) => file('Settings .ini'), set: (text, port) => setLine(text, 'RCONPort', port) },
     },
     connection: ({ arg, file, read }) => {
         const text = read(file('Settings .ini'));

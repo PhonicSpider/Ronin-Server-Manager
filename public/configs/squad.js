@@ -1,6 +1,6 @@
 import { squadList } from './player-parsers.js';
 import { win } from './server-files.js';
-import { readLine, setLine } from './config-writers.js';
+import { setLine, readLine } from './config-writers.js';
 
 const FOLDER = 'SquadGame\\ServerConfig';
 const SERVER = `${FOLDER}\\Server.cfg`;
@@ -11,6 +11,11 @@ const unquoted = value => String(value ?? '').replace(/^"|"$/g, '');
 export const squad = {
     // Squad keeps no world between matches; its settings are what is worth saving.
     saveLocations: ({ rootWith }) => [['Settings', win.join(rootWith('SquadGame'), FOLDER)]],
+    portSettings: {
+        game: { arg: 'Port' },
+        query: { arg: 'QueryPort' },
+        rcon: { path: ({ at }) => at(RCON), set: (text, port) => setLine(text, 'Port', port) },
+    },
     connection: ({ arg, setting }) => {
         const server = setting(SERVER);
         return {

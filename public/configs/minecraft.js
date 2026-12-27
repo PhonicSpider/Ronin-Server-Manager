@@ -1,6 +1,6 @@
 import { minecraftList, minecraftValue, minecraftInventory } from './player-parsers.js';
 import { win, line } from './server-files.js';
-import { readLine, setLine } from './config-writers.js';
+import { setLine, readLine } from './config-writers.js';
 
 // Fabric, Quilt and older Forge add their own file beside Minecraft's. Starting
 // the plain one on a modded world would lose the modded blocks.
@@ -29,6 +29,9 @@ export const minecraft = {
             ['World', win.join(root, level)], ['Nether', win.join(root, `${level}_nether`)], ['End', win.join(root, `${level}_the_end`)],
             ...['server.properties', 'ops.json', 'whitelist.json', 'banned-players.json', 'banned-ips.json'].map(name => [name, win.join(root, name)]),
         ];
+    },
+    portSettings: {
+        game: { path: ({ at }) => at('server.properties'), set: (text, port) => setLine(text, 'server-port', port) },
     },
     connection: ({ setting }) => {
         const text = setting('server.properties');

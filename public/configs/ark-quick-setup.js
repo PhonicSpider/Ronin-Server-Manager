@@ -1,7 +1,7 @@
 // Quick setup for the two ARK games. The name and join password live in
 // GameUserSettings.ini (spaces are safe there); the rest is on the start line.
 import { win, line, join } from './server-files.js';
-import { readIni, setIni } from './config-writers.js';
+import { setLine, readIni, setIni } from './config-writers.js';
 
 const INI = 'ShooterGame\\Saved\\Config\\WindowsServer\\GameUserSettings.ini';
 const SAVES = 'ShooterGame\\Saved\\SavedArks';
@@ -83,6 +83,11 @@ export function arkSaveLocations({ arg, rootWith }) {
     const other = arg('AltSaveDirectoryName');
     return [['Worlds', win.join(saved, other || 'SavedArks')], ['Settings', win.join(saved, 'Config')]];
 }
+
+// Where each port lives, for "write this port into the game's settings".
+const arkSettings = ({ file }) => file('Settings') && `${file('Settings')}\\WindowsServer\\GameUserSettings.ini`;
+const arkPort = (arg, key) => ({ arg, path: arkSettings, set: (text, port) => setLine(text, key, port) });
+export const arkPortSettings = { game: arkPort('Port', 'Port'), query: arkPort('QueryPort', 'QueryPort'), rcon: arkPort('RCONPort', 'RCONPort') };
 
 export function arkConnection({ args, arg, file, read }) {
     const folder = file('Settings');

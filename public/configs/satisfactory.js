@@ -68,6 +68,10 @@ export const satisfactory = {
     // The port Server Manager sends commands to (Launch Settings).
     adminPort: 'api',
     // One number serves both, set with -Port.
+    portSettings: {
+        game: { arg: 'Port' },
+        api: { arg: 'Port' },
+    },
     connection: ({ arg }) => ({ ports: { game: arg('Port'), api: arg('Port') } }),
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 7777, tcp: false, udp: true, description: 'Player connections and lightweight query (UDP)' },

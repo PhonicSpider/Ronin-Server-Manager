@@ -1,6 +1,6 @@
 // Warnings for Launch Settings: ports typed there that do not match what the game
-// itself is set to, and ports two saved servers would both use. It only reads;
-// nothing is written back to a game's settings.
+// itself is set to, and ports two saved servers would both use. This file only
+// reads; port-write.js changes a port, and only when the button is pressed.
 
 import { statedConnection } from './connection-details.js';
 import { ServerTypeRegistry } from './index.js';
@@ -32,26 +32,24 @@ function usedPorts(server, stated) {
     return used;
 }
 
+// Ports typed in Launch Settings that the game's own settings disagree with.
+export function portMismatches(server, stated) {
+    const game = ServerTypeRegistry[server.type];
+    return (game?.firewallPorts || []).flatMap(({ id, label, tcp, udp }) => {
+        const admin = id === game.adminPort;
+        if (!stated[id] || (!admin && !tcp && !udp)) return [];
+        const typed = validPort(admin ? server.apiPort : server.firewallPorts?.[id]?.port);
+        return typed && typed !== stated[id] ? [{ id, label, admin, typed, stated: stated[id] }] : [];
+    });
+}
+
 export function portWarnings(server, others, io) {
     const game = ServerTypeRegistry[server.type];
     if (!game) return [];
     const stated = statedPorts(server, io);
-    const warnings = [];
-
-    for (const { id, label, tcp, udp } of game.firewallPorts || []) {
-        if (!stated[id]) continue;
-        if (id === game.adminPort) {
-            const typed = validPort(server.apiPort);
-            if (typed && typed !== stated[id]) {
-                warnings.push(`${game.defaults?.portId || label} is ${typed} here, but the game's settings say ${stated[id]}. Server Manager cannot send commands until the two match.`);
-            }
-        } else if (tcp || udp) {
-            const typed = validPort(server.firewallPorts?.[id]?.port);
-            if (typed && typed !== stated[id]) {
-                warnings.push(`${label} is ${typed} here, but the server is set to use ${stated[id]}. The firewall would open the wrong port.`);
-            }
-        }
-    }
+    const warnings = portMismatches(server, stated).map(({ label, admin, typed, stated: real }) => (admin
+        ? `${game.defaults?.portId || label} is ${typed} here, but the game's settings say ${real}. Server Manager cannot send commands until the two match.`
+        : `${label} is ${typed} here, but the server is set to use ${real}. The firewall would open the wrong port.`));
 
     const mine = usedPorts(server, stated);
     for (const other of others) {

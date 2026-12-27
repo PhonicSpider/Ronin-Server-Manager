@@ -2430,3 +2430,5 @@ textarea:focus {
     .server-side > .card:first-child, .server-side > .quick-actions-card { flex: none; max-height: 260px; }
 }
 @media (max-width: 700px) { .player-columns { flex-direction: column; } .player-list-box { height: 220px; } }
+
+.port-fix { display: block; width: 100%; margin-top: 6px; text-align: left; background: rgba(255, 180, 0, 0.15); border: 1px solid #ffb400; color: #ffb400; }

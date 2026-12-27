@@ -11,6 +11,9 @@ export const enshrouded = {
         try { folder = JSON.parse(read(file)).saveDirectory || ''; } catch { /* the usual folder */ }
         return [['Saves', resolve(folder || 'savegame')], ['Settings', file]];
     },
+    portSettings: {
+        query: { path: ({ file }) => file('Settings'), set: (text, port) => setJson(text, settings => { settings.queryPort = port; }) },
+    },
     connection: ({ file, read }) => {
         const settings = json(read(file('Settings')));
         return { players: settings.slotCount, ports: { query: settings.queryPort } };

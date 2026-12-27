@@ -15,6 +15,10 @@ export const icarus = {
         const saved = win.join(arg('UserDir') ? resolve(arg('UserDir')) : win.join(root, DATA), 'Saved');
         return [['Prospects', win.join(saved, 'PlayerData')], ['Settings', win.join(saved, 'Config')]];
     },
+    portSettings: {
+        game: { arg: 'PORT' },
+        query: { arg: 'QueryPort' },
+    },
     connection: ({ arg, setting }) => ({
         world: arg('SteamServerName'),
         players: line(setting(SETTINGS), 'MaxPlayers'),

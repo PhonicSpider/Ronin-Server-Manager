@@ -1,11 +1,12 @@
 import { arkList } from './player-parsers.js';
-import { arkQuickSetup, arkSaveLocations, arkConnection } from './ark-quick-setup.js';
+import { arkQuickSetup, arkSaveLocations, arkConnection, arkPortSettings } from './ark-quick-setup.js';
 
 export const ark = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
     worldFiles: /^Worlds\//i,
     saveLocations: arkSaveLocations,
+    portSettings: arkPortSettings,
     connection: arkConnection,
     upkeep: {
         save: ['SaveWorld'],

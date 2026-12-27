@@ -9,6 +9,11 @@ export const rust = {
     // Uninstalling from Citadel needs one of these in the backup.
     worldFiles: /\.(map|sav)$/i,
     saveLocations: ({ arg, rootWith }) => [['World', win.join(rootWith('server'), 'server', arg('server.identity') || 'my_server_identity')]],
+    portSettings: {
+        game: { arg: 'server.port' },
+        query: { arg: 'server.queryport' },
+        rcon: { arg: 'rcon.port' },
+    },
     connection: ({ arg }) => ({ world: arg('server.level'), players: arg('server.maxplayers'), ports: { game: arg('server.port'), query: arg('server.queryport'), rcon: arg('rcon.port') } }),
     upkeep: {
         save: ['server.save'],

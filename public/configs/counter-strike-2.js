@@ -1,13 +1,14 @@
 import { sourceList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Counter-Strike 2 dedicated server. Steam app 730 ships the server inside the game files.
-import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
+import { sourceQuickSetup, sourceConnection, sourcePortSettings } from './source-quick-setup.js';
 
 import { SOURCE_COMMANDS } from './source-commands.js';
 
 export const counterStrike2 = {
     // Backups, updates and the portal's join details.
     saveLocations: ({ rootWith }) => [['Settings', win.join(rootWith('game'), 'game', 'csgo', 'cfg')]],
+    portSettings: sourcePortSettings,
     connection: sourceConnection,
     upkeep: {
         announce: text => `say ${text}`,

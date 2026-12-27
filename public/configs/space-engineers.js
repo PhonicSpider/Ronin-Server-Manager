@@ -1,6 +1,6 @@
 import { vrageList } from './player-parsers.js';
 import { win, baseName, tag, join } from './server-files.js';
-import { readXmlTag, setXmlTag } from './config-writers.js';
+import { setXmlTag, readXmlTag } from './config-writers.js';
 
 // The smallest settings file the server builds a world from.
 const SE_CONFIG = `<?xml version="1.0"?>
@@ -23,6 +23,11 @@ export const spaceEngineers = {
     saveLocations: ({ arg, resolve, root }) => {
         const instance = resolve(arg('path')) || root;
         return [['Worlds', win.join(instance, 'Saves')], ['Settings', win.join(instance, 'SpaceEngineers-Dedicated.cfg')]];
+    },
+    portSettings: {
+        game: { path: ({ file }) => file('Settings'), set: (text, port) => setXmlTag(text, 'ServerPort', port) },
+        steam: { path: ({ file }) => file('Settings'), set: (text, port) => setXmlTag(text, 'SteamPort', port) },
+        api: { path: ({ file }) => file('Settings'), set: (text, port) => setXmlTag(text, 'RemoteApiPort', port) },
     },
     connection: ({ file, read }) => {
         const config = file('Settings');

@@ -14,6 +14,9 @@ export const valheim = {
             ...['adminlist', 'bannedlist', 'permittedlist'].map(name => [name, win.join(base, `${name}.txt`)]),
         ];
     },
+    portSettings: {
+        game: { arg: 'port' },
+    },
     connection: ({ arg }) => {
         const game = Number(arg('port'));
         return { world: arg('world'), ports: game ? { game, gamea: game + 1, gameb: game + 2 } : {} };

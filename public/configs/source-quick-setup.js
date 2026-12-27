@@ -50,6 +50,9 @@ export function sourceQuickSetup({ title, cfg, log, maps, players, maxPlayers, t
     };
 }
 
+// The game port doubles as the remote console port.
+export const sourcePortSettings = { game: { arg: 'port' }, rcon: { arg: 'port' } };
+
 export function sourceConnection({ arg }) {
     return { world: arg('map'), players: arg('maxplayers'), ports: { game: arg('port'), rcon: arg('port') } };
 }

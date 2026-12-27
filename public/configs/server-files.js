@@ -17,6 +17,12 @@ export function argument(args, flag) {
     return found ? (found[1] ?? found[2]) : '';
 }
 
+// Changes the value `argument` reads, leaving the rest of the start line alone.
+export function setArgument(args, flag, value) {
+    const escaped = flag.replace(/[.+?]/g, '\\$&');
+    return String(args || '').replace(new RegExp(`((?:^|[\\s?])[-+]?${escaped}(?:=|\\s+))(?:"[^"]*"|[^\\s"?]+)`, 'i'), (_all, start) => `${start}${value}`);
+}
+
 export const line = (text, key) => text.match(new RegExp(`^\\s*${key.replace(/\./g, '\\.')}\\s*=\\s*(.*?)\\s*$`, 'm'))?.[1] || '';
 // Commented-out examples are skipped, as the game skips them.
 export const xml = (text, name) => text.replace(/<!--[\s\S]*?-->/g, '')

@@ -325,6 +325,10 @@ worldFiles: /^World\//i,
 // and `connection` reports that port.
 adminPort: 'rcon',
 
+// Needed with connection ports: where each one is changed, so Launch Settings can
+// write it. A start-line name (arg), or a file (path) and how to change it (set).
+portSettings: { game: { arg: 'port' }, rcon: { path: ({ at }) => at('server.cfg'), set: (text, port) => setLine(text, 'rcon_port', port) } },
+
 // Optional: where the portal reads the world name, player limit and ports.
 // Return only what the server's own start line or settings files say.
 connection: ({ arg }) => ({ world: arg('world'), players: arg('maxplayers'), ports: { game: arg('port') } }),

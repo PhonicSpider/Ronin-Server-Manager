@@ -1,6 +1,6 @@
 import { sevenDaysList, sevenDaysInventory } from './player-parsers.js';
 import { win, xml } from './server-files.js';
-import { readXmlProperty, setXmlProperty } from './config-writers.js';
+import { setXmlProperty, readXmlProperty } from './config-writers.js';
 
 export const sevenDaysToDie = {
     // Backups, updates and the portal's join details.
@@ -17,6 +17,10 @@ export const sevenDaysToDie = {
         // The admin list sits beside the worlds; the whole Saves folder already has it.
         const admins = oneWorld ? [['Admins', win.join(data, 'Saves', xml(config, 'AdminFileName') || 'serveradmin.xml')]] : [];
         return [['Saves', saved], ['Generated worlds', win.join(data, 'GeneratedWorlds')], ['Settings', file], ...admins];
+    },
+    portSettings: {
+        game: { path: ({ file }) => file('Settings'), set: (text, port) => setXmlProperty(text, 'ServerPort', port) },
+        telnet: { path: ({ file }) => file('Settings'), set: (text, port) => setXmlProperty(text, 'TelnetPort', port) },
     },
     connection: ({ file, read }) => {
         const text = read(file('Settings'));

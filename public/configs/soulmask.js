@@ -9,6 +9,11 @@ export const soulmask = {
         const saved = win.join(rootWith('WS'), 'WS', 'Saved');
         return [['Worlds', win.join(saved, 'Worlds')], ['Accounts', win.join(saved, 'Accounts')], ['Settings', win.join(saved, 'Config')], ['Gameplay settings', win.join(saved, 'GameplaySettings')]];
     },
+    portSettings: {
+        game: { arg: 'Port' },
+        query: { arg: 'QueryPort' },
+        rcon: { arg: 'rconport' },
+    },
     connection: ({ arg }) => ({ players: arg('MaxPlayers'), ports: { game: arg('Port'), query: arg('QueryPort'), rcon: arg('rconport') } }),
     upkeep: {
         save: ['SaveWorld 1'],

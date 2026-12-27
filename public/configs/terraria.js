@@ -1,6 +1,6 @@
 import { terrariaList } from './player-parsers.js';
 import { win, line, baseName } from './server-files.js';
-import { readLine, setLine } from './config-writers.js';
+import { setLine, readLine } from './config-writers.js';
 
 // Where the game itself keeps worlds, under Documents.
 const WORLDS = 'My Games\\Terraria\\Worlds';
@@ -21,6 +21,9 @@ export const terraria = {
             ...(named ? [['Previous world', `${world}.bak`]] : []),
             ['Settings', win.join(root, 'serverconfig.txt')],
         ];
+    },
+    portSettings: {
+        game: { arg: 'port', path: ({ arg, resolve }) => resolve(arg('config') || 'serverconfig.txt'), set: (text, port) => setLine(text, 'port', port) },
     },
     connection: ({ arg, read, resolve }) => {
         const text = read(resolve(arg('config') || 'serverconfig.txt'));

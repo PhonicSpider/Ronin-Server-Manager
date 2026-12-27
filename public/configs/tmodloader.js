@@ -1,5 +1,5 @@
 import { win, line, baseName } from './server-files.js';
-import { readLine, setLine } from './config-writers.js';
+import { setLine, readLine } from './config-writers.js';
 import { terraria } from './terraria.js';
 
 const CONFIG = 'serverconfig.txt';
@@ -21,6 +21,9 @@ export const tmodloader = {
             ['Mods', win.join(root, SAVE, 'Mods')], ['Mod settings', win.join(root, SAVE, 'ModConfigs')],
             ['Settings', win.join(root, CONFIG)],
         ];
+    },
+    portSettings: {
+        game: { path: ({ at }) => at(CONFIG), set: (text, port) => setLine(text, 'port', port) },
     },
     connection: ({ setting }) => {
         const text = setting(CONFIG);
