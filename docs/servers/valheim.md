@@ -1,3 +1,5 @@
+![Valheim logo](../assets/images/games/valheimLogo.png){ width="96" }
+
 # Valheim
 
 ![Valheim](../assets/images/banners/valheim.jpg)
@@ -65,3 +67,8 @@ Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C wo
     If you changed the arguments by hand, keep `-logFile` (capital F) in them.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Valheim and its artwork, logos and other assets belong to Iron Gate and Coffee Stain Publishing. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

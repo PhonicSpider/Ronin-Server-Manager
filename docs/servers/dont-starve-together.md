@@ -1,3 +1,5 @@
+![Dont Starve Together logo](../assets/images/games/dstLogo.png){ width="96" }
+
 # Don't Starve Together
 
 ![Don't Starve Together](../assets/images/banners/dont-starve-together.jpg)
@@ -65,3 +67,8 @@ Click **Shutdown**. RSM tells the server `c_shutdown(true)`, which saves first. 
     Get a Klei token and put it in `saves\\Cluster_1\\cluster_token.txt`, then set `offline_cluster` and `lan_only_cluster` to `false` in `cluster.ini`.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Don't Starve Together and its artwork, logos and other assets belong to Klei Entertainment. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

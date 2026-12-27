@@ -15,6 +15,11 @@ let _getServerListState;
 let _getActiveProcesses;
 let _getServerStats;
 let _getOverview = null;
+let _remoteSettings = null;
+let _getHistory = null;
+let _portalServers = null;
+let _portalUpkeep = null;
+let _players = null;
 let _startBackup = null;
 let _killServer = null;
 let _setAutoRestart = null;
@@ -76,6 +81,11 @@ function init(deps) {
     _getActiveProcesses = deps.getActiveProcesses;
     _getServerStats     = deps.getServerStats;
     _getOverview        = deps.getOverview || null;
+    _remoteSettings     = deps.remoteSettings || null;
+    _getHistory         = deps.getHistory || null;
+    _portalServers      = deps.portalServers || null;
+    _portalUpkeep       = deps.portalUpkeep || null;
+    _players            = deps.players || null;
     _startBackup        = deps.startBackup || null;
     _killServer         = deps.killServer || null;
     _setAutoRestart     = deps.setAutoRestart || null;
@@ -465,6 +475,49 @@ function _handleMessage(msg) {
 
         case 'system': {
             _handleSystem(msg.system || {}, respond);
+            break;
+        }
+
+        case 'server-events': {
+            const srv = _getManagedServers().find(managedServer => managedServer.id === serverId);
+            if (!srv) { respond(null, 'Server not found'); break; }
+            if (!_getHistory) { respond(null, 'Activity history is not available'); break; }
+            respond({ events: _getHistory(srv.id) });
+            break;
+        }
+
+        case 'install-games':
+        case 'install-describe':
+        case 'install-start':
+        case 'install-status':
+        case 'server-remove': {
+            if (!_portalServers) { respond(null, 'Adding and removing servers is not available'); break; }
+            _portalServers.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
+            break;
+        }
+
+        case 'upkeep-get':
+        case 'upkeep-save':
+        case 'upkeep-restore':
+        case 'upkeep-update': {
+            if (!_portalUpkeep) { respond(null, 'Upkeep is not available'); break; }
+            _portalUpkeep.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
+            break;
+        }
+
+        case 'player-list':
+        case 'player-detail':
+        case 'player-action': {
+            if (!_players) { respond(null, 'The player list is not available'); break; }
+            _players.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
+            break;
+        }
+
+        case 'config-list':
+        case 'config-read':
+        case 'config-save': {
+            if (!_remoteSettings) { respond(null, 'Settings editing is not available'); break; }
+            _remoteSettings.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
             break;
         }
 

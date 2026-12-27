@@ -150,61 +150,25 @@
           MANAGER VIEW -- Per-server dashboard, gauges, console, controls
          ================================================================ -->
     <div id="manager-ui" style="display:none;">
-        <header class="header">
+        <header class="header server-head">
             <div>
                 <h1 id="active-name">Instance Name</h1>
                 <div class="status-row">
                     <span id="active-status" class="status-text">Offline</span>
                 </div>
             </div>
-        </header>
-
-        <div class="server-tabs" role="tablist">
-            <button id="tab-console" class="server-tab active" role="tab">Server</button>
-            <button id="tab-upkeep" class="server-tab" role="tab">Upkeep</button>
-        </div>
-
-        <div id="upkeep-panel">
-            <p id="upkeep-note" class="upkeep-note" aria-live="polite"></p>
-            <div class="card">
-                <h3>Backups</h3>
-                <p class="upkeep-hint">A copy of the world and settings, so a mistake or a bad update can be undone.</p>
-                <p id="upkeep-own" class="upkeep-hint"></p>
-                <div class="upkeep-line">
-                    <button id="upkeep-now" class="btn btn-launch">Back up now</button>
-                    <label>Every <input type="number" id="upkeep-every" min="0" max="168" placeholder="off"> hours while running</label>
-                    <label>Keep <input type="number" id="upkeep-keep" min="1" max="100"></label>
-                </div>
-                <div id="upkeep-list" class="upkeep-list"></div>
-                <details>
-                    <summary>What is copied, and where to</summary>
-                    <ul id="upkeep-places"></ul>
-                    <p id="upkeep-destination" class="upkeep-hint"></p>
-                    <div class="upkeep-line">
-                        <button id="upkeep-choose-folder" class="btn btn-outline">Choose the world folder myself</button>
-                        <button id="upkeep-reset-folder" class="btn btn-outline">Use the usual folders</button>
-                        <button id="upkeep-change-destination" class="btn btn-outline">Change where backups go</button>
+            <div class="server-head-actions">
+                <button class="btn btn-launch" onclick="startServer()" title="Launch Server">Launch Server</button>
+                <button class="btn btn-stop" onclick="stopServer()" title="Shutdown Server">Shutdown</button>
+                <details class="more-menu" id="more-menu">
+                    <summary class="btn btn-outline">More &#9662;</summary>
+                    <div class="more-list">
+                        <button class="btn btn-folder" onclick="openActiveFolder()" title="Open Server Folder">Open Folder</button>
+                        <button class="btn btn-kill" onclick="killServer()" title="Force Terminate Process">Force Kill</button>
                     </div>
                 </details>
             </div>
-            <div class="card">
-                <h3>Game updates</h3>
-                <p id="upkeep-update-note" class="upkeep-hint"></p>
-                <button id="upkeep-update" class="btn btn-outline">Update game</button>
-            </div>
-            <div class="card">
-                <h3>Schedule</h3>
-                <div class="upkeep-line">
-                    <label><input type="checkbox" id="upkeep-restart"> Restart every day at</label>
-                    <input type="time" id="upkeep-restart-at">
-                </div>
-                <p class="upkeep-hint">Players are warned first, and the world is backed up while the server is stopped.</p>
-                <div class="upkeep-line">
-                    <label><input type="checkbox" id="upkeep-boot"> Start this server after the PC restarts</label>
-                </div>
-                <p class="upkeep-hint">Servers start one at a time once you are signed in to Windows.</p>
-            </div>
-        </div>
+        </header>
 
         <!-- Shown after quick setup creates this server -->
         <div id="ready-panel" class="card ready-panel" style="display:none;" aria-live="polite"></div>
@@ -213,6 +177,10 @@
             <span class="stat-label">ADMIN PASSWORD</span>
             <code id="admin-password-value"></code>
             <button id="admin-password-copy" class="btn btn-outline small">Copy</button>
+        </div>
+
+        <div id="crash-alert" class="alert-banner" style="display:none;">
+            <span id="crash-msg">Crash detected</span>
         </div>
 
         <!-- Stats gauges + status pills (connections graph renders as background) -->
@@ -257,65 +225,118 @@
             </div>
         </div>
 
-        <!-- Server control buttons -->
-        <div class="action-bar card">
-            <span class="stat-label">SERVER CONTROLS</span>
-            <div class="btn-group">
-                <button class="btn btn-launch" onclick="startServer()" title="Launch Server">Launch Server</button>
-                <button class="btn btn-folder" onclick="openActiveFolder()" title="Open Server Folder">Open Folder</button>
-                <button id="btn-edit-config" class="btn btn-config" onclick="openConfigEditor()" title="Edit Config Files" style="display:none;">Edit Config</button>
-                <button class="btn btn-stop" onclick="stopServer()" title="Shutdown Server">Shutdown</button>
-                <button class="btn btn-kill" onclick="killServer()" title="Force Terminate Process">Force Kill</button>
-                <div class="toggle-group">
-                    <input type="checkbox" id="auto-restart-chk">
-                    <label for="auto-restart-chk">Auto-Restart</label>
-                </div>
-            </div>
+        <div class="server-tabs" role="tablist">
+            <button id="tab-console" class="server-tab active" role="tab">Server</button>
+            <button id="tab-upkeep" class="server-tab" role="tab">Upkeep</button>
+            <button id="tab-settings" class="server-tab" role="tab">Settings</button>
         </div>
 
-        <!-- Firewall port management (shown only if the game config defines firewallPorts) -->
-        <div id="firewall-ports-card" class="card firewall-ports-card" style="display:none;">
-            <div class="fw-card-layout">
-                <div class="fw-card-left">
-                    <div class="fw-card-header">
-                        <span class="stat-label">FIREWALL PORTS</span>
-                        <span id="fw-status" class="fw-status fw-status-unknown"></span>
+        <div class="server-split">
+            <!-- Live server console -->
+            <div class="terminal-container">
+                <div class="terminal-header">LIVE CONSOLE</div>
+                <div id="console" class="terminal-body"></div>
+                <div class="console-input-wrapper">
+                    <span class="console-prompt">&gt;</span>
+                    <input type="text"
+                           id="console-input"
+                           placeholder="Type a command and press Enter..."
+                           onkeypress="sendConsoleCommand(event)">
+                </div>
+            </div>
+            <div class="server-side">
+                <div id="players-card" class="card side-card">
+                    <div class="side-head">
+                        <span class="stat-label">PLAYERS</span>
+                        <button id="players-refresh" class="btn btn-outline small">Refresh</button>
                     </div>
-                    <div id="firewall-ports-rows" class="firewall-ports-rows"></div>
+                    <p id="players-note" class="upkeep-hint" aria-live="polite"></p>
+                    <div id="players-list" class="side-scroll"></div>
                 </div>
-                <div class="fw-btn-stack">
-                    <button class="btn btn-outline firewall-save-btn" onclick="saveFirewallPortOverrides()">Save Changes</button>
-                    <button class="btn btn-outline fw-apply-btn" onclick="applyFirewallRules()">Apply Rules</button>
-                    <button class="btn btn-outline fw-remove-btn" onclick="removeFirewallRules()">Remove Rules</button>
+
+                <!-- Quick action buttons (shown only if the game config defines them) -->
+                <div id="quick-actions-card" class="card quick-actions-card" style="display:none;">
+                    <span class="stat-label">QUICK ACTIONS</span>
+                    <div id="quick-actions-bar" class="quick-actions-bar"></div>
                 </div>
             </div>
         </div>
 
-        <!-- Quick action buttons (shown only if the game config defines them) -->
-        <div id="quick-actions-card" class="card quick-actions-card" style="display:none;">
-            <span class="stat-label">QUICK ACTIONS</span>
-            <div id="quick-actions-bar" class="quick-actions-bar"></div>
+        <div id="upkeep-panel">
+            <p id="upkeep-note" class="upkeep-note" aria-live="polite"></p>
+            <div class="card">
+                <h3>Backups</h3>
+                <p class="upkeep-hint">A copy of the world and settings, so a mistake or a bad update can be undone.</p>
+                <p id="upkeep-own" class="upkeep-hint"></p>
+                <div class="upkeep-line">
+                    <button id="upkeep-now" class="btn btn-launch">Back up now</button>
+                    <label>Every <input type="number" id="upkeep-every" min="0" max="168" placeholder="off"> hours while running</label>
+                    <label>Keep <input type="number" id="upkeep-keep" min="1" max="100"></label>
+                </div>
+                <div id="upkeep-list" class="upkeep-list"></div>
+                <details>
+                    <summary>What is copied, and where to</summary>
+                    <ul id="upkeep-places"></ul>
+                    <p id="upkeep-destination" class="upkeep-hint"></p>
+                    <div class="upkeep-line">
+                        <button id="upkeep-choose-folder" class="btn btn-outline">Choose the world folder myself</button>
+                        <button id="upkeep-reset-folder" class="btn btn-outline">Use the usual folders</button>
+                        <button id="upkeep-change-destination" class="btn btn-outline">Change where backups go</button>
+                    </div>
+                </details>
+            </div>
+            <div class="card">
+                <h3>Game updates</h3>
+                <p id="upkeep-update-note" class="upkeep-hint"></p>
+                <button id="upkeep-update" class="btn btn-outline">Update game</button>
+            </div>
+            <div class="card">
+                <h3>Schedule</h3>
+                <div class="upkeep-line">
+                    <label><input type="checkbox" id="upkeep-restart"> Restart every day at</label>
+                    <input type="time" id="upkeep-restart-at">
+                </div>
+                <p class="upkeep-hint">Players are warned first, and the world is backed up while the server is stopped.</p>
+                <div class="upkeep-line">
+                    <label><input type="checkbox" id="upkeep-boot"> Start this server after the PC restarts</label>
+                </div>
+                <p class="upkeep-hint">Servers start one at a time once you are signed in to Windows.</p>
+            </div>
         </div>
 
-        <div id="crash-alert" class="alert-banner" style="display:none;">
-            <span id="crash-msg">Crash detected</span>
-        </div>
+        <div id="settings-panel">
+            <div class="card">
+                <h3>Server</h3>
+                <div class="upkeep-line">
+                    <div class="toggle-group">
+                        <input type="checkbox" id="auto-restart-chk">
+                        <label for="auto-restart-chk">Auto-Restart</label>
+                    </div>
+                    <button id="btn-edit-config" class="btn btn-config" onclick="openConfigEditor()" title="Edit Config Files" style="display:none;">Edit Config</button>
+                </div>
+            </div>
 
-        <!-- Live server console -->
-        <div class="terminal-container">
-            <div class="terminal-header">LIVE CONSOLE</div>
-            <div id="console" class="terminal-body"></div>
-            <div class="console-input-wrapper">
-                <span class="console-prompt">&gt;</span>
-                <input type="text"
-                       id="console-input"
-                       placeholder="Type a command and press Enter..."
-                       onkeypress="sendConsoleCommand(event)">
+            <!-- Firewall port management (shown only if the game config defines firewallPorts) -->
+            <div id="firewall-ports-card" class="card firewall-ports-card" style="display:none;">
+                <div class="fw-card-layout">
+                    <div class="fw-card-left">
+                        <div class="fw-card-header">
+                            <span class="stat-label">FIREWALL PORTS</span>
+                            <span id="fw-status" class="fw-status fw-status-unknown"></span>
+                        </div>
+                        <div id="firewall-ports-rows" class="firewall-ports-rows"></div>
+                    </div>
+                    <div class="fw-btn-stack">
+                        <button class="btn btn-outline firewall-save-btn" onclick="saveFirewallPortOverrides()">Save Changes</button>
+                        <button class="btn btn-outline fw-apply-btn" onclick="applyFirewallRules()">Apply Rules</button>
+                        <button class="btn btn-outline fw-remove-btn" onclick="removeFirewallRules()">Remove Rules</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- ================================================================
+<!-- ================================================================
           SETTINGS VIEW -- Theme, colors, opacity, system behavior
          ================================================================ -->
     <div id="settings-ui" style="display:none;">
@@ -563,6 +584,19 @@
 
             <div id="citadel-status-text" role="status" style="font-size: 13px; color: var(--dim); margin-bottom: 8px;">Not connected</div>
             <button class="btn btn-outline" id="citadel-toggle-btn" onclick="toggleCitadelLink()" style="display:none; margin-bottom: 12px;">Disconnect</button>
+
+            <label style="display:flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 12px;">
+                <input type="checkbox" id="citadel-allow-settings" onchange="setCitadelAllow('allowSettingsEdit', this.checked, 'edit settings files')">
+                Allow settings editing from Citadel
+            </label>
+            <label style="display:flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 12px;">
+                <input type="checkbox" id="citadel-allow-servers" onchange="setCitadelAllow('allowServerChanges', this.checked, 'add and remove servers')">
+                Allow adding and removing servers from Citadel
+            </label>
+            <label style="display:flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 12px;">
+                <input type="checkbox" id="citadel-allow-upkeep" onchange="setCitadelAllow('allowUpkeepChanges', this.checked, 'restore, update and change schedules')">
+                Allow restore, updates and schedules from Citadel
+            </label>
 
             <label class="tiny-label" for="citadel-code-input" style="display:block;">CONNECTION CODE</label>
             <div class="path-group" style="gap: 8px;">
@@ -839,7 +873,7 @@
 
             <!-- Launch arguments -->
             <div class="input-block" style="margin-top: 14px;">
-                <label class="tiny-label">LAUNCH ARGUMENTS</label>
+                <label class="tiny-label">START-UP OPTIONS (LAUNCH ARGUMENTS)</label>
                 <textarea id="step4-launch-args" class="small-textarea" spellcheck="false" style="min-height: 72px;"></textarea>
             </div>
 
@@ -878,7 +912,7 @@
 
             <!-- Firewall ports -->
             <div id="step4-fw-ports-block" class="input-block" style="display:none;">
-                <label class="tiny-label">FIREWALL PORTS</label>
+                <label class="tiny-label">PORTS PLAYERS CONNECT THROUGH</label>
                 <p class="wizard-fw-note">Default ports for this game. Edit if your server uses non-standard ports.</p>
                 <div id="step4-fw-ports-rows" class="wizard-fw-rows"></div>
             </div>
@@ -893,14 +927,43 @@
         <div id="wizard-step-2" style="display: none;">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
                 <button class="btn-back btn-outline small" onclick="goBackToStep1()">← Back</button>
-                <h3 id="wizard-title" style="margin: 0;">Configure Server</h3>
+                <h3 id="wizard-title" style="margin: 0;">Launch Settings</h3>
             </div>
 
             <div class="input-block">
                 <label class="tiny-label">DISPLAY NAME</label>
                 <input type="text" id="newName">
+                <p class="field-help" id="name-help">The name shown in Server Manager. It does not change the name players see.</p>
             </div>
 
+            <div id="launch-port-warnings" class="wizard-fw-conflict" role="alert" style="display:none;"></div>
+
+            <div id="port-block" class="input-block platform-specific">
+                <label class="tiny-label" id="port-label">PORT</label>
+                <div class="path-group">
+                    <input type="text" id="portId" value="" />
+                </div>
+                <p class="field-help" id="port-help">Server Manager uses this to send commands to the server. It has to match the game's own settings.</p>
+            </div>
+
+            <div id="portpass-block" class="input-block platform-specific">
+                <label class="tiny-label" id="portpass-label">PASSWORD</label>
+                <div class="path-group">
+                    <input type="text" id="portPass" placeholder="Server Remote API Password"/>
+                </div>
+                <p class="field-help" id="portpass-help">The password that goes with that port. It has to match the game's own settings.</p>
+            </div>
+
+            <!-- Firewall ports--shown for games that define firewallPorts defaults -->
+            <div id="wizard-fw-ports-block" class="input-block" style="display:none;">
+                <label class="tiny-label">PORTS PLAYERS CONNECT THROUGH</label>
+                <p class="wizard-fw-note">Server Manager opens these in Windows Firewall. Changing a number here does not change the game.</p>
+                <div id="wizard-fw-ports-rows" class="wizard-fw-rows"></div>
+            </div>
+
+            <details id="launch-advanced" class="launch-advanced">
+                <summary>Advanced: program files and start-up options</summary>
+                <p class="field-help" id="advanced-help">Server Manager fills these in. Change them only if you moved the server or know the option you need.</p>
             <div id="path-block" class="input-block platform-specific">
                 <label class="tiny-label" id="path-label">EXECUTABLE PATH</label>
                 <div class="path-group">
@@ -910,7 +973,7 @@
             </div>
 
             <div id="working-dir-block" class="input-block platform-specific">
-                <label class="tiny-label">WORKING DIRECTORY (GAME FOLDER)</label>
+                <label class="tiny-label">SERVER FOLDER (WORKING DIRECTORY)</label>
                 <div class="path-group">
                     <input type="text" id="workingDir" readonly>
                     <button class="btn btn-outline" onclick="browseWorkingFolder()">Browse</button>
@@ -926,31 +989,12 @@
                 <p style="font-size: 11px; color: var(--dim); margin-top: 4px;">Point this to the folder containing your server's log files.</p>
             </div>
 
-            <div id="port-block" class="input-block platform-specific">
-                <label class="tiny-label" id="port-label">PORT</label>
-                <div class="path-group">
-                    <input type="text" id="portId" value="" />
-                </div>
-            </div>
-
-            <div id="portpass-block" class="input-block platform-specific">
-                <label class="tiny-label" id="portpass-label">PASSWORD</label>
-                <div class="path-group">
-                    <input type="text" id="portPass" placeholder="Server Remote API Password"/>
-                </div>
-            </div>
-
             <div id="args-block" class="input-block platform-specific">
-                <label class="tiny-label">LAUNCH ARGUMENTS</label>
+                <label class="tiny-label">START-UP OPTIONS (LAUNCH ARGUMENTS)</label>
                 <textarea id="customArgs"></textarea>
             </div>
 
-            <!-- Firewall ports--shown for games that define firewallPorts defaults -->
-            <div id="wizard-fw-ports-block" class="input-block" style="display:none;">
-                <label class="tiny-label">FIREWALL PORTS</label>
-                <p class="wizard-fw-note">Default ports for this server type. Edit if your server uses non-standard ports.</p>
-                <div id="wizard-fw-ports-rows" class="wizard-fw-rows"></div>
-            </div>
+            </details>
 
             <!-- Conflict warning--shown when a port is already claimed by another rule -->
             <div id="wizard-fw-conflict-banner" class="wizard-fw-conflict" style="display:none;"></div>
@@ -1051,7 +1095,34 @@
 </div>
 
 
+    <!-- One player: what is known about them and what can be done -->
+    <div id="player-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="player-name">
+        <div class="modal-content player-window">
+            <div class="side-head">
+                <h3 id="player-name"></h3>
+                <button id="player-close" class="btn btn-outline small" aria-label="Close">&#10005;</button>
+            </div>
+            <p id="player-note" class="upkeep-hint" aria-live="polite"></p>
+            <div class="player-columns">
+                <section>
+                    <span class="stat-label">CONNECTION INFO</span>
+                    <div id="player-info" class="player-list-box"></div>
+                </section>
+                <section>
+                    <div id="player-tabs" class="server-tabs" role="tablist">
+                        <button id="player-tab-inventory" class="server-tab" role="tab">Inventory</button>
+                        <button id="player-tab-actions" class="server-tab" role="tab">Actions</button>
+                    </div>
+                    <span id="player-actions-label" class="stat-label">ACTIONS</span>
+                    <div id="player-inventory" class="player-list-box"></div>
+                    <div id="player-actions" class="player-list-box"></div>
+                </section>
+            </div>
+        </div>
+    </div>
+
 <script type="module" src="renderer.js"></script>
 <script type="module" src="upkeep-ui.js"></script>
+<script type="module" src="players-ui.js"></script>
 </body>
 </html>

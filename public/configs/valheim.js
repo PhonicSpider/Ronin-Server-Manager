@@ -2,6 +2,8 @@ import { win, line } from './server-files.js';
 // Valheim has no config file -- all settings are launch arguments.
 export const valheim = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^World( db| fwl)?\//i,
     saveLocations: ({ arg, resolve, dirs }) => {
         const base = resolve(arg('savedir')) || win.join(dirs.localLow, 'IronGate', 'Valheim');
         const world = arg('world') || 'Dedicated';

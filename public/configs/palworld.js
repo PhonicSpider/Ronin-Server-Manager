@@ -1,3 +1,4 @@
+import { palworldList } from './player-parsers.js';
 import { win, join } from './server-files.js';
 import { readPalworldOption, setPalworldOptions } from './config-writers.js';
 
@@ -5,6 +6,8 @@ const SETTINGS = 'Pal\\Saved\\Config\\WindowsServer\\PalWorldSettings.ini';
 
 export const palworld = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Saves\//i,
     saveLocations: ({ rootWith }) => {
         const saved = win.join(rootWith('Pal'), 'Pal', 'Saved');
         return [['Saves', win.join(saved, 'SaveGames')], ['Settings', win.join(saved, 'Config')]];
@@ -12,9 +15,11 @@ export const palworld = {
     connection: ({ arg, file, read }) => {
         const text = read(file('Settings') && join(file('Settings'), 'WindowsServer\\PalWorldSettings.ini'));
         const option = (name) => text.match(new RegExp(`[(,]${name}=(\\d+)`))?.[1] || '';
-        return { players: arg('players') || option('ServerPlayerMaxNum'), ports: { game: arg('port') || option('PublicPort'), query: arg('queryport') } };
+        return { players: arg('players') || option('ServerPlayerMaxNum'), ports: { game: arg('port') || option('PublicPort'), query: arg('queryport'), restapi: option('RESTAPIPort') } };
     },
     upkeep: {
+        save: ['save'],
+        announce: text => `announce ${text}`,
         ownBackups: 'Palworld keeps its own rolling backups (bIsUseBackupSaveData in its settings).',
     },
 
@@ -28,11 +33,8 @@ export const palworld = {
     },
     backend: {
         category: 'POWERSHELL_BRIDGE',
-        // Palworld's RCON is officially deprecated and scheduled for removal
-        // (per docs.palworldgame.com); Pocketpair's recommended replacement is
-        // the REST API, which RSM uses directly for player-count (see the
-        // dedicated 'palworld' branch in get-player-count in main.js) rather
-        // than the generic RCON dispatch this field would otherwise drive.
+        // Commands and the player count use the REST API: Pocketpair says RCON is
+        // deprecated and will stop working (docs.palworldgame.com/api/rcon/).
         playerListCommand: null,
         // Not yet verified against a real log file -- add patterns here once
         // someone's actually run this server and seen what's noisy.
@@ -65,9 +67,6 @@ export const palworld = {
         exePath: '...\\PalServer.exe',
         workingDir: 'C:\\Servers\\Palworld',
         customArgs: 'EpicApp=PalServer -port=8211',
-        // REST API, not RCON -- RSM's player-count uses this port/password pair
-        // against Palworld's REST API (default 8212), not the deprecated RCON
-        // port (25575, still listed separately in Firewall Ports below).
         portId: 'REST API Port',
         portPass: 'Admin Password',
     },
@@ -79,13 +78,35 @@ export const palworld = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'restapi',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 8211, tcp: false, udp: true, description: 'Player connections' },
         { id: 'query', label: 'Query Port', default: 27015, tcp: false, udp: true, description: 'Community server browser (optional)' },
-        { id: 'rcon', label: 'RCON Port', default: 25575, tcp: false, udp: false, description: 'Old remote control, off by default -- closed' },
         { id: 'restapi', label: 'REST API Port', default: 8212, tcp: false, udp: false, description: 'REST API, used by RSM for player count and shutdown -- closed by default -- RSM reaches it over localhost; never expose it to the internet' },
     ],
-    quickActions: [],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        via: 'palworld',
+        parse: palworldList,
+        actions: [
+            { label: 'Kick', command: 'kick {id}' },
+            { label: 'Ban', command: 'ban {id}', confirm: true },
+        ],
+    },
+    quickActions: [
+        { label: 'Server Info', command: 'info' },
+        { label: 'List Players', command: 'players' },
+        { label: 'Server Performance', command: 'metrics' },
+        { label: 'Show Settings', command: 'settings' },
+        { label: 'Save World', command: 'save' },
+        { label: 'Send Message', command: 'announce <message>' },
+        { label: 'Kick Player', command: 'kick <userid>' },
+        { label: 'Ban Player', command: 'ban <userid>', confirm: true },
+        { label: 'Unban Player', command: 'unban <userid>' },
+        { label: 'Shutdown In 30 Seconds', command: 'shutdown 30 <message>', confirm: true },
+        { label: 'Stop Now Without Saving', command: 'stop', confirm: true },
+    ],
     quickSetup: {
         fields: [
             { id: 'name', label: 'Server name', default: 'My Palworld Server' },
@@ -125,7 +146,7 @@ export const palworld = {
                 throw new Error('DefaultPalWorldSettings.ini is missing from the server folder. Download the server again.');
             }
             return {
-                args: `EpicApp=PalServer -port=${ports.game} -queryport=${ports.query} -RCONPort=${ports.rcon || 25575}`,
+                args: `EpicApp=PalServer -port=${ports.game} -queryport=${ports.query}`,
                 apiPort: String(ports.restapi),
                 apiPass: admin,
                 writes: [{ relPath: SETTINGS, content }],
@@ -146,13 +167,11 @@ export const palworld = {
             if (!match) return null;
             return (match[1] !== undefined ? match[1] : match[2] || '').trim();
         }
-        // RSM reads the REST API port/password, not RCON's -- see the comments
-        // on backend.playerListCommand and defaults.portId above.
         const apiPort  = parsePalOpt('RESTAPIPort')   || '8212';
         const apiPass  = parsePalOpt('AdminPassword') || '';
         const gamePort = parsePalOpt('PublicPort')    || '8211';
         return {
-            args: `EpicApp=PalServer -port=${gamePort} -RCONPort=25575`,
+            args: `EpicApp=PalServer -port=${gamePort}`,
             apiPort,
             apiPass,
             logPath: '',

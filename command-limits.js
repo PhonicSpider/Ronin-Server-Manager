@@ -9,4 +9,11 @@ function commandProblem(command) {
         : null;
 }
 
-module.exports = { commandProblem };
+// The blank in a listed command, such as <player>, that was never filled in.
+// `actions` are the game's quickActions: only their own blanks count.
+function unfilledBlank(actions, command) {
+    const blanks = (actions || []).flatMap(action => action.command.match(/<\w+>/g) || []);
+    return blanks.find(blank => command.includes(blank)) || null;
+}
+
+module.exports = { commandProblem, unfilledBlank };

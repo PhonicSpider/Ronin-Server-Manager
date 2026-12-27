@@ -64,6 +64,12 @@ function mergeSettings(stored, typed) {
         merged.orgName = '';
         merged.machineName = '';
     }
+    // A different portal or machine starts with nothing allowed.
+    if (!sameAddresses || merged.orgSlug !== stored.orgSlug || merged.machSlug !== stored.machSlug) {
+        delete merged.allowSettingsEdit;
+        delete merged.allowServerChanges;
+        delete merged.allowUpkeepChanges;
+    }
     return merged;
 }
 

@@ -41,6 +41,83 @@ function findSecrets(text, { file = false } = {}) {
     return found;
 }
 
+// Where each password sits in a settings file, for hiding it and putting it back.
+function secretSpans(text) {
+    const spans = [];
+    for (const pattern of [XML_PROPERTY, XML_ELEMENT, ASSIGNED_IN_FILE, LINE]) {
+        for (const match of String(text).matchAll(new RegExp(pattern.source, `${pattern.flags}d`))) {
+            const group = match.findIndex((part, index) => index >= 2 && part !== undefined);
+            const value = (match[group] || '').trim();
+            if (!value || NOT_A_SECRET.test(value)) continue;
+            const start = match.indices[group][0] + match[group].indexOf(value);
+            spans.push({ name: match[1].toLowerCase(), value, start, end: start + value.length });
+        }
+    }
+    let covered = 0;
+    return spans.sort((a, b) => a.start - b.start || b.end - a.end).filter((span) => {
+        if (span.start < covered) return false;
+        covered = span.end;
+        return true;
+    });
+}
+
+// Replaces spans from the end, so earlier positions stay true.
+const replaceSpans = (text, spans, valueFor) => [...spans].reverse()
+    .reduce((result, span) => result.slice(0, span.start) + valueFor(span) + result.slice(span.end), text);
+
+// A settings file as Citadel may see it. A token file is nothing but the token.
+function hideInFile(text, { secrets = [], wholeFile = false } = {}) {
+    if (wholeFile) return text.trim() ? HIDDEN : text;
+    return mask(replaceSpans(text, secretSpans(text), () => HIDDEN), secrets.filter(secret => secret.length >= MINIMUM_LENGTH));
+}
+
+// The one value every [hidden] in a group can only mean, or a refusal.
+function choose(originals, position, count) {
+    if (originals.length && originals.every(value => value === originals[0])) return originals[0];
+    if (originals.length && originals.length === count) return originals[position];
+    throw new Error('Not saved: a [hidden] value cannot be matched to the one it replaced. Type the real value there, or open the file again.');
+}
+
+// Puts the real values back where the edited text still says [hidden].
+function restoreHidden(edited, original, options = {}) {
+    if (options.wholeFile) return edited.trim() === HIDDEN ? original : edited;
+    const originalLines = original.split('\n');
+    const byHiddenLine = new Map();
+    for (const line of originalLines) {
+        const hidden = hideInFile(line, options);
+        if (hidden !== line) byHiddenLine.set(hidden, [...(byHiddenLine.get(hidden) || []), line]);
+    }
+    const lines = edited.split('\n');
+    const timesTyped = lines.reduce((counts, line) => counts.set(line, (counts.get(line) || 0) + 1), new Map());
+    const seenLines = new Map();
+
+    // Values are matched by setting name when their line was changed.
+    const originalSpans = secretSpans(original);
+    const editedSpans = secretSpans(edited);
+    const named = (spans, name) => spans.filter(span => span.name === name);
+
+    let offset = 0;
+    const restored = lines.map((line) => {
+        const start = offset;
+        offset += line.length + 1;
+        if (!line.includes(HIDDEN)) return line;
+        if (byHiddenLine.has(line)) {
+            const position = seenLines.get(line) || 0;
+            seenLines.set(line, position + 1);
+            return choose(byHiddenLine.get(line), position, timesTyped.get(line));
+        }
+        const onLine = editedSpans.filter(span => span.value.includes(HIDDEN) && span.start >= start && span.start < offset);
+        return replaceSpans(line, onLine.map(span => ({ ...span, start: span.start - start, end: span.end - start, at: span.start })), (span) => {
+            const same = named(editedSpans, span.name);
+            const value = choose(named(originalSpans, span.name).map(found => found.value), same.findIndex(found => found.start === span.at), same.length);
+            return span.value.replace(HIDDEN, () => value);
+        });
+    }).join('\n');
+
+    if (restored.includes(HIDDEN) && !original.includes(HIDDEN)) choose([], 0, 0);
+    return restored;
+}
+
 // Longest first, so a password that contains another is hidden whole.
 function chooseSecrets(found) {
     const secrets = new Set();
@@ -137,4 +214,4 @@ function createSecretSource({ getRegistry, getExtra = () => [] }) {
     };
 }
 
-module.exports = { findSecrets, chooseSecrets, mask, unfinishedLength, createSecretSource, HIDDEN };
+module.exports = { hideInFile, restoreHidden, findSecrets, chooseSecrets, mask, unfinishedLength, createSecretSource, HIDDEN };

@@ -2,6 +2,8 @@ import { win } from './server-files.js';
 // Satisfactory uses a browser-based manager API; settings are configured in-game.
 export const satisfactory = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Saves\//i,
     saveLocations: ({ arg, resolve, dirs }) => {
         const base = resolve(arg('UserDir'));
         const saved = base ? win.join(base, 'Saved') : win.join(dirs.localAppData, 'FactoryGame', 'Saved');
@@ -63,12 +65,19 @@ export const satisfactory = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'api',
+    // One number serves both, set with -Port.
+    connection: ({ arg }) => ({ ports: { game: arg('Port'), api: arg('Port') } }),
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 7777, tcp: false, udp: true, description: 'Player connections and lightweight query (UDP)' },
         { id: 'api', label: 'API Port', default: 7777, tcp: true, udp: false, description: 'Server traffic and HTTPS API (TCP) -- same port number as the Game Port' },
         { id: 'reliable', label: 'Reliable Messaging', default: 8888, tcp: true, udp: false, description: 'Required since Satisfactory 1.0 (replaces the old 15000 beacon port)' },
     ],
-    quickActions: [],
+    quickActions: [
+        { label: 'Save Game', command: 'server.SaveGame <name>' },
+        { label: 'Quit Server', command: 'quit', confirm: true },
+    ],
     quickSetup: {
         installOnly: true,
         fields: [{ id: 'name', label: 'Name shown in Server Manager', default: 'My Satisfactory Server' }],

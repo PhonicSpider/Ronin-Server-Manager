@@ -1,8 +1,11 @@
+import { conanList } from './player-parsers.js';
 import { win } from './server-files.js';
 import { readIni, setIni } from './config-writers.js';
 
 export const conanExiles = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /\.db$/i,
     saveLocations: ({ rootWith }) => [['Saved game and settings', win.join(rootWith('ConanSandbox'), 'ConanSandbox', 'Saved'), ['Logs', 'Crashes']]],
     upkeep: {
         announce: text => `broadcast ${text}`,
@@ -67,16 +70,34 @@ export const conanExiles = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
+    connection: ({ setting }) => ({ ports: { rcon: setting('ConanSandbox\\Saved\\Config\\WindowsServer\\Game.ini').match(/^\s*RconPort\s*=\s*(\d+)/m)?.[1] } }),
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 7777, tcp: false, udp: true, description: 'Player connections' },
         { id: 'peer', label: 'Peer Port', default: 7778, tcp: false, udp: true, description: 'Raw UDP socket / pinger' },
         { id: 'query', label: 'Query Port', default: 27015, tcp: false, udp: true, description: 'Steam server browser' },
         { id: 'rcon', label: 'RCON', default: 25575, tcp: false, udp: false, description: 'Admin console (RCON) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'listplayers',
+        parse: conanList,
+        actions: [
+            { label: 'Kick', command: 'kickplayer {name}' },
+            { label: 'Ban', command: 'banplayer {id}', confirm: true },
+        ],
+    },
     quickActions: [
+        // The server saves continuously: it has no save command.
         { label: 'List Players', command: 'listplayers' },
-        // The server's own "help" lists no save command; it saves continuously.
-        // Typed commands include broadcast <message>, kickplayer and banplayer.
+        { label: 'Broadcast', command: 'broadcast <message>' },
+        { label: 'Kick Player', command: 'kickplayer <player>' },
+        { label: 'Ban Player', command: 'banplayer <userid>', confirm: true },
+        { label: 'Unban Player', command: 'unbanplayer <userid>' },
+        { label: 'List Bans', command: 'listbans' },
+        { label: 'All Commands', command: 'help' },
+        { label: 'Shutdown Server', command: 'shutdown', confirm: true },
     ],
     quickSetup: {
         fields: [

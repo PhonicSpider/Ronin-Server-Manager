@@ -13,7 +13,20 @@ const PLAYER_MILLISECONDS = 30_000;
 const DRIVE_MILLISECONDS = 60_000;
 const MAX_DRIVES = 12;
 const MAX_FAILURE = 200;
-const MAX_QUICK_ACTIONS = 20;
+const MAX_QUICK_ACTIONS = 50;
+
+// The portal's form of a command button. With `input` it puts "command " in its
+// box for the person to finish, so blanks at the end are cut off.
+function portalAction({ label, command, confirm }) {
+    const names = (command.match(/<\w+>/g) || []).map(blank => blank.slice(1, -1));
+    const start = command.replace(/(\s+<\w+>)+$/, '');
+    return {
+        label,
+        command: /<\w+>/.test(start) ? command : start,
+        ...(names.length ? { input: names.join(' ') } : {}),
+        ...(confirm ? { danger: true } : {}),
+    };
+}
 const MAX_ACTIVITY = 100;
 const MAX_WARNINGS = 20;
 const MAX_LINE = 500;
@@ -176,7 +189,7 @@ function createPortalOverview(deps) {
         const clean = text(servers);
         const actions = new Map(await Promise.all(servers.map(async server => {
             const list = await getQuickActions(server).catch(() => []);
-            return [server.id, (list || []).slice(0, MAX_QUICK_ACTIONS).map(({ label, command }) => ({ label, command }))];
+            return [server.id, (list || []).slice(0, MAX_QUICK_ACTIONS).map(portalAction)];
         })));
         const activity = lines.slice(-MAX_ACTIVITY).map(line => clean(line));
         const extra = await details(servers, clean);
@@ -223,4 +236,4 @@ function createPortalOverview(deps) {
     return { read, stop };
 }
 
-module.exports = { createPortalOverview, parseByteTotals, parseDrives };
+module.exports = { createPortalOverview, parseByteTotals, parseDrives, portalAction };

@@ -276,7 +276,7 @@ quickActions: [
 | `command` | The exact command string sent to the server |
 
 !!! tip "No Quick Actions?"
-    If the game has no interactive console (e.g. Terraria, which has no RCON), simply omit the `quickActions` array entirely. The Quick Actions card will not appear for that server type.
+    If the game has no interactive console (e.g. Valheim), simply omit the `quickActions` array entirely. The Quick Actions card will not appear for that server type.
 
 ---
 

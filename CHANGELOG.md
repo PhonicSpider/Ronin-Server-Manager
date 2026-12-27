@@ -1,5 +1,40 @@
 # Change log
 
+## Unreleased
+
+### A new server page, and players
+- Status, Start and Shutdown stay at the top. The console sits beside the player list and quick actions, which scroll on their own. Firewall ports, Auto-Restart and Edit Config moved to a Settings tab.
+- Select a player to see what the game reports about them, their inventory where the game has one (Minecraft, 7 Days to Die), and what you can do: kick, ban, make admin and more, depending on the game.
+- Minecraft needs RCON turned on for the player list. Quick setup turns it on.
+- Ronin Citadel can ask for the same player list, details and actions.
+
+### Four more games
+- Arma Reforger, Icarus, Squad and tModLoader, each with a short setup form and a guide. All were run on a real server.
+- tModLoader is downloaded from its makers' release page and checked against its published checksum. The Update button works for it too.
+
+### Launch Settings
+- Warns when a port typed there does not match the game's own settings, or when two servers would use the same port. Nothing is changed for you.
+- Plainer layout: the port and password come first, with a line saying what each is for. File paths and start-up options are under Advanced.
+
+### Settings from Ronin Citadel
+- The portal can view and save a server's settings files, only after you tick "Allow settings editing from Citadel" on the server PC. A backup is made before every save and passwords are hidden.
+
+### Adding and removing servers from Ronin Citadel
+- The portal can install a new server, only after you tick "Allow adding and removing servers from Citadel" on the server PC.
+- The portal can remove a stopped server. Files are kept unless uninstall is chosen. Uninstall only deletes a folder Server Manager downloaded, and only after the world is backed up.
+- The portal can show backups and schedules. With "Allow restore, updates and schedules from Citadel" ticked, it can also change the schedule, restore a backup and update a game.
+- The portal can show what Server Manager did by itself: automatic backups, crashes, restarts and updates.
+
+### Server commands
+- Many more command buttons for each game. A command that needs a name or number goes to the console box to be filled in, and commands that stop a server or remove someone ask first.
+- Palworld now uses its REST API for commands, warnings and saves. RCON is deprecated by the game's maker and is no longer set up.
+- Valheim, Enshrouded, Icarus, Core Keeper, Sons of the Forest, Abiotic Factor, Arma Reforger and Unturned give other programs no way to send commands, so they have no buttons.
+
+### Fixes
+- Squad setup now has a box for a join password.
+- Console commands now reach games that read two-byte text (tModLoader).
+- The console follows games that start a new log folder on every run.
+
 ## 1.11.0 (December 26, 2026)
 
 ### Setting up a server

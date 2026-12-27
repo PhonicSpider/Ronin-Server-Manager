@@ -1,3 +1,4 @@
+import { minecraftList, minecraftValue, minecraftInventory } from './player-parsers.js';
 import { win, line } from './server-files.js';
 import { readLine, setLine } from './config-writers.js';
 
@@ -20,6 +21,8 @@ function serverJar(jars, names) {
 
 export const minecraft = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^World\//i,
     saveLocations: ({ root, read }) => {
         const level = line(read(win.join(root, 'server.properties')), 'level-name') || 'world';
         return [
@@ -48,6 +51,10 @@ export const minecraft = {
     backend: {
         category: 'DIRECT_CONSOLE',
         playerListCommand: 'list',
+        playersFromConsole: (text) => {
+            const match = text.match(/There are (\d+) of a max of (\d+) players/i);
+            return match ? `${match[1]} / ${match[2]}` : null;
+        },
         // Not consumed today -- Minecraft is DIRECT_CONSOLE (stdin/stdout
         // piped directly), not file-tailed. Kept for config-schema consistency.
         logNoisePatterns: [],
@@ -86,11 +93,52 @@ export const minecraft = {
         { id: 'game', label: 'Game Port', default: 25565, tcp: true, udp: false, description: 'Player connections' },
         { id: 'rcon', label: 'RCON', default: 25575, tcp: false, udp: false, description: 'Remote admin console -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        // RCON answers each question by itself; the console would mix it with the log.
+        via: 'rcon',
+        problem: server => (server.apiPort && server.apiPass ? null : 'Turn on RCON in server.properties to see who is on.'),
+        command: 'list',
+        parse: minecraftList,
+        extra: [
+            { label: 'Level', command: 'data get entity {name} XpLevel', parse: minecraftValue },
+            { label: 'Health', command: 'data get entity {name} Health', parse: minecraftValue },
+            { label: 'Mode', command: 'data get entity {name} playerGameType', parse: reply => ['Survival', 'Creative', 'Adventure', 'Spectator'][minecraftValue(reply)] ?? null },
+            { label: 'Location', command: 'data get entity {name} Pos', parse: minecraftValue },
+        ],
+        inventory: { command: 'data get entity {name} Inventory', parse: minecraftInventory },
+        actions: [
+            { label: 'Private Message', command: 'tell {name} <message>' },
+            { label: 'Make Operator', command: 'op {name}' },
+            { label: 'Remove Operator', command: 'deop {name}' },
+            { label: 'Survival Mode', command: 'gamemode survival {name}' },
+            { label: 'Creative Mode', command: 'gamemode creative {name}' },
+            { label: 'Add To Whitelist', command: 'whitelist add {name}' },
+            { label: 'Kick', command: 'kick {name}' },
+            { label: 'Ban', command: 'ban {name}', confirm: true },
+        ],
+    },
     quickActions: [
-        { label: 'List Players',  command: 'list' },
-        { label: 'Save World',    command: 'save-all' },
-        { label: 'Set Day',       command: 'time set day' },
+        { label: 'List Players', command: 'list' },
+        { label: 'Save World', command: 'save-all' },
+        { label: 'Send Message', command: 'say <message>' },
+        { label: 'Set Day', command: 'time set day' },
+        { label: 'Set Night', command: 'time set night' },
         { label: 'Clear Weather', command: 'weather clear' },
+        { label: 'Change Difficulty', command: 'difficulty <level>' },
+        { label: 'Whitelist On', command: 'whitelist on' },
+        { label: 'Whitelist Off', command: 'whitelist off' },
+        { label: 'Show Whitelist', command: 'whitelist list' },
+        { label: 'Add To Whitelist', command: 'whitelist add <player>' },
+        { label: 'Remove From Whitelist', command: 'whitelist remove <player>' },
+        { label: 'Make Operator', command: 'op <player>' },
+        { label: 'Remove Operator', command: 'deop <player>' },
+        { label: 'Kick Player', command: 'kick <player>' },
+        { label: 'Ban Player', command: 'ban <player>', confirm: true },
+        { label: 'Unban Player', command: 'pardon <player>' },
+        { label: 'Show Ban List', command: 'banlist' },
+        { label: 'World Seed', command: 'seed' },
+        { label: 'Stop Server', command: 'stop', confirm: true },
     ],
     quickSetup: {
         exe: 'java',

@@ -1,6 +1,9 @@
+import { sourceList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Counter-Strike 2 dedicated server. Steam app 730 ships the server inside the game files.
 import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
+
+import { SOURCE_COMMANDS } from './source-commands.js';
 
 export const counterStrike2 = {
     // Backups, updates and the portal's join details.
@@ -12,7 +15,7 @@ export const counterStrike2 = {
 
     meta: {
         displayName: 'Counter-Strike 2',
-        icon: '🎯',
+        icon: 'logos/cs2Logo.png',
     },
     forge: {
         appId: '730',
@@ -61,12 +64,25 @@ export const counterStrike2 = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 27015, tcp: false, udp: true, description: 'Player connections and server browser' },
         { id: 'rcon', label: 'RCON', default: 27015, tcp: false, udp: false, description: 'Admin console (RCON, TCP) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'status',
+        parse: sourceList,
+        actions: [
+            { label: 'Kick', command: 'kickid {id}' },
+            { label: 'Ban', command: 'banid 0 {id} kick', confirm: true },
+        ],
+    },
     quickActions: [
-        { label: 'List Players', command: 'status' },
+        ...SOURCE_COMMANDS,
+        { label: 'Add Bot', command: 'bot_add' },
+        { label: 'Remove Bots', command: 'bot_kick' },
     ],
     quickSetup: sourceQuickSetup({
         title: 'Counter-Strike 2',

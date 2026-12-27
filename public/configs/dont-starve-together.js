@@ -1,3 +1,4 @@
+import { dstList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Don't Starve Together dedicated server: one world (no caves), kept in the
 // server folder instead of Documents. https://dontstarve.wiki.gg/wiki/Dedicated_Server
@@ -10,6 +11,8 @@ const startArgs = (installDir) => `-persistent_storage_root "${installDir}" -con
 
 export const dontStarveTogether = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /\/save\//i,
     saveLocations: ({ arg, resolve, dirs }) => {
         const storage = resolve(arg('persistent_storage_root')) || win.join(dirs.documents, 'Klei');
         const folder = arg('conf_dir') || 'DoNotStarveTogether';
@@ -53,8 +56,28 @@ export const dontStarveTogether = {
         { id: 'query', label: 'Steam Port', default: 27018, tcp: false, udp: true, description: 'Server list' },
         { id: 'auth', label: 'Steam Login Port', default: 8768, tcp: false, udp: true, description: 'Steam sign-in checks' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        via: 'console',
+        command: 'c_listallplayers()',
+        parse: dstList,
+        actions: [
+            { label: 'Kick', command: 'TheNet:Kick("{id}")' },
+            { label: 'Ban', command: 'TheNet:Ban("{id}")', confirm: true },
+        ],
+    },
     quickActions: [
-        { label: 'Save World', command: 'c_save()' },
+        { label: 'Save Game', command: 'c_save()' },
+        { label: 'Send Message', command: 'c_announce("<message>")' },
+        { label: 'List Players', command: 'c_listallplayers()' },
+        { label: 'Kick Player', command: 'TheNet:Kick("<userid>")' },
+        { label: 'Ban Player', command: 'TheNet:Ban("<userid>")', confirm: true },
+        { label: 'Block New Players', command: 'TheNet:SetAllowIncomingConnections(false)' },
+        { label: 'Allow New Players', command: 'TheNet:SetAllowIncomingConnections(true)' },
+        { label: 'Reload World', command: 'c_reset()', confirm: true },
+        { label: 'Roll Back One Save', command: 'c_rollback(1)', confirm: true },
+        { label: 'Wipe And Make New World', command: 'c_regenerateworld()', confirm: true },
+        { label: 'Shutdown Server', command: 'c_shutdown()', confirm: true },
     ],
     quickSetup: {
         fields: [

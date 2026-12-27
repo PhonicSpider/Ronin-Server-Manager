@@ -121,7 +121,7 @@ test('reads the drive list Windows gives', () => {
 });
 
 test('lists each server\'s quick actions and whether it restarts after a crash', async () => {
-    const many = Array.from({ length: 30 }, (_, index) => ({ label: `L${index}`, command: `c${index}`, extra: 1 }));
+    const many = Array.from({ length: 80 }, (_, index) => ({ label: `L${index}`, command: `c${index}`, extra: 1 }));
     const overview = setup({
         getServers: () => [{ id: 'a', name: 'One', status: 'Online', autoRestart: true }, { id: 'b', name: 'Two', status: 'Offline' }],
         getQuickActions: async server => (server.id === 'a' ? many : undefined),
@@ -130,7 +130,7 @@ test('lists each server\'s quick actions and whether it restarts after a crash',
     overview.stop();
     assert.strictEqual(data.servers[0].autoRestart, true);
     assert.strictEqual(data.servers[1].autoRestart, false);
-    assert.strictEqual(data.servers[0].quickActions.length, 20);
+    assert.strictEqual(data.servers[0].quickActions.length, 50);
     assert.deepStrictEqual(data.servers[0].quickActions[0], { label: 'L0', command: 'c0' });
     assert.deepStrictEqual(data.servers[1].quickActions, []);
 });
@@ -155,4 +155,14 @@ test('each server carries its schedule and how to join it, masked and capped', a
     assert.ok(!one.connection.world.includes('hunter22'));
     assert.strictEqual(one.connection.maxPlayers, 20);
     assert.ok(!('schedule' in two) && !('connection' in two));
+});
+
+test('the portal is told which commands need a value or a second look', () => {
+    const { portalAction } = require('../portal-overview');
+    const send = (command, confirm) => portalAction({ label: 'L', command, confirm });
+    assert.deepStrictEqual(send('list'), { label: 'L', command: 'list' });
+    assert.deepStrictEqual(send('kick <player>', true), { label: 'L', command: 'kick', input: 'player', danger: true });
+    assert.deepStrictEqual(send('settime <day> <hour>'), { label: 'L', command: 'settime', input: 'day hour' });
+    // A blank in the middle stays visible: the portal shows the whole command to finish.
+    assert.deepStrictEqual(send('TheNet:Kick("<userid>")'), { label: 'L', command: 'TheNet:Kick("<userid>")', input: 'userid' });
 });

@@ -29,6 +29,18 @@ function findCurrentLog(logPath) {
         if (!candidateStats || !candidateStats.isFile()) continue;
         if (!newest || candidateStats.mtimeMs > newest.stats.mtimeMs) newest = { filePath, stats: candidateStats };
     }
+    return newest || findRunFolderLog(logPath, names);
+}
+
+// Some servers start a new folder for every run, each with its own console.log
+// beside files that hold only part of the output.
+function findRunFolderLog(logPath, names) {
+    let newest = null;
+    for (const name of names) {
+        const filePath = path.join(logPath, name, 'console.log');
+        const stats = fileStats(filePath);
+        if (stats?.isFile() && (!newest || stats.mtimeMs > newest.stats.mtimeMs)) newest = { filePath, stats };
+    }
     return newest;
 }
 

@@ -1,7 +1,10 @@
+import { arkList } from './player-parsers.js';
 import { arkQuickSetup, arkSaveLocations, arkConnection } from './ark-quick-setup.js';
 
 export const arkSurvivalAscended = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Worlds\//i,
     saveLocations: arkSaveLocations,
     connection: arkConnection,
     upkeep: {
@@ -11,7 +14,7 @@ export const arkSurvivalAscended = {
 
     meta: {
         displayName: 'ARK: Survival Ascended',
-        icon: '🦕',
+        icon: 'logos/arkAscendedLogo.png',
     },
     forge: {
         appId: '2430930',
@@ -66,15 +69,39 @@ export const arkSurvivalAscended = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 7777, tcp: false, udp: true, description: 'Player connections' },
         { id: 'peer', label: 'Peer Port', default: 7778, tcp: false, udp: true, description: 'Raw UDP socket (always game port + 1)' },
         { id: 'query', label: 'Query Port', default: 27015, tcp: false, udp: true, description: 'Steam server browser' },
         { id: 'rcon', label: 'RCON Port', default: 27020, tcp: false, udp: false, description: 'Admin console (RCON) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'ListPlayers',
+        parse: arkList,
+        actions: [
+            { label: 'Private Message', command: 'ServerChatToPlayer "{name}" <message>' },
+            { label: 'Kick', command: 'KickPlayer {id}' },
+            { label: 'Ban', command: 'BanPlayer {id}', confirm: true },
+        ],
+    },
     quickActions: [
         { label: 'List Players', command: 'ListPlayers' },
-        { label: 'Save World',   command: 'SaveWorld' },
+        { label: 'Save World', command: 'SaveWorld' },
+        { label: 'Send Chat Message', command: 'ServerChat <message>' },
+        { label: 'Broadcast', command: 'Broadcast <message>' },
+        { label: 'Read Chat', command: 'GetChat' },
+        { label: 'Read Game Log', command: 'GetGameLog' },
+        { label: 'Set Time Of Day', command: 'SetTimeOfDay <hour> <minute>' },
+        { label: 'Kick Player', command: 'KickPlayer <id>' },
+        { label: 'Ban Player', command: 'BanPlayer <id>', confirm: true },
+        { label: 'Unban Player', command: 'UnbanPlayer <id>' },
+        { label: 'Add To Whitelist', command: 'AllowPlayerToJoinNoCheck <id>' },
+        { label: 'Remove From Whitelist', command: 'DisallowPlayerToJoinNoCheck <id>' },
+        { label: 'Destroy Wild Dinos', command: 'DestroyWildDinos', confirm: true },
+        { label: 'Stop Server', command: 'DoExit', confirm: true },
     ],
     quickSetup: arkQuickSetup({
         title: 'ARK: Survival Ascended',

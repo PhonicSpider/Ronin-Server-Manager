@@ -1,3 +1,5 @@
+![ARK: Survival Evolved logo](../assets/images/games/arksLogo.png){ width="96" }
+
 # ARK: Survival Evolved
 
 This page takes you from nothing to a running ARK server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -70,3 +72,8 @@ Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force
     Keep `-forcelogflush` in the arguments, and point the log box at the file `ShooterGame.log`, not at the folder.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    ARK: Survival Evolved and its artwork, logos and other assets belong to Studio Wildcard, Snail Games and their development partners. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

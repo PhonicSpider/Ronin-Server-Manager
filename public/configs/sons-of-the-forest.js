@@ -7,6 +7,8 @@ const OWNERS_TEXT = '# Add the SteamID of each server owner below, one per line,
 
 export const sonsOfTheForest = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Saves\//i,
     saveLocations: ({ arg, resolve, dirs }) => {
         const base = resolve(arg('userdatapath')) || win.join(dirs.localLow, 'Endnight', 'SonsOfTheForestDS');
         return [['Saves', win.join(base, 'Saves')], ['Settings', win.join(base, 'dedicatedserver.cfg')], ['Owners', win.join(base, 'ownerswhitelist.txt')]];

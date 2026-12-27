@@ -1,3 +1,5 @@
+![Satisfactory logo](../assets/images/games/satisfactoryLogo.png){ width="96" }
+
 # Satisfactory
 
 This page takes you from nothing to a running Satisfactory server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -81,3 +83,8 @@ Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C wo
     It is only a launcher and cannot be shut down safely.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Satisfactory and its artwork, logos and other assets belong to Coffee Stain Studios and Coffee Stain Publishing. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

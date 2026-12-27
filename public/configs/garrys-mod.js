@@ -1,7 +1,10 @@
+import { sourceList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Garry's Mod dedicated server (Source engine).
 // Launch arguments: https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server
 import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
+
+import { SOURCE_COMMANDS } from './source-commands.js';
 
 export const garrysMod = {
     // Backups, updates and the portal's join details.
@@ -64,12 +67,24 @@ export const garrysMod = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 27015, tcp: false, udp: true, description: 'Player connections and server browser' },
         { id: 'rcon', label: 'RCON', default: 27015, tcp: false, udp: false, description: 'Admin console (RCON, TCP) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'status',
+        parse: sourceList,
+        actions: [
+            { label: 'Kick', command: 'kickid {id}' },
+            { label: 'Ban', command: 'banid 0 {id} kick', confirm: true },
+        ],
+    },
     quickActions: [
-        { label: 'List Players', command: 'status' },
+        ...SOURCE_COMMANDS,
+        { label: 'Add Bot', command: 'bot' },
     ],
     quickSetup: sourceQuickSetup({
         title: "Garry's Mod",

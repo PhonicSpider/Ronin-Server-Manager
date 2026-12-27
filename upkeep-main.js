@@ -33,7 +33,7 @@ function createUpkeepApp(deps) {
     const {
         app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
         replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall,
-        trustDirectory, readAppSettings, applyAppSettings, getMainWindow,
+        trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record,
     } = deps;
 
     const settingsFile = path.join(app.getPath('userData'), 'upkeep-settings.json');
@@ -44,16 +44,7 @@ function createUpkeepApp(deps) {
     const writeSettings = changes => fs.writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), ...changes }, null, 2));
     const backupFolder = () => readSettings().backupFolder || path.join(app.getPath('desktop'), 'RSM-Files', 'Servers', 'Backups');
 
-    const dirs = () => {
-        const home = app.getPath('home');
-        return {
-            documents: app.getPath('documents'),
-            appData: app.getPath('appData'),
-            localAppData: process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'),
-            localLow: path.join(home, 'AppData', 'LocalLow'),
-            home,
-        };
-    };
+    const dirs = () => knownFolders(app);
 
     async function locate(server) {
         const { saveLocations } = await import('./public/configs/save-locations.js');
@@ -143,8 +134,8 @@ function createUpkeepApp(deps) {
     // ---- updating ----
     async function updatePlan(server) {
         const game = (await loadRegistry())[server.type];
-        const { appId, relExe, autoInstall } = game?.forge || {};
-        if (!appId || !relExe || autoInstall === false) {
+        const { appId, release, relExe, autoInstall } = game?.forge || {};
+        if (!(appId || release) || !relExe || autoInstall === false) {
             throw new Error(server.type === 'minecraft'
                 ? 'Minecraft is updated by replacing server.jar with the new one from minecraft.net.'
                 : `RSM cannot download updates for ${game?.meta.displayName || 'this game'}.`);
@@ -157,7 +148,7 @@ function createUpkeepApp(deps) {
         }
         if (!root) throw new Error('RSM cannot tell where this game is installed, so it will not update it.');
         if (/[\\/]steamapps[\\/]common([\\/]|$)/i.test(root)) throw new Error('This copy belongs to Steam, which updates it itself.');
-        return { root: path.resolve(root), appId };
+        return { root: path.resolve(root), appId, release };
     }
 
     const backups = createBackupService({ archive: zipStore, locate, destinationRoot: backupFolder });
@@ -165,11 +156,12 @@ function createUpkeepApp(deps) {
         getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor, waitReady, log,
         updatePlan,
         updateGame: async (root, server) => {
-            const { appId } = await updatePlan(server);
+            const { appId, release } = await updatePlan(server);
             trustDirectory(root);
-            await updateInstall({ root, appId, onLog: line => writeConsole(server.id, `${line}\n`) });
+            await updateInstall({ root, appId, release, onLog: line => writeConsole(server.id, `${line}\n`) });
         },
         freeMemory: () => os.freemem(),
+        record,
     });
 
     // Remembered for the after-reboot queue, which must not overfill the PC.
@@ -355,6 +347,15 @@ function createUpkeepApp(deps) {
         api: {
             list: id => backups.list(find(id)),
             backup: id => upkeep.backup(id),
+            // For Citadel adding and removing servers.
+            start: id => startServer(find(id)),
+            busy: id => upkeep.busy(id),
+            backupFolder,
+            describe,
+            save,
+            restore: (id, name) => upkeep.restore(id, name),
+            update: id => upkeep.update(id),
+            backupBeforeRemoval: id => upkeep.backup(id, 'before-removal'),
             overview,
             // For the portal's server page: the schedule and how players join.
             async details(server) {
@@ -396,4 +397,16 @@ function createUpkeepApp(deps) {
     };
 }
 
-module.exports = { createUpkeepApp };
+// The folders games keep saves and settings in, for the current user.
+function knownFolders(app) {
+    const home = app.getPath('home');
+    return {
+        documents: app.getPath('documents'),
+        appData: app.getPath('appData'),
+        localAppData: process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'),
+        localLow: path.join(home, 'AppData', 'LocalLow'),
+        home,
+    };
+}
+
+module.exports = { createUpkeepApp, knownFolders };

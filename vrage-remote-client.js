@@ -90,11 +90,14 @@ async function getServerStatus({ port, securityKey }) {
 
 // GET /v1/session/players -> the players currently connected. Verified against a
 // live server (the server publishes its own route list at GET /vrageremote/api).
-async function getConnectedPlayers({ port, securityKey }) {
+async function getPlayerRecords({ port, securityKey }) {
     const { statusCode, data } = await requestVrageRemote({ port, securityKey, endpoint: '/v1/session/players' });
     if (statusCode !== 200) throw new Error(`Space Engineers Remote API: ${describeFailure(statusCode)}`);
-    const playerList = (data && data.data && data.data.Players) || [];
-    return playerList.map(player => player.DisplayName || player.Name || player.displayName || String(player.SteamID || player.SteamId || 'unknown'));
+    return (data && data.data && data.data.Players) || [];
+}
+
+async function getConnectedPlayers(settings) {
+    return (await getPlayerRecords(settings)).map(player => player.DisplayName || player.Name || player.displayName || String(player.SteamID || player.SteamId || 'unknown'));
 }
 
 // PATCH /v1/session -> "Saves current session" (same as the server's own autosave).
@@ -246,7 +249,7 @@ async function getBannedPlayers(settings) {
 }
 
 module.exports = {
-    getServerStatus, getConnectedPlayers, saveSession, stopServer, requestVrageRemote, buildAuthorizationHeaders,
+    getServerStatus, getConnectedPlayers, getPlayerRecords, saveSession, stopServer, requestVrageRemote, buildAuthorizationHeaders,
     ENTITY_KINDS, listEntities, deleteEntity, deleteAllEntities, stopEntityMovement, setGridPower,
     sendChatMessage, getChatMessages, changePlayerStanding, getBannedPlayers,
 };

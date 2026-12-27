@@ -1,8 +1,11 @@
+import { sevenDaysList, sevenDaysInventory } from './player-parsers.js';
 import { win, xml } from './server-files.js';
 import { readXmlProperty, setXmlProperty } from './config-writers.js';
 
 export const sevenDaysToDie = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Saves\//i,
     saveLocations: ({ arg, resolve, read, root, dirs }) => {
         const file = resolve(arg('configfile') || 'serverconfig.xml');
         const config = read(file);
@@ -22,7 +25,7 @@ export const sevenDaysToDie = {
         return {
             world: world === 'RWG' ? xml(text, 'GameName') : world,
             players: xml(text, 'ServerMaxPlayerCount'),
-            ports: game ? { game, steam1: game + 1, steam2: game + 2, crossplay: game + 3 } : {},
+            ports: { ...(game ? { game, steam1: game + 1, steam2: game + 2, crossplay: game + 3 } : {}), telnet: xml(text, 'TelnetPort') },
         };
     },
     upkeep: {
@@ -85,6 +88,8 @@ export const sevenDaysToDie = {
         portPass: 'placeholder',
         logPath: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'telnet',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 26900, tcp: true, udp: true, description: 'Player connections' },
         { id: 'steam1', label: 'Game Port +1', default: 26901, tcp: false, udp: true, description: 'Steam networking (UDP)' },
@@ -93,9 +98,36 @@ export const sevenDaysToDie = {
         { id: 'telnet', label: 'Telnet', default: 8081, tcp: false, udp: false, description: 'Admin console (Telnet) -- closed by default -- RSM reaches it over localhost' },
         { id: 'control', label: 'Control Panel', default: 8080, tcp: false, udp: false, description: 'Web control panel -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'listplayers',
+        parse: sevenDaysList,
+        inventory: { command: 'showinventory {id}', parse: sevenDaysInventory },
+        actions: [
+            { label: 'Make Admin', command: 'admin add {id} 0' },
+            { label: 'Remove Admin', command: 'admin remove {id}' },
+            { label: 'Add To Whitelist', command: 'whitelist add {id}' },
+            { label: 'Kick', command: 'kick {id}' },
+            { label: 'Ban', command: 'ban add {id} 1 day', confirm: true },
+        ],
+    },
     quickActions: [
         { label: 'List Players', command: 'listplayers' },
-        { label: 'Save',         command: 'saveworld' },
+        { label: 'Save World', command: 'saveworld' },
+        { label: 'Send Message', command: 'say "<message>"' },
+        { label: 'Game Time', command: 'gettime' },
+        { label: 'Set To Day', command: 'settime day' },
+        { label: 'Set Time', command: 'settime <day> <hour> <minute>' },
+        { label: 'Server Version', command: 'version' },
+        { label: 'All Commands', command: 'help' },
+        { label: 'Kick Player', command: 'kick <player>' },
+        { label: 'Ban Player', command: 'ban add <player> 1 day', confirm: true },
+        { label: 'Unban Player', command: 'ban remove <player>' },
+        { label: 'List Bans', command: 'ban list' },
+        { label: 'Make Admin', command: 'admin add <player> 0' },
+        { label: 'List Admins', command: 'admin list' },
+        { label: 'Add To Whitelist', command: 'whitelist add <player>' },
+        { label: 'Shutdown Server', command: 'shutdown', confirm: true },
     ],
     quickSetup: {
         fields: [

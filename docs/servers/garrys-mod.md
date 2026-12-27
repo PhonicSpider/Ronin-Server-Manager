@@ -1,3 +1,5 @@
+![Garrys Mod logo](../assets/images/games/gmodLogo.png){ width="96" }
+
 # Garry's Mod
 
 This page takes you from nothing to a running Garry's Mod server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -67,3 +69,8 @@ Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is f
     A public server needs a Steam token (the box on the setup form) and the router port opened.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Garry's Mod and its artwork, logos and other assets belong to Facepunch Studios and Valve. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

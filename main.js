@@ -22,6 +22,14 @@ const apiServer  = require('./api-server');
 const roninAgent = require('./ronin-agent');
 const firewallService = require('./firewall-service');
 const quickSetup = require('./quick-setup-service');
+const { installRelease } = require('./release-download');
+const { createRemoteSettings } = require('./remote-settings');
+const { createServerHistory } = require('./server-history');
+const { createPortalServers } = require('./portal-servers');
+const { createPortalUpkeep } = require('./portal-upkeep');
+const { createPlayerRoster } = require('./player-roster');
+const { createPlayerChannel } = require('./player-channel');
+const { unfilledBlank } = require('./command-limits');
 const { matchServers, parseNetstat, imageNames, commandLineNamesFolder } = require('./server-matcher');
 const { createConfigFileGuard } = require('./config-file-guard');
 const serverProtocols = require('./server-protocols');
@@ -34,7 +42,7 @@ const { createPortalOverview } = require('./portal-overview');
 const { ALLOW_CTRL_C_SCRIPT } = require('./console-signal');
 const { guardIpc } = require('./ipc-guard');
 const { createSecretSource, mask } = require('./secret-mask');
-const { createUpkeepApp } = require('./upkeep-main');
+const { createUpkeepApp, knownFolders } = require('./upkeep-main');
 
 // Before any handler is registered: only RSM's own page may call them.
 guardIpc(ipcMain, path.join(__dirname, 'public/index.html'));
@@ -135,6 +143,21 @@ const tellWindow = message => {
 };
 
 // Machine figures, warnings and activity for the portal's dashboard.
+// What Server Manager did by itself, for Citadel's activity log.
+const serverHistory = createServerHistory({
+    file: path.join(app.getPath('userData'), 'server-history.json'),
+    secretsFor: (serverId) => {
+        const server = managedServers.find(candidate => candidate.id === serverId);
+        return server ? getServerSecrets(server).secrets : [];
+    },
+});
+const noteCrash = serverId => serverHistory.record(serverId, 'crash-detected', 'noticed the server crashed.');
+ipcMain.on('history:crash-restart', (event, { id, gaveUp } = {}) => {
+    if (!managedServers.some(server => server.id === id)) return;
+    if (gaveUp) serverHistory.record(id, 'crash-gave-up', 'gave up restarting the server after repeated crashes.');
+    else serverHistory.record(id, 'crash-restarted', 'restarted the server after a crash.');
+});
+
 const portalOverview = createPortalOverview({
     getServers:   () => managedServers,
     getStats:     () => serverStats,
@@ -165,6 +188,12 @@ roninAgent.init({
     setAutoRestart,
     getManagedServers:  () => managedServers,
     getServerSecrets,
+    getHistory:         serverId => serverHistory.list(serverId),
+    portalUpkeep:       { handle: (type, message) => portalUpkeep.handle(type, message) },
+    players:            { handle: (type, message) => portalPlayers(type, message) },
+    portalServers:      { handle: (type, message) => portalServers.handle(type, message) },
+    // Made further down, so it is looked up when a message arrives.
+    remoteSettings:     { handle: (type, message) => remoteSettings.handle(type, message) },
     report: (message) => {
         console.warn(message);
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('system-info', message);
@@ -400,6 +429,7 @@ function relinkServer(srv, pid, serviceName = null) {
             managedServers[offlineIdx].pid = null;
         }
 
+        if (!wasExpected && !restartSrv) noteCrash(srv.id);
         if (mainWindow && !mainWindow.isDestroyed()) {
             const crash = (!wasExpected && !restartSrv) ? { time: new Date().toLocaleTimeString() } : undefined;
             mainWindow.webContents.send('status-change', { id: srv.id, status: 'Offline', crash });
@@ -761,6 +791,7 @@ ipcMain.on('save-servers', (event, updatedList) => {
             backupPaths: existing?.backupPaths,
             lastMemoryMB: existing?.lastMemoryMB,
             autoRestart: existing?.autoRestart,
+            installedFolder: existing?.installedFolder,
             pid: existing ? existing.pid : null,
             status: existing ? existing.status : 'Offline',
             logs: existing ? existing.logs : ""
@@ -776,8 +807,11 @@ ipcMain.on('save-servers', (event, updatedList) => {
 // Sends console output to the renderer AND appends to the managedServer log buffer
 // so the REST API /logs endpoint always has current content.
 const MAX_LOG_LINES = 500;
+const consoleListeners = new Set(); // player-channel.js reading a console reply
+
 function sendConsoleOut(event, id, msg) {
     event.reply('console-out', { id, msg });
+    for (const listener of consoleListeners) listener(id, msg);
     // Forward to the Citadel portal SSE stream (no-op if the agent is offline).
     roninAgent.notifyConsoleOutput(id, msg);
     upkeepApp?.consoleLine(id, msg);
@@ -952,6 +986,7 @@ ipcMain.on('start-server', (event, requested) => {
         stopWatching();
         startingServers.delete(srv.id);
         setStoredStatus(srv.id, 'Offline');
+        if (crash) noteCrash(srv.id);
         event.reply('status-change', { id: srv.id, status: 'Offline', crash });
         roninAgent.notifyStatusChange(srv.id, 'Offline', null);
     }
@@ -1080,6 +1115,10 @@ ipcMain.on('start-server', (event, requested) => {
         failStart(`${error.message}.${hint}`);
     });
     child.stdin.on('error', (error) => DebugLog(`stdin for ${srv.name}: ${error.message}`));
+    // Some games read their console as two-byte text; every later write follows.
+    loadRegistry()
+        .then(registry => child.stdin.setDefaultEncoding(registry[srv.type]?.backend?.consoleEncoding || 'utf8'))
+        .catch(error => DebugLog(`console encoding for ${srv.name}: ${error.message}`));
 
     if (useDirectLaunch) {
         child.once('spawn', () => finalizeProcess(child.pid));
@@ -1486,6 +1525,8 @@ ipcMain.on('send-command', async (event, { srvId, command, done = () => {} } = {
 
     const cleanCommand = String(command || '').trim();
     if (!cleanCommand) { done('The command is empty.'); return; }
+    const blank = unfilledBlank((await loadRegistry())[srv.type]?.quickActions, cleanCommand);
+    if (blank) { fail(`Fill in ${blank} before sending that command.`); return; }
     noteServerCommand(srvId, cleanCommand);
 
     if (findServType(srv) === 'DIRECT_CONSOLE') {
@@ -1514,12 +1555,10 @@ ipcMain.on('send-command', async (event, { srvId, command, done = () => {} } = {
 });
 
 // --- PLAYER COUNT & SESSION INFO ---
-// Minecraft and Terraria answer on stdin: the reply arrives as an
-// ordinary console-out line and is parsed in the renderer (each game words it
-// differently). Project Zomboid is also DIRECT_CONSOLE but has genuine RCON and
-// is handled by the network path below. Everything else is asked over the
-// network by server-protocols.js, which the REST API shares.
-const STDIN_PLAYER_COUNT_GAMES = new Set(['minecraft', 'terraria']);
+// A game with `playersFromConsole` answers on its own console: the reply arrives
+// as an ordinary console-out line and the window reads it with that function.
+// Everything else is asked over the network by server-protocols.js, which the
+// REST API shares.
 
 ipcMain.on('get-player-count', async (event, srvId) => {
     const srv = managedServers.find(managedServer => managedServer.id === srvId);
@@ -1529,7 +1568,8 @@ ipcMain.on('get-player-count', async (event, srvId) => {
     const gameType = String(srv.type || '').toLowerCase();
     DebugConsoleLogs(`[RSM] get-player-count -- srvId: ${srvId} | type: ${gameType}`);
 
-    if (STDIN_PLAYER_COUNT_GAMES.has(gameType)) {
+    const registry = await loadRegistry();
+    if (registry[gameType]?.backend?.playersFromConsole) {
         const consoleInput = processInfo.shell && processInfo.shell.stdin;
         if (consoleInput && consoleInput.writable) consoleInput.write((srv.playerListCommand || 'list') + '\n');
         return;
@@ -1678,6 +1718,126 @@ function readConfigFileSafely(filePath) {
     }
 }
 
+// Kept beside the other backups, where the editor's Restore button looks.
+function backupSettingsFile(authorizedPath, backupDir, serverType, serverName) {
+    const folder = configFileGuard.authorizeBackupFolder(backupDir, serverType, serverName);
+    fs.mkdirSync(folder, { recursive: true });
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    fs.copyFileSync(authorizedPath, path.join(folder, `${path.basename(authorizedPath)}-${timestamp}.bak`));
+}
+
+// The editor's backup folder. Held here, not in the window, so Citadel saves use it too.
+const EDITOR_SETTINGS_FILE = path.join(app.getPath('userData'), 'editor-settings.json');
+
+function settingsBackupFolder() {
+    try {
+        const { backupFolder } = JSON.parse(fs.readFileSync(EDITOR_SETTINGS_FILE, 'utf8'));
+        if (backupFolder) return backupFolder;
+    } catch { /* none chosen yet */ }
+    return path.join(app.getPath('desktop'), 'RSM-Files', 'Backups');
+}
+
+// Port warnings for Launch Settings, for the server as typed and not yet saved.
+ipcMain.handle('launch:port-warnings', async (event, draft) => {
+    try {
+        const { portWarnings } = await import('./public/configs/port-check.js');
+        return portWarnings(draft, managedServers, {
+            dirs: knownFolders(app),
+            readText: (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } },
+            exists: file => fs.existsSync(file),
+        });
+    } catch (error) {
+        console.warn(`[RSM] Ports not checked: ${error.message}`);
+        return [];
+    }
+});
+
+// With a folder, remembers it. Answers the folder in use.
+ipcMain.handle('config-backup-folder', (event, folder) => {
+    if (typeof folder === 'string' && folder && folder !== settingsBackupFolder()) {
+        try {
+            configFileGuard.authorizeBackupFolder(folder, 'type', 'name');
+            fs.writeFileSync(EDITOR_SETTINGS_FILE, JSON.stringify({ backupFolder: folder }, null, 2));
+        } catch (error) {
+            console.warn(`[RSM] Backup folder not kept: ${error.message}`);
+        }
+    }
+    return settingsBackupFolder();
+});
+
+const remoteSettings = createRemoteSettings({
+    isAllowed:  async () => (await loadCitadelConfig()).allowSettingsEdit === true,
+    findServer: id => managedServers.find(server => server.id === id),
+    listFiles:  async (server) => {
+        const { settingsFiles } = await import('./public/configs/settings-files.js');
+        maskRegistry = await loadRegistry();
+        return settingsFiles(server, {
+            read: (filePath) => {
+                try { return fs.readFileSync(configFileGuard.authorizeConfigFile(filePath), 'utf8'); }
+                catch { return ''; } // not there, or not a file RSM may open
+            },
+        });
+    },
+    authorize:  filePath => configFileGuard.authorizeConfigFile(filePath),
+    backup:     (filePath, server) => backupSettingsFile(filePath, settingsBackupFolder(), server.type, server.name),
+    isRunning:  id => Boolean(activeProcesses[id]),
+    secretsFor: server => getServerSecrets(server).secrets,
+    onSaved:    (server, label) => tellWindow(`[RSM] Citadel saved "${label}" for ${server.name}.`),
+});
+
+// The games Citadel can install: downloaded by RSM and set up by the short form.
+async function portalGames() {
+    const registry = await loadRegistry();
+    return Object.fromEntries(Object.entries(registry).filter(([, game]) => game.quickSetup && canAutoInstall(game)));
+}
+
+const portalUpkeep = createPortalUpkeep({
+    isAllowed:  async () => (await loadCitadelConfig()).allowUpkeepChanges === true,
+    findServer: id => managedServers.find(server => server.id === id),
+    describe:   id => upkeepApp.api.describe(id),
+    save:       (id, settings) => upkeepApp.api.save(id, settings),
+    restore:    (id, name) => {
+        tellWindow('[RSM] Citadel is restoring a backup.');
+        return upkeepApp.api.restore(id, name);
+    },
+    update:     id => upkeepApp.api.update(id),
+    clean:      (serverId, text) => serverHistory.clean(serverId, text),
+});
+
+const portalServers = createPortalServers({
+    isAllowed:    async () => (await loadCitadelConfig()).allowServerChanges === true,
+    loadGames:    portalGames,
+    rules:        () => import('./public/configs/quick-setup.js'),
+    contextFor:   game => quickSetupContext(game, path.join(defaultInstallRoot(), '.new-server'), { fresh: true }),
+    newPassword:  quickSetup.newPassword,
+    servers:      () => managedServers,
+    installRoot:  defaultInstallRoot,
+    backupFolder: () => upkeepApp.api.backupFolder(),
+    install:      ({ slug, name, onProgress }) => {
+        tellWindow(`[RSM] Citadel is installing "${name}".`);
+        return installGame({ gameSlug: slug, serverName: name, resume: true }, (channel, data) => {
+            if (channel === 'forge:progress') onProgress(data.percent);
+        });
+    },
+    setup:        createQuickServer,
+    start:        id => upkeepApp.api.start(id),
+    isBusy:       id => Boolean(activeProcesses[id]) || startingServers.has(id) || Boolean(upkeepApp.api.busy(id)),
+    backup:       server => upkeepApp.api.backupBeforeRemoval(server.id),
+    worldFiles:   async server => (await loadRegistry())[server.type]?.worldFiles || null,
+    removeRules:  async (name) => {
+        const outcome = await firewallService.removeServerRules(name);
+        if (!outcome.success) tellWindow(`[RSM] The firewall rules for "${name}" were not removed: ${outcome.error}`);
+    },
+    drop:         (server) => {
+        managedServers = managedServers.filter(candidate => candidate.id !== server.id);
+        confirmServerList();
+        persistServers();
+        serverHistory.forget(server.id);
+        publishServerList({ refreshWindow: true });
+        tellWindow(`[RSM] Citadel removed "${server.name}".`);
+    },
+});
+
 function writeConfigFileSafely({ filePath, content, backupDir, serverType, serverName }) {
     let backedUp = false;
     let backupError = null;
@@ -1691,11 +1851,7 @@ function writeConfigFileSafely({ filePath, content, backupDir, serverType, serve
         if (backupDir && serverName) {
             // A failed backup is reported but does not block the save.
             try {
-                const serverBackupDir = configFileGuard.authorizeBackupFolder(backupDir, serverType, serverName);
-                fs.mkdirSync(serverBackupDir, { recursive: true });
-                const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-                const backupPath = path.join(serverBackupDir, `${path.basename(authorizedPath)}-${timestamp}.bak`);
-                fs.writeFileSync(backupPath, fs.readFileSync(authorizedPath, 'utf8'), 'utf8');
+                backupSettingsFile(authorizedPath, backupDir, serverType, serverName);
                 backedUp = true;
             } catch (backupFailure) {
                 backupError = backupFailure.message;
@@ -1928,10 +2084,10 @@ const STEAMCMD_MAXIMUM_REDIRECTS = 5;
 // Downloads over HTTPS only. Redirects are followed (a few, to https targets)
 // so a redirect loop or a downgrade to plain http cannot be used to hang or
 // intercept the install.
-function steamcmdDownload (url, destination, remainingRedirects = STEAMCMD_MAXIMUM_REDIRECTS) {
+function downloadFile (url, destination, remainingRedirects = STEAMCMD_MAXIMUM_REDIRECTS) {
     return new Promise((resolve, reject) => {
         if (!url.startsWith('https://')) {
-            reject(new Error(`Refusing to download SteamCMD over an insecure URL: ${url}`));
+            reject(new Error(`Refusing to download over an insecure URL: ${url}`));
             return;
         }
         const outputFile = fs.createWriteStream(destination);
@@ -1942,9 +2098,9 @@ function steamcmdDownload (url, destination, remainingRedirects = STEAMCMD_MAXIM
                 response.resume();
                 outputFile.destroy();
                 fs.unlink(destination, () => {});
-                if (remainingRedirects <= 0) { reject(new Error('Too many redirects while downloading SteamCMD.')); return; }
+                if (remainingRedirects <= 0) { reject(new Error('Too many redirects while downloading.')); return; }
                 const redirectUrl = new URL(response.headers.location, url).toString();
-                steamcmdDownload(redirectUrl, destination, remainingRedirects - 1).then(resolve, reject);
+                downloadFile(redirectUrl, destination, remainingRedirects - 1).then(resolve, reject);
                 return;
             }
             if (response.statusCode !== 200) {
@@ -1956,9 +2112,27 @@ function steamcmdDownload (url, destination, remainingRedirects = STEAMCMD_MAXIM
             outputFile.on('finish', () => outputFile.close(resolve));
             outputFile.on('error', abandon);
         });
-        request.setTimeout(60_000, () => request.destroy(new Error('SteamCMD download timed out.')));
+        request.setTimeout(60_000, () => request.destroy(new Error('The download timed out.')));
         request.on('error', abandon);
     });
+}
+
+// Windows' own Expand-Archive replaces the extract-zip package, which has
+// unfixed advisories about archive entries writing outside the target folder.
+async function unzip (zipPath, folder) {
+    const extraction = await runPowerShellScript(
+        `Expand-Archive -LiteralPath '${escapePowerShellLiteral(zipPath)}' -DestinationPath '${escapePowerShellLiteral(folder)}' -Force`
+    );
+    if (extraction.error) throw new Error(`Could not unpack ${path.basename(zipPath)}: ${extraction.stderr.trim() || extraction.error.message}`);
+}
+
+async function fetchJson (url) {
+    const response = await fetch(url, {
+        headers: { 'User-Agent': 'RoninServerManager', Accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new Error(`Could not reach GitHub: HTTP ${response.status}`);
+    return response.json();
 }
 
 async function steamcmdEnsure (steamcmdDir) {
@@ -1966,15 +2140,9 @@ async function steamcmdEnsure (steamcmdDir) {
     if (fs.existsSync(exePath)) return { exePath, alreadyInstalled: true };
     fs.mkdirSync(steamcmdDir, { recursive: true });
     const zipPath = path.join(steamcmdDir, 'steamcmd.zip');
-    await steamcmdDownload(STEAMCMD_ZIP_URL, zipPath);
+    await downloadFile(STEAMCMD_ZIP_URL, zipPath);
 
-    // Windows' own Expand-Archive replaces the extract-zip package, which has
-    // unfixed advisories about archive entries writing outside the target folder.
-    const extraction = await runPowerShellScript(
-        `Expand-Archive -LiteralPath '${escapePowerShellLiteral(zipPath)}' -DestinationPath '${escapePowerShellLiteral(steamcmdDir)}' -Force`
-    );
-    if (extraction.error) throw new Error(`Could not extract SteamCMD: ${extraction.stderr.trim() || extraction.error.message}`);
-
+    await unzip(zipPath, steamcmdDir);
     fs.unlinkSync(zipPath);
     if (!fs.existsSync(exePath)) throw new Error('SteamCMD zip extracted but steamcmd.exe is missing.');
     return { exePath, alreadyInstalled: false };
@@ -2066,11 +2234,14 @@ function readConfigFiles (game, installDir) {
 //  IPC: INSTALL INTEGRATION
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Downloaded from Steam, or from the release its makers publish.
+const canAutoInstall = game => Boolean(game.forge && (game.forge.appId || game.forge.release) && game.forge.autoInstall !== false);
+
 // --- LIST INSTALLABLE GAMES ---
 ipcMain.handle('forge:get-games', async (event, { mode } = {}) => {
     const registry = await loadRegistry();
     return Object.entries(registry)
-        .filter(([, game]) => mode === 'install' ? (game.forge && game.forge.appId && game.forge.autoInstall !== false) : !!game.forge)
+        .filter(([, game]) => mode === 'install' ? canAutoInstall(game) : !!game.forge)
         .map(([slug, game]) => ({
             slug,
             displayName: game.meta.displayName,
@@ -2088,24 +2259,33 @@ ipcMain.handle('forge:get-install-root', () => {
 // Folders this run of RSM created, so a failed download can be tried again.
 const createdInstallFolders = new Map(); // folder -> game downloaded into it
 
-ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoot, resume }) => {
+function defaultInstallRoot() {
+    return path.join(app.getPath('desktop'), 'RSM-Files', 'Servers');
+}
+let installBusy = false; // SteamCMD cannot run two installs at once
+
+ipcMain.handle('forge:install', (event, request) => installGame(request, (channel, data) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data);
+}));
+
+async function installGame({ gameSlug, serverName, installRoot, resume }, send) {
     console.log(`[RSM] forge:install -- game: ${gameSlug} | name: "${serverName}" | root: ${installRoot}`);
 
     const desktop     = app.getPath('desktop');
     const steamcmdDir = path.join(desktop, 'RSM-Files', 'SteamCMD');
-    const root        = installRoot || path.join(desktop, 'RSM-Files', 'Servers');
+    const root        = installRoot || defaultInstallRoot();
     // serverName is free text from the renderer: strip path separators and
     // other characters that could climb out of (or break) the install root.
     const installFolderName = String(serverName || '').replace(/\s+/g, '-').replace(/[\\/:*?"<>|\u0000-\u001F]/g, '-').replace(/^\.+/, '').slice(0, 100) || 'server';
     const installDir  = path.join(root, installFolderName);
 
-    const send = (ch, data) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(ch, data); };
-
+    if (installBusy) return { success: false, error: 'Another game is being installed. Try again when it has finished.' };
+    installBusy = true;
     try {
         const registry = await loadRegistry();
         const game     = registry[gameSlug];
         if (!game) throw new Error(`Unknown game slug: ${gameSlug}`);
-        if (!game.forge || !game.forge.appId || game.forge.autoInstall === false) throw new Error(`${game.meta.displayName} does not support auto-install.`);
+        if (!canAutoInstall(game)) throw new Error(`${game.meta.displayName} does not support auto-install.`);
 
         send('forge:phase', 'validate');
         const clash = quickSetup.installClash(serverName, installDir, managedServers);
@@ -2118,18 +2298,25 @@ ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoo
         send('forge:log', `[RSM] Installing ${game.meta.displayName} to ${installDir}`);
 
         send('forge:phase', 'install');
-        const sc = await steamcmdEnsure(steamcmdDir);
-        send('forge:log', sc.alreadyInstalled
-            ? `[steamcmd] Using existing install at ${sc.exePath}`
-            : `[steamcmd] Bootstrapped SteamCMD at ${sc.exePath}`);
+        if (game.forge.release) {
+            await installRelease({
+                ...game.forge.release, installDir, fetchJson, download: downloadFile, extract: unzip,
+                onLog: line => send('forge:log', line),
+            });
+        } else {
+            const sc = await steamcmdEnsure(steamcmdDir);
+            send('forge:log', sc.alreadyInstalled
+                ? `[steamcmd] Using existing install at ${sc.exePath}`
+                : `[steamcmd] Bootstrapped SteamCMD at ${sc.exePath}`);
 
-        await steamcmdInstallApp({
-            exePath:    sc.exePath,
-            appId:      game.forge.appId,
-            installDir,
-            onLog:      line => send('forge:log',      line),
-            onProgress: prog => send('forge:progress', prog),
-        });
+            await steamcmdInstallApp({
+                exePath:    sc.exePath,
+                appId:      game.forge.appId,
+                installDir,
+                onLog:      line => send('forge:log',      line),
+                onProgress: prog => send('forge:progress', prog),
+            });
+        }
 
         send('forge:phase', 'done');
         send('forge:log', `[RSM] Install complete.`);
@@ -2140,8 +2327,10 @@ ipcMain.handle('forge:install', async (event, { gameSlug, serverName, installRoo
         console.error(`[RSM] forge:install -- failed: ${err.message}`);
         send('forge:log', `[ERROR] ${err.message}`);
         return { success: false, error: err.message };
+    } finally {
+        installBusy = false;
     }
-});
+}
 
 // --- PARSE CONFIG FILES (called before step 4) ---
 ipcMain.handle('forge:parse-config', async (event, { gameSlug, installDir }) => {
@@ -2195,6 +2384,8 @@ function addManagedServer(game, { gameSlug, serverName, installDir, exePath, arg
         apiPass,
         logPath,
         firewallPorts,
+        // Only a folder RSM filled itself may later be deleted from Citadel.
+        installedFolder:   createdInstallFolders.has(installDir) ? installDir : undefined,
     });
 
     managedServers.push(entry);
@@ -2237,7 +2428,9 @@ ipcMain.handle('quick-setup:describe', async (event, { gameSlug, installDir, mod
     }
 });
 
-ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serverName, answers, mode, exePath: chosenExe } = {}) => {
+ipcMain.handle('quick-setup:create', (event, request) => createQuickServer(request));
+
+async function createQuickServer({ gameSlug, installDir, serverName, answers, mode, exePath: chosenExe } = {}) {
     console.log(`[RSM] quick-setup:create -- game: ${gameSlug} | name: "${serverName}" | dir: ${installDir}`);
     try {
         const game = await quickSetupGame(gameSlug);
@@ -2297,7 +2490,7 @@ ipcMain.handle('quick-setup:create', async (event, { gameSlug, installDir, serve
         console.error(`[RSM] quick-setup:create -- error: ${err.message}`);
         return { success: false, error: err.message };
     }
-});
+}
 
 // --- REGISTER SERVER (step 4 "Add to RSM") ---
 ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverName, exePath, launchArgs, apiPort, apiPass, logPath, userFirewallPorts }) => {
@@ -2679,6 +2872,15 @@ ipcMain.handle('citadel:set-enabled', citadelAction(async enabled => {
     return applyCitadelConfig(config);
 }));
 
+// What Citadel may do on this PC. Only this window can turn these on.
+const CITADEL_PERMISSIONS = new Set(['allowSettingsEdit', 'allowServerChanges', 'allowUpkeepChanges']);
+ipcMain.handle('citadel:set-allow', citadelAction(async ({ permission, allowed } = {}) => {
+    if (!CITADEL_PERMISSIONS.has(permission)) return { success: false, error: 'Unknown setting.' };
+    const config = { ...await loadCitadelConfig(), [permission]: allowed === true };
+    await saveCitadelConfig(config);
+    return { success: true, config: citadelView(config) };
+}));
+
 // "Advanced": the settings typed one by one.
 ipcMain.handle('citadel:save-advanced', citadelAction(async typed => {
     const stored = await loadCitadelConfig();
@@ -2741,8 +2943,41 @@ ipcMain.handle('citadel-download-version', async (event, { game, versionId, dest
 //  UPKEEP: backups, game updates, daily restarts, start after reboot
 // ─────────────────────────────────────────────────────────────────────────────
 
+// --- PLAYERS ---
+const playerRoster = createPlayerRoster({
+    findServer: id => managedServers.find(server => server.id === id),
+    getSpec:    async server => (await loadRegistry())[server.type]?.players,
+    isRunning:  id => Boolean(activeProcesses[id]),
+    ask:        createPlayerChannel({
+        protocols: serverProtocols,
+        getStdin:  id => activeProcesses[id]?.shell?.stdin,
+        listen:    listener => { consoleListeners.add(listener); return () => consoleListeners.delete(listener); },
+        show:      (id, text) => sendConsoleOut(replyToWindow(), id, text),
+    }),
+});
+
+// Anything an action prints is cleaned before it leaves this computer.
+async function portalPlayers(type, message) {
+    const answer = await playerRoster.handle(type, message);
+    if (answer.output) answer.output = serverHistory.clean(message.serverId, answer.output);
+    delete answer.command;
+    return answer;
+}
+
+const playerAnswer = async (work) => {
+    try {
+        return { success: true, ...(await work()) };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
+};
+ipcMain.handle('players:list', (event, { serverId } = {}) => playerAnswer(() => playerRoster.list(serverId)));
+ipcMain.handle('players:detail', (event, { serverId, playerId } = {}) => playerAnswer(() => playerRoster.detail(serverId, playerId)));
+ipcMain.handle('players:action', (event, { serverId, playerId, actionId, inputs } = {}) => playerAnswer(() => playerRoster.act(serverId, playerId, actionId, inputs)));
+
 upkeepApp = createUpkeepApp({
     app, ipcMain, dialog, replyToWindow, loadRegistry, runExecutable,
+    record:         serverHistory.record,
     getServers:     () => managedServers,
     getStats:       () => serverStats,
     getMainWindow:  () => mainWindow,
@@ -2753,13 +2988,25 @@ upkeepApp = createUpkeepApp({
     rescan:         () => syncActiveServers(true),
     canStop:        async (pid) => (await _canTerminateProcess(pid)) || _isElevated(),
     trustDirectory: (folder) => configFileGuard.trustDirectory(folder),
-    updateInstall:  async ({ root, appId, onLog }) => {
-        const { exePath } = await steamcmdEnsure(path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD'));
-        await steamcmdInstallApp({ exePath, appId, installDir: root, onLog, validate: false });
+    updateInstall:  async ({ root, appId, release, onLog }) => {
+        // Shares SteamCMD with installs, from the window or Citadel.
+        if (installBusy) throw new Error('Another game is being installed or updated. Try again when it has finished.');
+        installBusy = true;
+        try {
+            if (release) {
+                await installRelease({ ...release, installDir: root, fetchJson, download: downloadFile, extract: unzip, onLog });
+                return;
+            }
+            const { exePath } = await steamcmdEnsure(path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD'));
+            await steamcmdInstallApp({ exePath, appId, installDir: root, onLog, validate: false });
+        } finally {
+            installBusy = false;
+        }
     },
     addServers: (added) => {
         if (!added.length) return;
-        for (const server of added) {
+        // A file from another PC cannot say which folders may be deleted here.
+        for (const { installedFolder, ...server } of added) {
             managedServers.push(normalizeServer(server));
             if (server.workingDir) configFileGuard.trustDirectory(server.workingDir);
         }

@@ -51,5 +51,5 @@ export function sourceQuickSetup({ title, cfg, log, maps, players, maxPlayers, t
 }
 
 export function sourceConnection({ arg }) {
-    return { world: arg('map'), players: arg('maxplayers'), ports: { game: arg('port') } };
+    return { world: arg('map'), players: arg('maxplayers'), ports: { game: arg('port'), rcon: arg('port') } };
 }

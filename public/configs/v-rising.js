@@ -20,6 +20,8 @@ function vRisingSettings({ files, lists, fresh }) {
 
 export const vRising = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Saves\//i,
     saveLocations: ({ arg, resolve, dirs }) => {
         const base = resolve(arg('persistentDataPath')) || win.join(dirs.localLow, 'Stunlock Studios', 'VRisingServer');
         return [['Saves', win.join(base, 'Saves')], ['Settings', win.join(base, 'Settings')]];
@@ -29,7 +31,7 @@ export const vRising = {
         return {
             world: arg('saveName') || settings.SaveName,
             players: arg('maxConnectedUsers') || settings.MaxConnectedUsers,
-            ports: { game: arg('gamePort') || settings.Port, query: arg('queryPort') || settings.QueryPort },
+            ports: { game: arg('gamePort') || settings.Port, query: arg('queryPort') || settings.QueryPort, rcon: arg('rconPort') || settings.Rcon?.Port },
         };
     },
     upkeep: {
@@ -97,12 +99,24 @@ export const vRising = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 9876, tcp: false, udp: true, description: 'Player connections' },
         { id: 'query', label: 'Query Port', default: 9877, tcp: false, udp: true, description: 'Steam server browser' },
         { id: 'rcon', label: 'RCON', default: 25575, tcp: false, udp: false, description: 'Admin console (RCON) -- closed by default -- RSM reaches it over localhost' },
     ],
-    quickActions: [],
+    quickActions: [
+        { label: 'All Commands', command: 'help' },
+        { label: 'Send Message', command: 'announce <message>' },
+        { label: 'Restart Notice', command: 'announcerestart <minutes>' },
+        { label: 'Server Time', command: 'time' },
+        { label: 'Server Version', command: 'version' },
+        { label: 'Change Server Name', command: 'name <name>' },
+        { label: 'Change Description', command: 'description <description>' },
+        { label: 'Shutdown Server', command: 'shutdown <minutes> <message>', confirm: true },
+        { label: 'Cancel Shutdown', command: 'cancelshutdown' },
+    ],
     quickSetup: {
         fields: [
             { id: 'name', label: 'Server name', default: 'My V Rising Server' },

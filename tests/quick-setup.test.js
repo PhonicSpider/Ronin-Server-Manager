@@ -33,7 +33,7 @@ test('each of the three games builds a complete start-up from defaults only', as
     assert.match(built.rust.args, /\+server\.hostname "My Rust Server" \+server\.identity "server1" \+server\.port 28025 \+server\.queryport 28027 \+server\.maxplayers 50 \+server\.worldsize 3500 \+server\.seed \d+ \+rcon\.port 28026 \+rcon\.password "Gen1234567890abc" \+rcon\.web 1 -logfile "C:\\S\\rust\\rust-console\.log"/);
     assert.strictEqual(built.rust.apiPort, '28026');
     assert.strictEqual(built.rust.apiPass, 'Gen1234567890abc');
-    assert.strictEqual(built.palworld.args, 'EpicApp=PalServer -port=8221 -queryport=27025 -RCONPort=25575');
+    assert.strictEqual(built.palworld.args, 'EpicApp=PalServer -port=8221 -queryport=27025');
     assert.strictEqual(built.palworld.apiPort, '8222');
     assert.strictEqual(built.palworld.writes[0].relPath, INI);
     const ini = built.palworld.writes[0].content;
@@ -109,7 +109,7 @@ test('every port a second server would clash on is its own', async () => {
     const rust = buildSetup(games.rust, {}, context('rust', { ports: { game: 28025, query: 28027, rcon: 28026, app: 28092 } }));
     assert.match(rust.args, / \+app\.port 28092 /);
     const pal = buildSetup(games.palworld, {}, context('palworld', { ports: { game: 8221, query: 27025, restapi: 8222, rcon: 25585 } }));
-    assert.strictEqual(pal.args, 'EpicApp=PalServer -port=8221 -queryport=27025 -RCONPort=25585');
+    assert.strictEqual(pal.args, 'EpicApp=PalServer -port=8221 -queryport=27025');
 });
 
 test('a name ending in a backslash and odd player numbers are refused', async () => {

@@ -21,6 +21,8 @@ function set(content, key, value) {
 
 export const unturned = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /\/(Level|Players)\//i,
     saveLocations: ({ args, root }) => {
         const id = String(args || '').match(/\+(?:InternetServer|LanServer)\/(\S+)/i)?.[1];
         return [['Server', win.join(root, 'Servers', ...(id ? [id] : []))]];

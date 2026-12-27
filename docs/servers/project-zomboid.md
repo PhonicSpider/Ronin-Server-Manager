@@ -1,3 +1,5 @@
+![Project Zomboid logo](../assets/images/games/pzLogo.png){ width="96" }
+
 # Project Zomboid
 
 This page takes you from nothing to a running Project Zomboid server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -87,3 +89,8 @@ Click **Shutdown**. RSM types `quit`, which saves. Java can stay open afterwards
     The port and password in RSM must match `pzserver.ini`, and the server must have been restarted since you set them.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Project Zomboid and its artwork, logos and other assets belong to The Indie Stone. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

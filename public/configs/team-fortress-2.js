@@ -1,7 +1,10 @@
+import { sourceList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Team Fortress 2 dedicated server (Source engine).
 // Launch arguments: https://wiki.teamfortress.com/wiki/Windows_dedicated_server
 import { sourceQuickSetup, sourceConnection } from './source-quick-setup.js';
+
+import { SOURCE_COMMANDS } from './source-commands.js';
 
 export const teamFortress2 = {
     // Backups, updates and the portal's join details.
@@ -13,7 +16,7 @@ export const teamFortress2 = {
 
     meta: {
         displayName: 'Team Fortress 2',
-        icon: '🔧',
+        icon: 'logos/tf2Logo.png',
     },
     forge: {
         appId: '232250',
@@ -61,12 +64,25 @@ export const teamFortress2 = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 27015, tcp: false, udp: true, description: 'Player connections and server browser' },
         { id: 'rcon', label: 'RCON', default: 27015, tcp: false, udp: false, description: 'Admin console (RCON, TCP) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'status',
+        parse: sourceList,
+        actions: [
+            { label: 'Kick', command: 'kickid {id}' },
+            { label: 'Ban', command: 'banid 0 {id} kick', confirm: true },
+        ],
+    },
     quickActions: [
-        { label: 'List Players', command: 'status' },
+        ...SOURCE_COMMANDS,
+        { label: 'Add Bot', command: 'tf_bot_add 1' },
+        { label: 'Remove Bots', command: 'tf_bot_kick all' },
     ],
     quickSetup: sourceQuickSetup({
         title: 'Team Fortress 2',

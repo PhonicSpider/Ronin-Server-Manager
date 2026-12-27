@@ -3,6 +3,8 @@ import { setJson } from './config-writers.js';
 
 export const enshrouded = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Saves\//i,
     saveLocations: ({ read, root, resolve }) => {
         const file = win.join(root, 'enshrouded_server.json');
         let folder = '';

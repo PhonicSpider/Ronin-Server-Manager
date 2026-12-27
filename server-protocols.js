@@ -42,7 +42,7 @@ const MAXIMUM_RCON_PACKET_BYTES = 64 * 1024;
 // Conan Exiles answers every Source RCON packet with id 0, so rcon-client never
 // matches a reply and times out. It sends one reply per request, so this takes
 // the next packet as the answer. Confirmed against a real server.
-function sendConanRconCommand(port, password, command, timeoutMilliseconds) {
+function sendConanRconCommand(port, password, command, timeoutMilliseconds, { quietMilliseconds = 0 } = {}) {
     const packet = (type, body) => {
         const data = Buffer.from(body, 'utf8');
         const buffer = Buffer.alloc(14 + data.length);
@@ -54,8 +54,10 @@ function sendConanRconCommand(port, password, command, timeoutMilliseconds) {
     return new Promise((resolve, reject) => {
         let received = Buffer.alloc(0);
         let authenticated = false;
+        const parts = [];
+        let quiet = null;
         const socket = net.connect(port, LOOPBACK_HOST, () => socket.write(packet(3, password)));
-        const finish = (settle, value) => { clearTimeout(timer); socket.destroy(); settle(value); };
+        const finish = (settle, value) => { clearTimeout(timer); clearTimeout(quiet); socket.destroy(); settle(value); };
         const timer = setTimeout(() => finish(reject, new Error('RCON timed out.')), timeoutMilliseconds);
         socket.on('data', (chunk) => {
             received = Buffer.concat([received, chunk]);
@@ -64,9 +66,16 @@ function sendConanRconCommand(port, password, command, timeoutMilliseconds) {
                 if (length < 10 || length > MAXIMUM_RCON_PACKET_BYTES) return finish(reject, new Error('RCON sent a malformed packet.'));
                 if (received.length < 4 + length) return;
                 const id = received.readInt32LE(4);
-                const body = received.subarray(12, 4 + length - 2).toString('utf8');
+                const body = received.subarray(12, 4 + length - 2);
                 received = received.subarray(4 + length);
-                if (authenticated) return finish(resolve, body);
+                if (authenticated) {
+                    parts.push(body);
+                    const done = () => finish(resolve, Buffer.concat(parts).toString('utf8'));
+                    if (!quietMilliseconds) return done();
+                    clearTimeout(quiet);
+                    quiet = setTimeout(done, quietMilliseconds);
+                    continue;
+                }
                 if (id === -1) return finish(reject, new Error('RCON password was refused.'));
                 authenticated = true;
                 socket.write(packet(2, command));
@@ -75,6 +84,22 @@ function sendConanRconCommand(port, password, command, timeoutMilliseconds) {
         socket.on('error', (error) => finish(reject, error));
         socket.on('close', () => finish(reject, new Error('Connection closed')));
     });
+}
+
+// Minecraft splits a long reply (an inventory) into several packets and does not
+// say which is the last, so this reads until they stop.
+const LONG_REPLY_QUIET_MILLISECONDS = 250;
+
+function sendLongRconCommand(server, command) {
+    const port = requirePort(server.apiPort, 'RCON');
+    if (!server.apiPass) return Promise.reject(new Error('RCON password is required.'));
+    return sendConanRconCommand(port, server.apiPass, command, DEFAULT_TIMEOUT_MILLISECONDS, { quietMilliseconds: LONG_REPLY_QUIET_MILLISECONDS });
+}
+
+// The player list of the two games that answer with records instead of text.
+async function readPlayerRecords(server) {
+    if (server.type === 'palworld') return (await palworldRequest(server, 'get', '/players')).data?.players || [];
+    return vrageRemote.getPlayerRecords(resolveSpaceEngineersRemoteSettings(server));
 }
 
 async function sendSourceRconCommand(server, command, timeoutMilliseconds = DEFAULT_TIMEOUT_MILLISECONDS) {
@@ -163,12 +188,60 @@ function palworldRequest(server, method, endpoint, body) {
     });
 }
 
+const PALWORLD_HELP = 'Commands: info, players, metrics, settings, save, announce <message>, kick <userid> [reason], ban <userid> [reason], unban <userid>, shutdown <seconds> [message], stop';
+
+// The typed command as a REST call. request is palworldRequest, passed in for tests.
+async function runPalworldCommand(server, rawCommand, request = palworldRequest) {
+    const [name = '', ...words] = String(rawCommand).trim().replace(/^\//, '').split(/\s+/);
+    const rest = words.join(' ');
+    const read = async endpoint => (await request(server, 'get', endpoint)).data || {};
+    const post = (endpoint, body) => request(server, 'post', endpoint, body);
+    const usage = text => new Error(`Usage: ${text}`);
+    const lines = object => Object.entries(object)
+        .filter(([key]) => !/password/i.test(key))
+        .map(([key, value]) => `${key}: ${value}`).join('\n');
+
+    switch (name.toLowerCase()) {
+        case 'info': return lines(await read('/info'));
+        case 'metrics': return lines(await read('/metrics'));
+        case 'settings': return lines(await read('/settings'));
+        case 'players': {
+            // Never the player's address: console text is also sent to Citadel.
+            const players = (await read('/players')).players || [];
+            return players.length
+                ? players.map(one => `${one.name}  userid ${one.userId}  level ${one.level}  ping ${Math.round(one.ping)}`).join('\n')
+                : 'No players connected.';
+        }
+        case 'save': await post('/save'); return 'World saved.';
+        case 'announce':
+            if (!rest) throw usage('announce <message>');
+            await post('/announce', { message: rest });
+            return 'Message sent.';
+        case 'kick': case 'ban': case 'unban': {
+            const [userid, ...reason] = words;
+            const action = name.toLowerCase();
+            if (!userid) throw usage(`${action} <userid>   ("players" shows the ids)`);
+            await post(`/${action}`, { userid, ...(action !== 'unban' && reason.length ? { message: reason.join(' ') } : {}) });
+            return `${action} sent for ${userid}.`;
+        }
+        case 'shutdown': {
+            const [seconds, ...message] = words;
+            if (!/^\d{1,4}$/.test(seconds || '')) throw usage('shutdown <seconds> [message]');
+            await post('/shutdown', { waittime: Number(seconds), ...(message.length ? { message: message.join(' ') } : {}) });
+            return `Shutting down in ${seconds} seconds.`;
+        }
+        case 'stop': await post('/stop'); return 'Server stopped.';
+        case 'help': return PALWORLD_HELP;
+        default: throw new Error(`Unknown Palworld command "${name}".\n${PALWORLD_HELP}`);
+    }
+}
+
 // ── Satisfactory HTTPS API (self-signed certificate, bearer-token login) ──────
 // Same port as the game (7777). Log in first (password, or passwordless when
 // FG.DedicatedServer.AllowInsecureLocalAccess=1), then call with the token. The
 // two login functions return the token under differently cased field names.
 
-async function queryClientAccessSatisfactory(server) {
+async function satisfactoryCall(server, privilege, functionName, data = {}) {
     const port = requirePort(server.apiPort || 7777, 'Satisfactory API');
     const baseUrl = `https://${LOOPBACK_HOST}:${port}/api/v1`;
     // Satisfactory generates its own self-signed certificate on first run, so a
@@ -179,18 +252,29 @@ async function queryClientAccessSatisfactory(server) {
     const httpsAgent = new https.Agent({ rejectUnauthorized: false });
 
     const loginBody = server.apiPass
-        ? { function: 'PasswordLogin', data: { MinimumPrivilegeLevel: 'Client', Password: server.apiPass } }
-        : { function: 'PasswordlessLogin', data: { MinimumPrivilegeLevel: 'Client' } };
+        ? { function: 'PasswordLogin', data: { MinimumPrivilegeLevel: privilege, Password: server.apiPass } }
+        : { function: 'PasswordlessLogin', data: { MinimumPrivilegeLevel: privilege } };
     const loginResponse = await axios.post(baseUrl, loginBody, { httpsAgent, timeout: DEFAULT_TIMEOUT_MILLISECONDS });
     const token = loginResponse.data?.data?.AuthenticationToken || loginResponse.data?.data?.authenticationToken;
     if (!token) throw new Error('Satisfactory did not return an authentication token.');
 
-    const stateResponse = await axios.post(
+    const response = await axios.post(
         baseUrl,
-        { function: 'QueryServerState', data: {} },
+        { function: functionName, data },
         { httpsAgent, timeout: DEFAULT_TIMEOUT_MILLISECONDS, headers: { Authorization: `Bearer ${token}` } }
     );
-    return stateResponse.data?.data?.serverGameState || {};
+    return response.data?.data || {};
+}
+
+async function queryClientAccessSatisfactory(server) {
+    return (await satisfactoryCall(server, 'Client', 'QueryServerState')).serverGameState || {};
+}
+
+async function runSatisfactoryCommand(server, command) {
+    const result = await satisfactoryCall(server, 'Administrator', 'RunCommand', { Command: command });
+    const output = result.commandResult ?? result.CommandResult ?? '';
+    if ((result.returnValue ?? result.ReturnValue) === false) throw new Error(output || 'Satisfactory did not accept that command.');
+    return output;
 }
 
 // ── Space Engineers VRage Remote API settings ─────────────────────────────────
@@ -404,8 +488,11 @@ async function sendNetworkCommand(server, command) {
     if (gameType === '7-days-to-die') {
         return sendSevenDaysCommand(server, command);
     }
-    if (gameType === 'palworld' || gameType === 'satisfactory') {
-        throw new Error('This game has no RCON console. Use its REST/HTTPS API features instead.');
+    if (gameType === 'palworld') {
+        return runPalworldCommand(server, command);
+    }
+    if (gameType === 'satisfactory') {
+        return runSatisfactoryCommand(server, command);
     }
     if (gameType === 'rust') {
         const port = requirePort(server.apiPort, 'WebRCON');
@@ -513,7 +600,10 @@ async function requestGracefulStop(server, plan, { standardInput = null, pid = n
 module.exports = {
     queryPlayerCount,
     sendNetworkCommand,
+    runPalworldCommand,
     sendSourceRconCommand,
+    sendLongRconCommand,
+    readPlayerRecords,
     sendRustWebRconCommand,
     requestGracefulStop,
     resolveSpaceEngineersRemoteSettings,

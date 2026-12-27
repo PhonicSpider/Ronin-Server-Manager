@@ -27,7 +27,7 @@ Find the line that matches what you see. Problems that belong to one game are at
 ??? question "Two servers get in each other's way"
     Every server needs its own folder and its own ports. Some games share default ports, for example Space Engineers and Sons of the Forest both use `27016`.
 
-    **Commands go to the wrong server, or one server has no player count:** two servers have the same RCON or API port. Only one of them can answer on it. Change one in the game's settings and in **Edit Launch Settings**, then restart that server.
+    **Commands go to the wrong server, or one server has no player count:** two servers have the same RCON or API port. Only one of them can answer on it. Change one in the game's settings and in **Edit Launch Settings**, then restart that server. Launch Settings warns you about this.
 
 ??? question "A server is running but RSM shows it as Offline"
     Look at the log on **Network Home**. If RSM could not tell two identical programs apart, close those server programs and start the servers from RSM.

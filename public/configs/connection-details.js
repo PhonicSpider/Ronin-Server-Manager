@@ -13,8 +13,9 @@ const validPort = value => {
     return Number.isInteger(port) && port > 0 && port <= 65535 ? port : null;
 };
 
+// What the game's own start line and settings files say, unchecked.
 // The same dirs, readText and exists as saveLocations.
-export function connectionDetails(server, { dirs, readText, exists }) {
+export function statedConnection(server, { dirs, readText, exists }) {
     const game = ServerTypeRegistry[server.type];
     const root = server.workingDir || win.dirname(server.path || '');
     const read = file => (file ? readText(file) || '' : '');
@@ -31,6 +32,12 @@ export function connectionDetails(server, { dirs, readText, exists }) {
             read,
         });
     }
+    return found;
+}
+
+export function connectionDetails(server, io) {
+    const game = ServerTypeRegistry[server.type];
+    const found = statedConnection(server, io);
 
     const ports = new Map(); // port -> protocols
     for (const definition of game?.firewallPorts || []) {

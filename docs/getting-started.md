@@ -72,6 +72,8 @@ Click the server in the left list.
 
 The gear next to a server in the list lets you **Edit Launch Settings**, **Open Server Folder** or **Delete Server**. Deleting removes it from RSM's list; the files stay on your disk.
 
+In Launch Settings, the port and password are what RSM uses to send commands, so they have to match the game's own settings. A warning appears there when a port does not match, or when another server uses the same one. Program files and start-up options are under **Advanced**.
+
 ## Letting friends connect
 
 Two doors are usually in the way.

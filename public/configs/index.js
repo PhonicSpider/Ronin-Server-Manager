@@ -1,5 +1,9 @@
 import { sevenDaysToDie }       from './7-days-to-die.js';
 import { abioticFactor }        from './abiotic-factor.js';
+import { armaReforger }         from './arma-reforger.js';
+import { icarus }               from './icarus.js';
+import { squad }                from './squad.js';
+import { tmodloader }           from './tmodloader.js';
 import { arkSurvivalAscended }  from './ark-survival-ascended.js';
 import { ark }                  from './ark-survival.js';
 import { conanExiles }          from './conan-exiles.js';
@@ -32,12 +36,14 @@ export const ServerTypeRegistry = {
     'abiotic-factor':        abioticFactor,         // "Abiotic Factor"
     'ark-survival-ascended': arkSurvivalAscended,   // "ARK: Survival Ascended"
     'ark':                   ark,                   // "ARK: Survival Evolved"
+    'arma-reforger':         armaReforger,          // "Arma Reforger"
     'conan-exiles':          conanExiles,           // "Conan Exiles"
     'core-keeper':           coreKeeper,            // "Core Keeper"
     'counter-strike-2':      counterStrike2,        // "Counter-Strike 2"
     'dont-starve-together':  dontStarveTogether,    // "Don't Starve Together"
     'enshrouded':            enshrouded,            // "Enshrouded"
     'garrys-mod':            garrysMod,             // "Garry's Mod"
+    'icarus':                icarus,                // "Icarus"
     'left-4-dead-2':         left4Dead2,            // "Left 4 Dead 2"
     'minecraft':             minecraft,             // "Minecraft"
     'palworld':              palworld,              // "Palworld"
@@ -47,8 +53,10 @@ export const ServerTypeRegistry = {
     'sons-of-the-forest':    sonsOfTheForest,       // "Sons of the Forest"
     'soulmask':              soulmask,              // "Soulmask"
     'space-engineers':       spaceEngineers,        // "Space Engineers"
+    'squad':                 squad,                 // "Squad"
     'team-fortress-2':       teamFortress2,         // "Team Fortress 2"
     'terraria':              terraria,              // "Terraria"
+    'tmodloader':            tmodloader,            // "tModLoader"
     'unturned':              unturned,              // "Unturned"
     'v-rising':              vRising,               // "V Rising"
     'valheim':               valheim,               // "Valheim"

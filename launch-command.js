@@ -78,7 +78,9 @@ function buildLaunch({ exePath, args, type }) {
 // A console command the user sends on purpose to shut the server down, so the
 // exit that follows is not treated as a crash.
 function isExpectedStopCommand(command) {
-    return /^\/?(stop|quit|exit|shutdown|saveandexit|doexit)(\s|$)/i.test(String(command || '').trim());
+    const text = String(command || '').trim();
+    // Space Engineers' "stop grid 5" only stops a grid moving.
+    return !/^stop \w/i.test(text) && /^\/?(stop|quit|exit|exit-nosave|shutdown|saveandexit|doexit|global\.quit|adminkillserver|c_shutdown\([^)]*\))(\s|$)/i.test(text);
 }
 
 // The exit code that says how the game ended, or null when RSM cannot know it.

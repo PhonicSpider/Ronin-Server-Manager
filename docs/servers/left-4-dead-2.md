@@ -1,3 +1,5 @@
+![Left 4 Dead 2 logo](../assets/images/games/l4d2Logo.png){ width="96" }
+
 # Left 4 Dead 2
 
 This page takes you from nothing to a running Left 4 Dead 2 server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -56,3 +58,8 @@ Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is f
     Keep `-usercon` and `-ip 0.0.0.0` in the arguments, and the RCON password in `left4dead2\\cfg\\server.cfg`.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Left 4 Dead 2 and its artwork, logos and other assets belong to Valve. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

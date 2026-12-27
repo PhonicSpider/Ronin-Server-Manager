@@ -108,11 +108,11 @@
         say('upkeep-note', needsStartup ? 'Saved. Also turn on "Launch Manager on Windows Startup" in Settings, or this cannot happen.' : 'Saved.', needsStartup);
     }
 
-    function showTab(upkeep) {
-        byId('manager-ui').classList.toggle('show-upkeep', upkeep);
-        byId('tab-console').classList.toggle('active', !upkeep);
-        byId('tab-upkeep').classList.toggle('active', upkeep);
-        if (upkeep) refreshServer();
+    function showTab(tab) {
+        byId('manager-ui').classList.toggle('show-upkeep', tab === 'upkeep');
+        byId('manager-ui').classList.toggle('show-settings', tab === 'settings');
+        for (const name of ['console', 'upkeep', 'settings']) byId(`tab-${name}`).classList.toggle('active', tab === name);
+        if (tab === 'upkeep') refreshServer();
     }
 
     window.upkeepUi = {
@@ -120,15 +120,14 @@
         serverSelected(id) {
             if (id !== shownId) {
                 say('upkeep-note', '');
-                showTab(false);
+                showTab('console');
             }
             shownId = id;
         },
         homeShown: refreshHome,
     };
 
-    byId('tab-console').onclick = () => showTab(false);
-    byId('tab-upkeep').onclick = () => showTab(true);
+    for (const name of ['console', 'upkeep', 'settings']) byId(`tab-${name}`).onclick = () => showTab(name);
     for (const id of ['upkeep-every', 'upkeep-keep', 'upkeep-restart', 'upkeep-restart-at', 'upkeep-boot']) byId(id).onchange = saveSettings;
 
     byId('upkeep-now').onclick = async () => {

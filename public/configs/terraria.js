@@ -1,3 +1,4 @@
+import { terrariaList } from './player-parsers.js';
 import { win, line, baseName } from './server-files.js';
 import { readLine, setLine } from './config-writers.js';
 
@@ -8,6 +9,8 @@ const configuredWorld = ({ files }) => Boolean(readLine(files['serverconfig.txt'
 
 export const terraria = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^World\//i,
     saveLocations: ({ arg, resolve, read, root, dirs }) => {
         const config = read(resolve(arg('config') || 'serverconfig.txt'));
         const named = arg('world') || line(config, 'world');
@@ -45,6 +48,12 @@ export const terraria = {
     backend: {
         category: 'DIRECT_CONSOLE',
         playerListCommand: 'playing',
+        // "No players connected.", "1 player connected." or "N players connected."
+        playersFromConsole: (text) => {
+            if (/No players connected/i.test(text)) return '0 connected';
+            const match = text.match(/(\d+)\s+players?\s+connected/i);
+            return match ? `${match[1]} connected` : null;
+        },
         // Not consumed today -- Terraria is DIRECT_CONSOLE (stdin/stdout
         // piped directly), not file-tailed. Kept for config-schema consistency.
         logNoisePatterns: [],
@@ -81,9 +90,33 @@ export const terraria = {
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 7777, tcp: true, udp: false, description: 'Player connections' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        via: 'console',
+        command: 'playing',
+        parse: terrariaList,
+        actions: [
+            { label: 'Kick', command: 'kick {name}' },
+            { label: 'Ban', command: 'ban {name}', confirm: true },
+        ],
+    },
     quickActions: [
         { label: 'List Players', command: 'playing' },
-        { label: 'Save World',   command: 'save' },
+        { label: 'Save World', command: 'save' },
+        { label: 'Send Message', command: 'say <message>' },
+        { label: 'Message Of The Day', command: 'motd <message>' },
+        { label: 'Set Dawn', command: 'dawn' },
+        { label: 'Set Noon', command: 'noon' },
+        { label: 'Set Dusk', command: 'dusk' },
+        { label: 'Set Midnight', command: 'midnight' },
+        { label: 'Settle Liquids', command: 'settle' },
+        { label: 'World Time', command: 'time' },
+        { label: 'Server Version', command: 'version' },
+        { label: 'Kick Player', command: 'kick <player>' },
+        { label: 'Ban Player', command: 'ban <player>', confirm: true },
+        { label: 'All Commands', command: 'help' },
+        { label: 'Save And Exit', command: 'exit', confirm: true },
+        { label: 'Exit Without Saving', command: 'exit-nosave', confirm: true },
     ],
     quickSetup: {
         fields: [

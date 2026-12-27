@@ -1,4 +1,5 @@
 import { ServerTypeRegistry } from './configs/index.js';
+import { settingsFilePath } from './configs/settings-files.js';
 import { syncRcon } from './configs/rcon-args.js';
 import { openQuickSetup, runQuickSetup, quickSetupBack, quickSetupMoreSettings, renderReadyPanel, renderAdminPassword } from './quick-setup.js';
 
@@ -122,12 +123,9 @@ async function init() {
         };
     }
 
-    if (!cfgBackupDir) {
-        const desktop = await window.api.invoke('get-desktop-path');
-        cfgBackupDir = desktop + '\\RSM-Files\\Backups';
-        localStorage.setItem('cfg-backup-dir', cfgBackupDir);
-        console.log(`[RSM] init--backup dir defaulted to: ${cfgBackupDir}`);
-    }
+    // The main process keeps the folder; one chosen before is handed to it once.
+    cfgBackupDir = await window.api.invoke('config-backup-folder', localStorage.getItem('cfg-backup-dir'));
+    localStorage.removeItem('cfg-backup-dir');
     const backupInput = document.getElementById('backup-folder-input');
     if (backupInput) backupInput.value = cfgBackupDir;
 
@@ -377,6 +375,7 @@ function selectServer(id) {
 
     showView('manager');
     window.upkeepUi?.serverSelected(id);
+    window.playersUi?.serverSelected(id);
     const typeLabel = srv.type ? ` [${srv.type}]` : "";
     document.getElementById('active-name').innerText = srv.name + typeLabel;
 
@@ -432,15 +431,28 @@ function selectServer(id) {
     if (qaCard && qaBar) {
         if (actions.length > 0) {
             qaBar.innerHTML = '';
-            actions.forEach(({ label, command }) => {
+            actions.forEach(({ label, command, confirm: asks }) => {
                 const btn = document.createElement('button');
                 btn.className = 'quick-action-btn';
                 btn.textContent = label;
                 btn.disabled = (srv.status !== 'Online');
-                btn.onclick = () => window.sendQuickAction(command);
+                btn.title = command;
+                btn.onclick = () => {
+                    // A command with blanks goes to the console box to be filled in.
+                    const blank = command.match(/<\w+>/)?.[0];
+                    if (blank) {
+                        const input = document.getElementById('console-input');
+                        input.value = command;
+                        input.focus();
+                        const at = command.indexOf(blank);
+                        input.setSelectionRange(at, at + blank.length);
+                        return;
+                    }
+                    if (!asks || confirm(`${label} on "${srv.name}"?`)) window.sendQuickAction(command);
+                };
                 qaBar.appendChild(btn);
             });
-            qaCard.style.display = 'block';
+            qaCard.style.display = 'flex';
         } else {
             qaCard.style.display = 'none';
         }
@@ -972,6 +984,7 @@ window.openEditModal = (serverId) => {
             }
         }
 
+        checkPorts();
         DebugLog(`All form fields populated.`);
     } catch (err) {
         console.error("[RSM-ERROR] Failed to fill form fields:", err);
@@ -995,7 +1008,7 @@ window.openEditModal = (serverId) => {
 
 window.browse = async () => {
     const filePath = await window.api.invoke('open-dialog');
-    if (filePath) document.getElementById('exePath').value = filePath;
+    if (filePath) { document.getElementById('exePath').value = filePath; checkPorts(); }
 };
 
 window.browseLogFolder = async () => {
@@ -1005,7 +1018,7 @@ window.browseLogFolder = async () => {
 
 window.browseWorkingFolder = async () => {
     const folderPath = await window.api.invoke('select-folder');
-    if (folderPath) document.getElementById('workingDir').value = folderPath;
+    if (folderPath) { document.getElementById('workingDir').value = folderPath; checkPorts(); }
 };
 
 window.openServerFolder = (targetId) => {
@@ -1249,24 +1262,10 @@ window.api.receive('console-out', (data) => {
             }
         }
 
-        // Parse each DIRECT_CONSOLE game's player-list response to update the
-        // player count pill. Each game's stdout format is different, so each
-        // gets its own regex against this console-out chunk.
+        // A game that answers player counts on its console reads its own reply.
         const srv = servers.find(server => server.id === data.id);
-        if (srv?.type === 'minecraft') {
-            const match = data.msg.match(/There are (\d+) of a max of (\d+) players/i);
-            if (match) document.getElementById('stat-players').innerText = `${match[1]} / ${match[2]}`;
-        } else if (srv?.type === 'terraria') {
-            // 'playing' output is either "No players connected.", "1 player
-            // connected.", or "N players connected." -- confirmed against
-            // decompiled vanilla server source (Main.cs).
-            if (/No players connected/i.test(data.msg)) {
-                document.getElementById('stat-players').innerText = '0 connected';
-            } else {
-                const match = data.msg.match(/(\d+)\s+players?\s+connected/i);
-                if (match) document.getElementById('stat-players').innerText = `${match[1]} connected`;
-            }
-        }
+        const players = ServerTypeRegistry[srv?.type]?.backend.playersFromConsole?.(data.msg);
+        if (players) document.getElementById('stat-players').innerText = players;
     }
 });
 
@@ -1308,13 +1307,17 @@ function handleCrash(srv, crash) {
     const recent = (recentAutoRestarts[srv.id] || []).filter(time => now - time < AUTO_RESTART_WINDOW_MILLISECONDS);
     if (recent.length >= AUTO_RESTART_LIMIT) {
         window.updateSystemLog(`[RSM-WARN] "${srv.name}" crashed ${recent.length + 1} times in 10 minutes. Auto-restart has stopped trying.`);
+        window.api.send('history:crash-restart', { id: srv.id, gaveUp: true });
         return;
     }
     recentAutoRestarts[srv.id] = [...recent, now];
     window.updateSystemLog(`Auto-restart is enabled. Restarting "${srv.name}" in 5 seconds...`);
     setTimeout(() => {
         const current = servers.find(server => server.id === srv.id);
-        if (current && current.status !== 'Online') window.api.send('start-server', current);
+        if (current && current.status !== 'Online') {
+            window.api.send('start-server', current);
+            window.api.send('history:crash-restart', { id: srv.id });
+        }
     }, 5000);
 }
 
@@ -1734,6 +1737,8 @@ window.selectServerType = (type) => {
         });
 
         document.getElementById('customArgs').placeholder = "-flag1 -flag2 -config 'path/to/file'";
+        document.getElementById('launch-advanced').open = true;
+        showPortWarnings([]);
         window.showWizardStep(2);
         return;
     }
@@ -1788,7 +1793,8 @@ window.selectServerType = (type) => {
         const portDefs = config.firewallPorts;
         if (portDefs?.length) {
             fwRows.innerHTML = '';
-            portDefs.forEach(def => {
+            // A remote console port is set by its own box above and stays closed.
+            portDefs.filter(def => def.tcp || def.udp).forEach(def => {
                 const protos = [def.tcp && 'TCP', def.udp && 'UDP'].filter(Boolean).join(' / ');
                 const row = document.createElement('div');
                 row.className = 'wizard-fw-row';
@@ -1800,13 +1806,16 @@ window.selectServerType = (type) => {
                     <span class="fw-port-desc">${def.description || ''}</span>`;
                 fwRows.appendChild(row);
             });
-            fwBlock.style.display = 'block';
+            fwBlock.style.display = fwRows.children.length ? 'block' : 'none';
         } else {
             fwBlock.style.display = 'none';
         }
     }
     if (fwBanner) fwBanner.style.display = 'none';
     resetWizardSaveBtn();
+    // A new server has nothing filled in yet, so show it all.
+    document.getElementById('launch-advanced').open = !window.editingServerId;
+    showPortWarnings([]);
 
     window.showWizardStep(2);
 };
@@ -1822,6 +1831,37 @@ window.goBackToStep0 = () => {
 window.openActiveFolder = () => {
     window.openServerFolder(activeId);
 };
+
+// The server as the Launch Settings form has it, for the port check.
+function launchDraft() {
+    const value = id => document.getElementById(id)?.value || '';
+    const saved = servers.find(server => server.id.toString() === String(window.editingServerId));
+    const config = ServerTypeRegistry[window.selectedType] || {};
+    const rcon = syncRcon(config, { apiPort: value('portId'), apiPass: value('portPass'), args: value('customArgs') }, saved);
+    const firewallPorts = { ...saved?.firewallPorts };
+    document.querySelectorAll('#wizard-fw-ports-rows .wizard-fw-input').forEach(input => {
+        firewallPorts[input.dataset.id] = { port: Number(input.value) };
+    });
+    return {
+        id: window.editingServerId || '', type: window.selectedType, path: value('exePath'), workingDir: value('workingDir'),
+        apiPort: rcon.error ? value('portId') : rcon.apiPort, args: rcon.error ? value('customArgs') : rcon.args, firewallPorts,
+    };
+}
+
+function showPortWarnings(warnings) {
+    const box = document.getElementById('launch-port-warnings');
+    box.innerHTML = warnings.length
+        ? `<strong>⚠ Check the ports</strong><ul>${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>`
+        : '';
+    box.style.display = warnings.length ? 'block' : 'none';
+}
+
+let portCheckTimer = null;
+function checkPorts() {
+    clearTimeout(portCheckTimer);
+    portCheckTimer = setTimeout(async () => showPortWarnings(await window.api.invoke('launch:port-warnings', launchDraft())), 300);
+}
+document.getElementById('wizard-step-2')?.addEventListener('input', checkPorts);
 
 // Adds a new server or updates an existing one in the servers list
 window.saveNewServer = async () => {
@@ -1857,7 +1897,7 @@ window.saveNewServer = async () => {
             const input = document.querySelector(`#wizard-fw-ports-rows .wizard-fw-input[data-id="${def.id}"]`);
             const previous = servers.find(server => server.id.toString() === String(window.editingServerId))?.firewallPorts?.[def.id];
             firewallPorts[def.id] = {
-                port: parseInt(input?.value, 10) || def.default,
+                port: parseInt(input?.value, 10) || previous?.port || def.default,
                 tcp: previous?.tcp ?? def.tcp,
                 udp: previous?.udp ?? def.udp
             };
@@ -2078,7 +2118,7 @@ window.toggleStartup = (isEnabled) => {
 let cfgActiveTabIndex = 0;
 let cfgOriginalContent = '';
 let cfgCurrentFilePath = '';
-let cfgBackupDir = localStorage.getItem('cfg-backup-dir') || '';
+let cfgBackupDir = '';
 let cfgIsDirty = false;
 
 function updateCfgDirtyState() {
@@ -2101,19 +2141,6 @@ window.openConfigFileFolder = () => {
     if (!cfgCurrentFilePath) return;
     window.api.send('open-folder', cfgCurrentFilePath.replace(/[^/\\]+$/, ''));
 };
-
-// Resolves the full absolute path for a config file entry, supporting both
-// relative subfolders and absolute paths (e.g. %USERPROFILE% style games)
-function resolveCfgPath(srv, fileEntry) {
-    const workingDir = (srv.workingDir || '').replace(/[/\\]+$/, '');
-    const config = ServerTypeRegistry[srv.type];
-    const subDir = config?.gameFiles?.configPath || '';
-    const isAbsolute = /^[A-Za-z]:[/\\]/.test(subDir);
-    const base = subDir
-        ? (isAbsolute ? subDir.replace(/[/\\]+$/, '') : workingDir + '\\' + subDir.replace(/[/\\]/g, '\\').replace(/^\\+|\\+$/g, ''))
-        : workingDir;
-    return base + '\\' + fileEntry.file;
-}
 
 window.openConfigEditor = async () => {
     const srv = servers.find(server => server.id === activeId);
@@ -2165,7 +2192,7 @@ async function loadCfgTab(srv, index) {
     console.log(`[RSM] loadCfgTab--srv: "${srv.name}" | index: ${index}`);
     const config = ServerTypeRegistry[srv.type];
     const fileEntry = config.gameFiles.configs[index];
-    cfgCurrentFilePath = resolveCfgPath(srv, fileEntry);
+    cfgCurrentFilePath = settingsFilePath(srv, fileEntry);
 
     document.getElementById('cfg-file-path').textContent = cfgCurrentFilePath;
     document.getElementById('cfg-save-status').textContent = '';
@@ -2264,8 +2291,7 @@ window.browseBackupFolder = async () => {
     const selected = await window.api.invoke('select-folder');
     if (!selected) { console.log('[RSM] browseBackupFolder--cancelled'); return; }
     console.log(`[RSM] browseBackupFolder--selected: "${selected}"`);
-    cfgBackupDir = selected;
-    localStorage.setItem('cfg-backup-dir', cfgBackupDir);
+    cfgBackupDir = await window.api.invoke('config-backup-folder', selected);
     const el = document.getElementById('backup-folder-input');
     if (el) el.value = cfgBackupDir;
 };
@@ -2446,6 +2472,12 @@ function _showCitadelConfig(config) {
     }
     const badge = document.getElementById('citadel-badge');
     if (badge && (config.enabled || config.portalUrl)) badge.style.display = 'inline-block';
+    const allowSettings = document.getElementById('citadel-allow-settings');
+    if (allowSettings) allowSettings.checked = config.allowSettingsEdit === true;
+    const allowServers = document.getElementById('citadel-allow-servers');
+    if (allowServers) allowServers.checked = config.allowServerChanges === true;
+    const allowUpkeep = document.getElementById('citadel-allow-upkeep');
+    if (allowUpkeep) allowUpkeep.checked = config.allowUpkeepChanges === true;
     _applyCitadelStatus(_citadelStatus.status, _citadelStatus.reason);
 }
 
@@ -2483,6 +2515,9 @@ window.toggleCitadelLink = () => {
     const enabled = !_citadelConfig.enabled;
     return _changeCitadel('citadel:set-enabled', enabled, `Citadel Portal ${enabled ? 'connecting…' : 'disconnected.'}`);
 };
+
+window.setCitadelAllow = (permission, allowed, what) =>
+    _changeCitadel('citadel:set-allow', { permission, allowed }, `Citadel ${allowed ? 'may now' : 'may no longer'} ${what}.`);
 
 window.saveCitadelSettings = () => {
     const typed = { agentToken: citadelField('token').value };

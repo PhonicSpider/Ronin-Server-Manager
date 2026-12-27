@@ -33,9 +33,12 @@ function restartDue(clock, now, lastRunDay) {
     return until <= 0 && until > -RESTART_WINDOW_MINUTES && lastRunDay !== now.toDateString();
 }
 
+// Backups someone asked for: Citadel logs its own requests.
+const ASKED_FOR = ['manual', 'before-removal'];
+
 function createUpkeep({
     getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor,
-    updatePlan, updateGame, waitReady, freeMemory, log, now = () => new Date(),
+    updatePlan, updateGame, waitReady, freeMemory, log, record = () => {}, now = () => new Date(),
     pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
 }) {
     const busy = new Map();         // id -> what it is doing
@@ -95,14 +98,21 @@ function createUpkeep({
         const live = isRunning(server.id);
         if (live) await askToSave(server);
         try {
-            const made = await backups.create(server, { reason, live, keep: upkeepSettings(server).keep });
+            // The last copy before a removal must not push out an older one.
+            const keep = reason === 'before-removal' ? 0 : upkeepSettings(server).keep;
+            const made = await backups.create(server, { reason, live, keep });
             failures.delete(server.id);
             log(server.id, made.skipped.length
                 ? `Backup made, but ${made.skipped.length} file(s) could not be read. Older backups were kept.`
                 : 'Backup made.');
+            // Manual ones were asked for; Citadel logs its own requests.
+            if (!ASKED_FOR.includes(reason)) record(server.id, 'backup-automatic', 'made an automatic backup.');
             return made;
         } catch (error) {
             failures.set(server.id, error.message);
+            if (!ASKED_FOR.includes(reason) && !/nothing to back up/i.test(error.message)) {
+                record(server.id, 'backup-failed', `could not make an automatic backup: ${error.message}`);
+            }
             throw error;
         }
     }
@@ -134,7 +144,7 @@ function createUpkeep({
                 if (theirs?.root.toLowerCase() === plan.root.toLowerCase()) sharing.push(other);
             }
         }
-        return exclusive(sharing, 'being updated', async () => {
+        const run = () => exclusive(sharing, 'being updated', async () => {
             const wasRunning = sharing.filter(one => isRunning(one.id));
             for (const one of wasRunning) await tell(one, 'The server is going down for an update in a moment.');
             try {
@@ -152,9 +162,16 @@ function createUpkeep({
             // After a failed download the files may be half new: stay stopped.
             await updateGame(plan.root, server);
             log(id, 'The game is up to date.');
+            record(id, 'update-done', 'updated the game.');
             await startAll(wasRunning);
             return { updated: sharing.map(one => one.name) };
         });
+        try {
+            return await run();
+        } catch (error) {
+            record(id, 'update-failed', `could not update the game: ${error.message}`);
+            throw error;
+        }
     }
 
     async function restart(server) {
@@ -162,7 +179,13 @@ function createUpkeep({
             await stopServer(server);
             try { await copy(server, 'before-restart'); }
             catch (error) { log(server.id, `Restarting without a backup: ${error.message}`); }
-            await startServer(server);
+            try {
+                await startServer(server);
+            } catch (error) {
+                record(server.id, 'scheduled-restart-failed', `could not start the server again after its scheduled restart: ${error.message}`);
+                throw error;
+            }
+            record(server.id, 'scheduled-restart', 'restarted the server on schedule.');
             await waitReady(server);
         });
     }
@@ -220,8 +243,10 @@ function createUpkeep({
             }
             try {
                 await startServer(server);
+                record(server.id, 'started-after-reboot', 'started the server after the PC rebooted.');
                 await waitReady(server);
             } catch (error) {
+                record(server.id, 'start-after-reboot-failed', `could not start the server after the PC rebooted: ${error.message}`);
                 log(server.id, `Could not start after the reboot: ${error.message}`);
             }
         }

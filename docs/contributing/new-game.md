@@ -1,35 +1,105 @@
 # <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🎮 Adding a New Game Server</p>
 
-Adding a game type involves **three required steps** and two optional ones. Each step is described in full below.
+## The procedure
 
-<div class="grid cards" markdown>
+Follow these seven steps for every new game, in order. The sections after them explain the code.
 
--   :material-numeric-1-circle: **Create the Config File**
+### 1. Research
 
-    ---
-    `public/configs/your-game.js`
+Find out who **made and who publishes** the game (its store page or official site). Read the game's **official** server and install documentation, and any rules it sets for using its name and artwork. Note, with the source of each: how the server is downloaded, its licence, whether a login or account is needed, ports, settings files and their keys, where saves live, how it saves and stops, its commands, and whether it can list players, act on them or show inventories. Community guides fill gaps, and are marked as such.
 
--   :material-numeric-2-circle: **Add an Icon**
+### 2. Go or no-go
 
-    ---
-    `public/logos/yourGameLogo.png`
+Tell whoever asked for the game about anything awkward before building: a paid download, a licence to accept, no way to send commands.
 
--   :material-numeric-3-circle: **Register in the Index**
+**Login or account needed:** tell the person who asked, write it on the game's guide, and carry on with every step that does not need the account. Mark the rest `Needs account` until someone can test with one. Nobody creates an account, accepts terms or types a password for someone else.
 
-    ---
-    `public/configs/index.js`
+### 3. Run the real server
 
--   :material-numeric-4-circle: **Choose the Category**
+Before writing code, run it by hand and note its files, ports, log, and how it stops.
 
-    ---
-    `backend.category` in your config file (no code change)
+### 4. Build
 
--   :material-numeric-5-circle: **Add Quick Actions and a Graceful Stop** *(optional)*
+Config, press image, settings file, setup form, commands, safe stop, backups, player list and the details Citadel receives, with tests. Each is described below.
 
-    ---
-    `quickActions` and `backend.gracefulStop` in your config file
+**The game's press image is its logo, everywhere the game is shown.** Take it from the publisher's press kit or the game's store page and note where it came from. Do not use an emoji or a drawn substitute.
 
-</div>
+**No press image?** The person who asked for the game provides the picture. Ask for one of these, and build the rest of the game while waiting:
+
+| Format | Size | File limit | Notes |
+| :--- | :--- | :--- | :--- |
+| PNG (best) | 256 by 256 | 200 KB | A see-through background looks best |
+| JPG | 256 by 256 | 200 KB | |
+| SVG | Square `viewBox` | 50 KB | A drawing only: no pictures or scripts inside |
+
+Any other format, or a picture that is not square, is turned into a 256 by 256 PNG first. Fit the whole picture inside the square; never stretch or crop off part of a logo.
+
+| Where | What goes there |
+| :--- | :--- |
+| `public/logos/yourGameLogo.png` (or `.jpg`, `.svg`) | Sized as above, named in `meta.icon`. Shows in Add Server, the install list and the server list |
+| `docs/assets/images/games/yourGameLogo.png` | The same file, shown at the top of the game's guide |
+| Anywhere added later that shows a game | The same picture |
+
+### 5. Prove it
+
+Test on a real server, through Server Manager:
+
+| Check | What it means |
+| :--- | :--- |
+| Install | From nothing, on a clean folder |
+| Start, Stop, Restart | Stop saves first |
+| Commands | Each button, seen to work on the server |
+| Save | The world on disk changes |
+| Backup and restore | A change is undone by restoring |
+| Two servers at once | Both show the right status and get their own commands |
+| Player list | With someone in the game |
+| Player actions | Kick, ban and the others, on that player |
+| Inventory | Matches what the player is carrying |
+| Joining | From the game, with the join password |
+
+If nobody is available for a check, carry on and mark it `Untested`. It stays `Untested` until it has been done. A game is **Supported** once install, start, stop and backup work on a real server.
+
+### 6. Publish
+
+A guide at `docs/servers/your-game.md` written for someone who knows nothing, with this table filled in, a row in `docs/servers/index.md`, an entry in `mkdocs.yml`, and a change log line. Each row is `Tested`, `Untested`, `Not available` or `Needs account`.
+
+The logo is the first line of the guide, and the ownership notice is the last thing on it.
+
+```markdown
+![Your Game logo](../assets/images/games/yourGameLogo.png){ width="96" }
+
+# Your Game
+
+## What has been tested
+
+| Check | Result |
+| :--- | :--- |
+| Install | Untested |
+| Start | Untested |
+| Stop | Untested |
+| Restart | Untested |
+| Commands | Untested |
+| Save | Untested |
+| Backup and restore | Untested |
+| Two servers at once | Untested |
+| Player list | Untested |
+| Player actions | Untested |
+| Inventory | Untested |
+| Joining | Untested |
+
+---
+
+!!! info "Game artwork and trademarks"
+    Your Game and its artwork, logos and other assets belong to Developer and Publisher. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.
+```
+
+Tell Ronin Citadel about anything new it receives.
+
+### 7. Report
+
+Say what was tested, what was not, where the settings were confirmed and what is waiting on someone. Nothing is committed or released without the owner's OK.
+
+`npm test` fails when a new game is missing its press image, its guide or a row of the table (`tests/game-standard.test.js`).
 
 ---
 
@@ -139,9 +209,9 @@ export const yourGame = {
 
 ---
 
-### Step 2--Add an Icon {: .rsm-header }
+### Step 2--Add the Press Image {: .rsm-header }
 
-Drop a square PNG or SVG into `public/logos/`. Keep it under 64×64px for sharp rendering at the sidebar size. Reference it in `meta.icon` as a path relative to `/public`:
+Save the game's press image, or the one provided, in `public/logos/` at the sizes in [the procedure](#4-build), and name it in `meta.icon`, relative to `/public`. The guide gets a copy in `docs/assets/images/games/`.
 
 ```js
 icon: "logos/yourGameLogo.png"
@@ -247,6 +317,14 @@ Everything RSM knows about one game stays in that game's config.
 // Required: what a backup copies. Each entry is [label, full path, names to leave out].
 saveLocations: ({ root, read }) => [['World', win.join(root, 'world')]],
 
+// Needed if the game keeps a world: what in a backup shows the world is there
+// ("Label/path"). Without it, uninstalling accepts a backup of settings alone.
+worldFiles: /^World\//i,
+
+// Optional: the box in Launch Settings for the command port names its port here,
+// and `connection` reports that port.
+adminPort: 'rcon',
+
 // Optional: where the portal reads the world name, player limit and ports.
 // Return only what the server's own start line or settings files say.
 connection: ({ arg }) => ({ world: arg('world'), players: arg('maxplayers'), ports: { game: arg('port') } }),
@@ -269,4 +347,24 @@ Shared readers such as `win.join` come from `public/configs/server-files.js`. Th
 
 ---
 
-<p align="center"><i>Once your game is added, don't forget to add a docs page at <code>docs/servers/your-game.md</code> and check the <a href="checklist.md">Checklist</a> before opening a PR.</i></p>
+### Step 7--Say How Players Are Listed {: .rsm-header }
+
+The player list and player window, in the app and on Citadel, come from one block in the config. Leave it out if the game cannot give player names.
+
+```js
+players: {
+    via: 'rcon',            // 'rcon', 'console', 'palworld', 'vrage'; leave out for the game's own network command
+    command: 'list',        // What asks who is on
+    parse: yourGameList,    // In player-parsers.js; returns [{ id, name, info }]. Never an IP address
+    problem: 'Shown when the list cannot be read.',
+    extra: [{ label: 'Level', command: 'level {name}', parse: yourGameValue }],
+    inventory: { command: 'inventory {id}', parse: yourGameInventory },
+    actions: [{ label: 'Kick', command: 'kick {name}' }, { label: 'Ban', command: 'ban {name}', confirm: true }],
+},
+```
+
+`{name}` and `{id}` come from the player. `<message>` or another word in angle brackets is typed by the user. Add the reader's test to `tests/player-parsers.test.js` with a reply copied from a real server.
+
+---
+
+<p align="center"><i>Finish with the <a href="checklist.md">Checklist</a> before opening a PR.</i></p>

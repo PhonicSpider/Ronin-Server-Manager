@@ -1,3 +1,4 @@
+import { zomboidList } from './player-parsers.js';
 import { win, line } from './server-files.js';
 // Project Zomboid stores its config in %USERPROFILE%\Zomboid\Server\ after first run.
 // All essential settings are passed as launch arguments.
@@ -5,6 +6,8 @@ import { readLine, setLine } from './config-writers.js';
 
 export const projectZomboid = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^World\//i,
     saveLocations: ({ arg, resolve, args, dirs }) => {
         const chosen = String(args || '').match(/-Dzomboid\.cachedir=(?:"([^"]*)"|(\S+))/i);
         const base = resolve(arg('cachedir') || chosen?.[1] || chosen?.[2]) || win.join(dirs.home, 'Zomboid');
@@ -20,7 +23,7 @@ export const projectZomboid = {
         return {
             world: text ? arg('servername') || 'servertest' : arg('servername'),
             players: line(text, 'MaxPlayers'),
-            ports: { game: arg('port') || line(text, 'DefaultPort'), second: arg('udpport') || line(text, 'UDPPort') },
+            ports: { game: arg('port') || line(text, 'DefaultPort'), second: arg('udpport') || line(text, 'UDPPort'), rcon: line(text, 'RCONPort') },
         };
     },
     upkeep: {
@@ -85,14 +88,37 @@ export const projectZomboid = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 16261, tcp: false, udp: true, description: 'Player connections' },
         { id: 'second', label: 'Secondary Port', default: 16262, tcp: false, udp: true, description: 'Secondary UDP port (direct connections)' },
         { id: 'rcon', label: 'RCON', default: 27015, tcp: false, udp: false, description: 'Admin console (RCON) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        via: 'console',
+        command: 'players',
+        parse: zomboidList,
+        actions: [
+            { label: 'Make Admin', command: 'setaccesslevel "{name}" admin' },
+            { label: 'Remove Admin', command: 'setaccesslevel "{name}" none' },
+            { label: 'Kick', command: 'kickuser "{name}"' },
+            { label: 'Ban', command: 'banuser "{name}"', confirm: true },
+        ],
+    },
     quickActions: [
         { label: 'List Players', command: 'players' },
-        { label: 'Save',         command: 'save' },
+        { label: 'Save', command: 'save' },
+        { label: 'Send Message', command: 'servermsg "<message>"' },
+        { label: 'Kick Player', command: 'kickuser "<player>"' },
+        { label: 'Ban Player', command: 'banuser "<player>"', confirm: true },
+        { label: 'Unban Player', command: 'unbanuser "<player>"' },
+        { label: 'Make Admin', command: 'setaccesslevel "<player>" admin' },
+        { label: 'Remove Admin', command: 'setaccesslevel "<player>" none' },
+        { label: 'Reload Options', command: 'reloadoptions' },
+        { label: 'All Commands', command: 'help' },
+        { label: 'Quit Server', command: 'quit', confirm: true },
     ],
     quickSetup: {
         // An existing server keeps its saves in the Windows profile: leave it be.

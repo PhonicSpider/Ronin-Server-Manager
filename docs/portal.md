@@ -49,9 +49,23 @@ Click **Disconnect** to stop the link. Your settings are kept, so **Connect** br
 
 On a phone, a server page splits into **Stats** and **Details** tabs.
 
+A command with a blank in it, such as `kick <player>`, has to be filled in before it is sent.
+
 Passwords that RSM knows are hidden from console text before it leaves your PC.
 
 An older Server Manager does not send everything, so some figures show a dash and some controls are hidden.
+
+## Extra switches on your PC
+
+These are off until you tick them in **App Settings** under **Ronin Citadel Portal**. They need a Server Manager newer than 1.11.0.
+
+| Tick | What the portal can then do |
+| :--- | :--- |
+| **Allow settings editing from Citadel** | View and change a server's settings files. Passwords are hidden, and a backup is made before every save |
+| **Allow adding and removing servers from Citadel** | Install a new server, and remove a stopped one |
+| **Allow restore, updates and schedules from Citadel** | Change backup and restart times, restore a backup to a stopped server, and update a game |
+
+Removing a server keeps its files. Choosing to uninstall it as well deletes the folder, and only if Server Manager downloaded it after this version, no other server uses it, and its world could be backed up first. Mods and other extra files in that folder are not in the backup.
 
 ## Who can do what
 

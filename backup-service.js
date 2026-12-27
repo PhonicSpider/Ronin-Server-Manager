@@ -128,7 +128,7 @@ function createBackupService({ archive, locate, destinationRoot, now = () => new
         writeIndex(folder, [...readIndex(folder), record]);
         // An incomplete copy never costs an older, complete one.
         if (keep > 0 && !skipped.length) prune(server, keep);
-        return { ...record, file, skipped };
+        return { ...record, file, skipped, files: files.map(one => one.name.replace(/^\d+/, index => entries[index].label)) };
     }
 
     // The server must be stopped. The current world is backed up first, then

@@ -1,3 +1,5 @@
+![Counter-Strike 2 logo](../assets/images/games/cs2Logo.png){ width="96" }
+
 # Counter-Strike 2
 
 This page takes you from nothing to a running Counter-Strike 2 server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -67,3 +69,8 @@ Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is f
     A public server needs a Steam token (the box on the setup form) and the router port opened.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Counter-Strike 2 and its artwork, logos and other assets belong to Valve. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

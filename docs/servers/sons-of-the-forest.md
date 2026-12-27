@@ -1,3 +1,5 @@
+![Sons of the Forest logo](../assets/images/games/sotfLogo.png){ width="96" }
+
 # Sons of the Forest
 
 This page takes you from nothing to a running Sons of the Forest server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -86,3 +88,8 @@ Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C wo
     Another server is using one of the ports. Space Engineers uses `27016` too: change `-queryport`.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Sons of the Forest and its artwork, logos and other assets belong to Endnight Games and Newnight. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

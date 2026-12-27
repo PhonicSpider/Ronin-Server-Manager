@@ -1,3 +1,4 @@
+import { vrageList } from './player-parsers.js';
 import { win, baseName, tag, join } from './server-files.js';
 import { readXmlTag, setXmlTag } from './config-writers.js';
 
@@ -17,6 +18,8 @@ const SE_CONFIG = `<?xml version="1.0"?>
 
 export const spaceEngineers = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Worlds\//i,
     saveLocations: ({ arg, resolve, root }) => {
         const instance = resolve(arg('path')) || root;
         return [['Worlds', win.join(instance, 'Saves')], ['Settings', win.join(instance, 'SpaceEngineers-Dedicated.cfg')]];
@@ -29,7 +32,7 @@ export const spaceEngineers = {
         return {
             world: baseName(loaded) || tag(text, 'WorldName'),
             players: (loaded && tag(read(join(loaded, 'Sandbox_config.sbc')), 'MaxPlayers')) || tag(text, 'MaxPlayers'),
-            ports: { game: tag(text, 'ServerPort'), steam: tag(text, 'SteamPort') },
+            ports: { game: tag(text, 'ServerPort'), steam: tag(text, 'SteamPort'), api: tag(text, 'RemoteApiPort') },
         };
     },
     upkeep: {
@@ -73,6 +76,11 @@ export const spaceEngineers = {
         configs: [
             { label: 'Dedicated Config', file: 'SpaceEngineers-Dedicated.cfg' },
         ],
+        // A world that already exists takes its settings from its own folder.
+        more: ({ listed, read }) => {
+            const loaded = tag(read(listed[0].path), 'LoadWorld').replace(/[\\/]Sandbox\.sbc$/i, '');
+            return win.isAbsolute(loaded) ? [{ label: 'World settings', path: win.join(loaded, 'Sandbox_config.sbc') }] : [];
+        },
     },
     label: 'SERVER EXECUTABLE (SpaceEngineersDedicated.exe)',
     blocks: {
@@ -101,6 +109,8 @@ export const spaceEngineers = {
         portPass: 'placeholder',
         customArgs: 'value',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'api',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 27016, tcp: false, udp: true, description: 'Player connections (UDP)' },
         { id: 'steam', label: 'Steam Port', default: 8766, tcp: false, udp: true, description: 'Steam networking' },
@@ -111,13 +121,40 @@ export const spaceEngineers = {
     // (save, status, players, grids, floating objects, delete/stop, power, chat,
     // kick/ban). Type "help" in the console for the full list. Destructive commands
     // (delete, clear) stay typed on purpose and are not one-click buttons.
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        via: 'vrage',
+        parse: vrageList,
+        actions: [
+            { label: 'Make Admin', command: 'promote {id}' },
+            { label: 'Remove Admin', command: 'demote {id}' },
+            { label: 'Kick', command: 'kick {id}' },
+            { label: 'Ban', command: 'ban {id}', confirm: true },
+        ],
+    },
     quickActions: [
-        { label: 'Save World',       command: 'save' },
-        { label: 'Server Status',    command: 'status' },
-        { label: 'List Players',     command: 'players' },
-        { label: 'List Grids',       command: 'grids' },
+        { label: 'Save World', command: 'save' },
+        { label: 'Server Status', command: 'status' },
+        { label: 'List Players', command: 'players' },
+        { label: 'List Grids', command: 'grids' },
         { label: 'Floating Objects', command: 'floating' },
-        { label: 'Commands',         command: 'help' },
+        { label: 'List Characters', command: 'characters' },
+        { label: 'List Asteroids', command: 'asteroids' },
+        { label: 'Read Chat', command: 'chat' },
+        { label: 'Send Message', command: 'say <message>' },
+        { label: 'Kick Player', command: 'kick <steamid>' },
+        { label: 'Undo Kick', command: 'unkick <steamid>' },
+        { label: 'Ban Player', command: 'ban <steamid>', confirm: true },
+        { label: 'Unban Player', command: 'unban <steamid>' },
+        { label: 'List Bans', command: 'bans' },
+        { label: 'Make Admin', command: 'promote <steamid>' },
+        { label: 'Remove Admin', command: 'demote <steamid>' },
+        { label: 'Remove Floating Objects', command: 'clear floating', confirm: true },
+        { label: 'Delete Grid', command: 'delete grid <id>', confirm: true },
+        { label: 'Stop Grid Moving', command: 'stop grid <id>', confirm: true },
+        { label: 'Grid Power Off', command: 'power off <gridId>' },
+        { label: 'Grid Power On', command: 'power on <gridId>' },
+        { label: 'Commands', command: 'help' },
     ],
     quickSetup: {
         // An existing server has its own instance folder, often run as a Windows service.

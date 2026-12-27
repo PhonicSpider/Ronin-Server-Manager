@@ -1,3 +1,4 @@
+import { rustList } from './player-parsers.js';
 import { win } from './server-files.js';
 // A "key value" line in server.cfg.
 const cfgLine = (key) => new RegExp(`^([ \\t]*${key.replace('.', '\\.')}[ \\t]+)("[^"\\r\\n]*"|[^\\s]+)`, 'm');
@@ -5,8 +6,10 @@ const cfgValue = (content, key) => content.match(cfgLine(key))?.[2].replace(/^"|
 
 export const rust = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /\.(map|sav)$/i,
     saveLocations: ({ arg, rootWith }) => [['World', win.join(rootWith('server'), 'server', arg('server.identity') || 'my_server_identity')]],
-    connection: ({ arg }) => ({ world: arg('server.level'), players: arg('server.maxplayers'), ports: { game: arg('server.port'), query: arg('server.queryport') } }),
+    connection: ({ arg }) => ({ world: arg('server.level'), players: arg('server.maxplayers'), ports: { game: arg('server.port'), query: arg('server.queryport'), rcon: arg('rcon.port') } }),
     upkeep: {
         save: ['server.save'],
         announce: text => `say ${text}`,
@@ -74,15 +77,41 @@ export const rust = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 28015, tcp: false, udp: true, description: 'Player connections' },
         { id: 'query', label: 'Query Port', default: 28017, tcp: false, udp: true, description: 'Steam server browser' },
         { id: 'app', label: 'Rust+ Port', default: 28082, tcp: false, udp: false, description: 'Rust+ phone app -- closed by default' },
         { id: 'rcon', label: 'WebRCON', default: 28016, tcp: false, udp: false, description: 'Admin console (WebRCON) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'playerlist',
+        parse: rustList,
+        actions: [
+            { label: 'Make Moderator', command: 'moderatorid {id}' },
+            { label: 'Make Owner', command: 'ownerid {id}', confirm: true },
+            { label: 'Kick', command: 'kick {id}' },
+            { label: 'Ban', command: 'banid {id}', confirm: true },
+        ],
+    },
     quickActions: [
+        { label: 'Server Status', command: 'status' },
         { label: 'List Players', command: 'global.players' },
-        { label: 'Save',         command: 'server.save' },
+        { label: 'Server Info', command: 'serverinfo' },
+        { label: 'Save World', command: 'server.save' },
+        { label: 'Send Message', command: 'say <message>' },
+        { label: 'Kick Player', command: 'kick "<player>"' },
+        { label: 'Ban Player', command: 'ban "<player>"', confirm: true },
+        { label: 'Ban By Steam ID', command: 'banid <steamid>', confirm: true },
+        { label: 'Unban Player', command: 'unban <steamid>' },
+        { label: 'List Bans', command: 'banlistex' },
+        { label: 'Make Owner', command: 'ownerid <steamid>' },
+        { label: 'Make Moderator', command: 'moderatorid <steamid>' },
+        { label: 'Save Server Settings', command: 'server.writecfg' },
+        { label: 'Give Item', command: 'inventory.giveto "<player>" <item> <amount>' },
+        { label: 'Quit Server', command: 'quit', confirm: true },
     ],
     quickSetup: {
         fields: [

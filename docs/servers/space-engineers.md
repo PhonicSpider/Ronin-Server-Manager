@@ -1,3 +1,5 @@
+![Space Engineers logo](../assets/images/games/seLogo.png){ width="96" }
+
 # Space Engineers
 
 This page takes you from nothing to a running Space Engineers server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -110,3 +112,8 @@ Click **Shutdown**. RSM saves the world and stops it. The program can stay open 
     Both use the same Remote API port (the tool suggests `8080` every time). Give the second one `8081` in the game's settings tool and in **Edit Launch Settings** in RSM, then restart it.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Space Engineers and its artwork, logos and other assets belong to Keen Software House. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

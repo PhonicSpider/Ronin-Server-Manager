@@ -2365,7 +2365,7 @@ textarea:focus {
 .server-tab { background: none; border: none; border-bottom: 3px solid transparent; color: var(--dim); padding: 8px 16px; cursor: pointer; font: inherit; }
 .server-tab.active { color: inherit; border-bottom-color: var(--accent); }
 #upkeep-panel { display: none; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; flex: 1; }
-#manager-ui.show-upkeep > :not(header):not(.server-tabs):not(#upkeep-panel) { display: none !important; }
+#manager-ui.show-upkeep > .server-split, #manager-ui.show-settings > .server-split { display: none; }
 #manager-ui.show-upkeep > #upkeep-panel { display: flex; }
 #upkeep-panel > .card { flex-shrink: 0; margin: 0; }
 #upkeep-panel h3 { margin: 0 0 6px; }
@@ -2376,3 +2376,57 @@ textarea:focus {
 .upkeep-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .upkeep-list { max-height: 220px; overflow-y: auto; margin-bottom: 10px; }
 #upkeep-panel ul { font-size: 12px; color: var(--dim); word-break: break-all; }
+
+/* Launch Settings */
+.field-help { font-size: 11px; color: var(--dim); margin-top: 4px; }
+.launch-advanced { margin-bottom: 15px; }
+.launch-advanced summary { cursor: pointer; font-size: 13px; margin-bottom: 10px; }
+#launch-port-warnings ul { margin: 6px 0 0 18px; }
+
+/* A server: name and controls, figures, then tabs. The Server tab is the console
+   beside the players and quick actions, each of which scrolls by itself. */
+.server-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; flex-shrink: 0; }
+.server-head-actions { display: flex; gap: 8px; align-items: center; }
+.server-head-actions .btn { width: auto; }
+.more-menu { position: relative; }
+.more-menu summary { list-style: none; cursor: pointer; }
+.more-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; gap: 6px; min-width: 160px; padding: 8px; background: var(--sidebar); border: 1px solid var(--border); border-radius: 8px; }
+#manager-ui .server-tabs { flex-shrink: 0; }
+.server-split { display: flex; gap: 12px; height: 580px; flex: 1 0 auto; }
+#manager-ui .server-split > .terminal-container { flex: 1; min-width: 0; min-height: 0; }
+.server-side { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.server-side > .card { margin: 0; min-height: 0; display: flex; flex-direction: column; }
+.server-side > .card:first-child { flex: 1; }
+.server-side > .quick-actions-card { max-height: 50%; padding: 14px; }
+.server-side .quick-actions-bar { overflow-y: auto; min-height: 0; justify-content: flex-start; }
+.side-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.side-head .btn { width: auto; flex: 0 0 auto; margin: 0; }
+#manager-ui .gauge-box { min-width: 0; }
+#manager-ui .gauge-svg { max-width: 100%; }
+.side-head h3 { margin: 0; overflow-wrap: anywhere; }
+.side-scroll { overflow-y: auto; min-height: 0; flex: 1; }
+.player-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 4px; background: none; border: none; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.player-row:hover { background: rgba(255, 255, 255, 0.05); }
+.player-initial { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+#settings-panel { display: none; flex-direction: column; gap: 14px; flex-shrink: 0; }
+#manager-ui.show-settings > #settings-panel { display: flex; }
+#settings-panel > .card { margin: 0; }
+#settings-panel h3 { margin: 0 0 6px; }
+#manager-ui > #upkeep-panel { flex: 0 0 auto; overflow: visible; }
+
+.player-window { width: min(760px, 94vw); padding: 24px; background: rgb(var(--bg-color)); }
+.player-columns { display: flex; gap: 14px; }
+.player-columns > section { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.player-list-box { height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.player-line { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.player-line span { color: var(--dim); }
+.player-list-box .btn { width: 100%; margin: 4px 0; }
+.player-list-box input { width: 100%; box-sizing: border-box; margin: 4px 0; background: var(--input-bg); color: var(--input-color); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+
+@media (max-width: 1000px) {
+    .server-split { flex-direction: column; height: auto; }
+    #manager-ui .server-split > .terminal-container { height: 360px; flex: none; }
+    .server-side { width: auto; }
+    .server-side > .card:first-child, .server-side > .quick-actions-card { flex: none; max-height: 260px; }
+}
+@media (max-width: 700px) { .player-columns { flex-direction: column; } .player-list-box { height: 220px; } }

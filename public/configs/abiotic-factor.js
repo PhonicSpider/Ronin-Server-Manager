@@ -2,6 +2,8 @@ import { win } from './server-files.js';
 // Abiotic Factor uses only launch arguments -- no pre-existing config file.
 export const abioticFactor = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Saves\//i,
     saveLocations: ({ rootWith }) => {
         const saved = win.join(rootWith('AbioticFactor'), 'AbioticFactor', 'Saved');
         return [['Saves', win.join(saved, 'SaveGames')], ['Settings', win.join(saved, 'Config')]];

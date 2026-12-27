@@ -1,12 +1,15 @@
+import { soulmaskList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Soulmask uses only launch arguments -- no pre-existing config file.
 export const soulmask = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Worlds\//i,
     saveLocations: ({ rootWith }) => {
         const saved = win.join(rootWith('WS'), 'WS', 'Saved');
         return [['Worlds', win.join(saved, 'Worlds')], ['Accounts', win.join(saved, 'Accounts')], ['Settings', win.join(saved, 'Config')], ['Gameplay settings', win.join(saved, 'GameplaySettings')]];
     },
-    connection: ({ arg }) => ({ players: arg('MaxPlayers'), ports: { game: arg('Port'), query: arg('QueryPort') } }),
+    connection: ({ arg }) => ({ players: arg('MaxPlayers'), ports: { game: arg('Port'), query: arg('QueryPort'), rcon: arg('rconport') } }),
     upkeep: {
         save: ['SaveWorld 1'],
         ownBackups: 'Soulmask copies its world on a timer.',
@@ -64,15 +67,34 @@ export const soulmask = {
         portId: 'placeholder',
         portPass: 'placeholder',
     },
+    // The port Server Manager sends commands to (Launch Settings).
+    adminPort: 'rcon',
     firewallPorts: [
         { id: 'game', label: 'Game Port', default: 8777, tcp: false, udp: true, description: 'Player connections' },
         { id: 'query', label: 'Query Port', default: 27015, tcp: false, udp: true, description: 'Steam server browser' },
         { id: 'echo', label: 'Maintenance Port', default: 18888, tcp: false, udp: false, description: 'Server maintenance console -- closed by default' },
         { id: 'rcon', label: 'RCON Port', default: 19000, tcp: false, udp: false, description: 'Admin console (RCON) -- closed by default -- RSM reaches it over localhost' },
     ],
+    // The player list and what can be done to one player (player-roster.js).
+    players: {
+        command: 'List_OnlinePlayers',
+        parse: soulmaskList,
+        actions: [],
+    },
     quickActions: [
         { label: 'List Players', command: 'List_OnlinePlayers' },
-        { label: 'Save World',   command: 'SaveWorld 1' },
+        { label: 'List All Players', command: 'List_AllPlayers' },
+        { label: 'List Tribes', command: 'List_Guilds' },
+        { label: 'Save World', command: 'SaveWorld 1' },
+        { label: 'Back Up Database', command: 'BackupDatabaseByHour' },
+        { label: 'Send Message', command: 'say <message>' },
+        { label: 'Server Frame Rate', command: 'ServerFPS' },
+        { label: 'Invitation Code', command: 'QueryInvitationCode' },
+        { label: 'Show Settings', command: 'Show_Coefficient_Settings <name>' },
+        { label: 'Change Setting', command: 'Set_Coefficient <name> <value>' },
+        { label: 'All Commands', command: 'ShowHelp' },
+        { label: 'Save And Stop', command: 'SaveAndExit 60', confirm: true },
+        { label: 'Cancel Shutdown', command: 'StopCloseServer' },
     ],
     quickSetup: {
         fields: [

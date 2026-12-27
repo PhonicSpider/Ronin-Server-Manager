@@ -1,3 +1,5 @@
+![7 Days to Die logo](../assets/images/games/sevenDaysLogo.png){ width="96" }
+
 # 7 Days to Die
 
 ![7 Days to Die](../assets/images/banners/7-days-to-die.jpg)
@@ -74,3 +76,8 @@ Click **Shutdown**. RSM saves the world and shuts the server down. Use **Force K
     Epic's online service refused this computer. Open `platform.cfg` next to the server program and change `crossplatform=EOS` to `crossplatform=`. Epic and console players cannot join while it is off, and a game update may undo the change.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    7 Days to Die and its artwork, logos and other assets belong to The Fun Pimps. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

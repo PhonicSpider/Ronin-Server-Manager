@@ -91,3 +91,25 @@ test('switching back to an earlier file does not replay it', async (t) => {
     await wait(80);
     assert.strictEqual(tail.text(), 'one\ntwo\nthree\n');
 });
+
+test('follows console.log in the newest run folder, not the files beside it (Arma Reforger)', async () => {
+    const folder = temporaryFolder();
+    const run = name => {
+        const directory = path.join(folder, name);
+        fs.mkdirSync(directory);
+        return file => path.join(directory, file);
+    };
+    const old = run('logs_2026-01-01_10-00-00');
+    fs.writeFileSync(old('console.log'), 'old run\n');
+    const past = new Date(Date.now() - 60_000);
+    fs.utimesSync(old('console.log'), past, past);
+    const tail = collect(folder);
+    await wait(60);
+    const current = run('logs_2026-01-02_10-00-00');
+    fs.writeFileSync(current('console.log'), 'new run\n');
+    await wait(60);
+    fs.writeFileSync(current('error.log'), 'only errors\n');
+    await wait(80);
+    tail.handle.stop();
+    assert.strictEqual(tail.text(), 'old run\nnew run\n');
+});

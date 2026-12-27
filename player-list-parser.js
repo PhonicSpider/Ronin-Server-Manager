@@ -32,6 +32,14 @@ function parsePlayerListOutput(outputText) {
 
     const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 
+    // Squad: two headed lists, and only the first is who is on now.
+    if (lines[0] === '----- Active Players -----') {
+        const gone = lines.findIndex(line => line.startsWith('----- Recently Disconnected'));
+        const players = lines.slice(1, gone < 0 ? undefined : gone)
+            .map(line => line.match(/\|\s*Name:\s*(.+?)\s*(?:\||$)/)?.[1]).filter(Boolean);
+        return { online: players.length, max: null, players };
+    }
+
     // ARK-style numbered list: "1. PlayerName, 76561198000000000"
     const numberedLines = lines.filter(line => /^\d+\.\s/.test(line));
     if (numberedLines.length > 0) {

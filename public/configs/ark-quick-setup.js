@@ -92,6 +92,6 @@ export function arkConnection({ args, arg, file, read }) {
     return {
         world: /^[-+]/.test(map) ? '' : map,
         players: arg('WinLiveMaxPlayers') || arg('MaxPlayers') || line(text, 'MaxPlayers'),
-        ports: { ...(game ? { game, peer: game + 1 } : {}), query: arg('QueryPort') || line(text, 'QueryPort') },
+        ports: { ...(game ? { game, peer: game + 1 } : {}), query: arg('QueryPort') || line(text, 'QueryPort'), rcon: arg('RCONPort') || line(text, 'RCONPort') },
     };
 }

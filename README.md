@@ -73,6 +73,10 @@
 | **Soulmask** | PowerShell bridge |--| ✅ | Game (7777 TCP/UDP), Query (27015 UDP), RCON (19000 TCP) |
 | **Abiotic Factor** | PowerShell bridge |--|--| Game (7777 TCP/UDP, max 6 players) |
 | **Terraria** | Direct console | `serverconfig.txt` | ✅ | Game (7777 TCP) |
+| **Arma Reforger** | PowerShell bridge | `server.json` |--| Game (2001 UDP), Query (17777 UDP) |
+| **Icarus** | PowerShell bridge |--|--| Game (17777 UDP), Query (27015 UDP) |
+| **Squad** | PowerShell bridge | `Server.cfg`, `Rcon.cfg` | ✅ | Game (7787 UDP), Query (27165 UDP), Beacon (15000 UDP), RCON (21114 TCP) |
+| **tModLoader** | Direct console | `serverconfig.txt` |--| Game (7777 TCP) |
 | **Custom / Other** | Direct console |--|--|--|
 
 > Need a game that isn't listed? Use the **Custom / Other** card in the Add Server wizard and fill in the paths manually.

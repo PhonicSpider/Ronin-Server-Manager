@@ -1,3 +1,5 @@
+![V Rising logo](../assets/images/games/vRisingLogo.png){ width="96" }
+
 # V Rising
 
 This page takes you from nothing to a running V Rising server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -68,3 +70,8 @@ Click **Shutdown**. RSM sends `shutdown 1`. The server saves and closes about a 
     Keep `-rconEnabled true` in the arguments, and check the password matches.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    V Rising and its artwork, logos and other assets belong to Stunlock Studios. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

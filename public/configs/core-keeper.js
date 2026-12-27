@@ -3,6 +3,8 @@ import { win } from './server-files.js';
 // ARGUMENTS.txt that ship with the server. It has no console commands.
 export const coreKeeper = {
     // Backups, updates and the portal's join details.
+    // Uninstalling from Citadel needs one of these in the backup.
+    worldFiles: /^Worlds\//i,
     saveLocations: ({ arg, resolve, dirs }) => {
         const base = resolve(arg('datapath')) || win.join(dirs.localLow, 'Pugstorm', 'Core Keeper', 'DedicatedServer');
         return [['Worlds', win.join(base, 'worlds')], ['World list', win.join(base, 'worldinfos')], ['Settings', win.join(base, 'ServerConfig.json')], ['Admins', win.join(base, 'admins.json')], ['Bans', win.join(base, 'PlayerBans.json')]];
