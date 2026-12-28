@@ -28,6 +28,12 @@ function normalizeServer(server) {
     return upgraded;
 }
 
+// A server being added restarts after a crash unless told otherwise. Ones already
+// on the list are left as they are.
+function newServer(server) {
+    return { ...server, autoRestart: server.autoRestart ?? true };
+}
+
 // A marker left beside the list after it was found corrupt. Anything saved from
 // then on may be missing servers, even once the file parses again after a restart.
 const incompleteMarker = filePath => `${filePath}.incomplete`;
@@ -69,4 +75,4 @@ function writeServers(filePath, servers) {
     }
 }
 
-module.exports = { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplete };
+module.exports = { normalizeServer, newServer, readServers, writeServers, isIncomplete, clearIncomplete };

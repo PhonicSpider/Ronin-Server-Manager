@@ -240,7 +240,8 @@ function joinSection(panel) {
     return [
         element('h4', 'Friends on your home network'),
         list,
-        element('p', `Friends somewhere else also need these ports forwarded on your router: ${open.join(', ')}.`),
+        element('h4', 'Friends outside your home'),
+        element('p', `You, the host, may need to forward these ports on your own router: ${open.join(', ')}. Your friends do not need to change anything on theirs.`),
         button('How to forward ports', () => window.api.send('open-docs', 'connect')),
     ];
 }

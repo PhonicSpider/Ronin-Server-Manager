@@ -2071,7 +2071,7 @@ window.saveNewServer = async () => {
             id: Date.now().toString(),
             type, category, playerListCommand, logNoisePatterns, name, path, apiPort, apiPass, mcRam, seInstance,
             args, logPath, workingDir,
-            status: 'Offline', logs: '', pid: null,
+            status: 'Offline', logs: '', pid: null, autoRestart: true,
             ...(firewallPorts && { firewallPorts })
         });
     }

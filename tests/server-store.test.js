@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readServers, writeServers, normalizeServer } = require('../server-store');
+const { readServers, writeServers, normalizeServer, newServer } = require('../server-store');
 
 function temporaryFile() {
     return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-store-')), 'servers.json');
@@ -59,4 +59,12 @@ test('a list found corrupt stays unconfirmed after it is saved over', () => {
     store.clearIncomplete(filePath);
     assert.strictEqual(store.isIncomplete(filePath), false);
     fs.rmSync(directory, { recursive: true, force: true });
+});
+
+test('a server that is being added starts with auto-restart on', () => {
+    assert.strictEqual(newServer({ name: 'A' }).autoRestart, true);
+    assert.strictEqual(newServer({ name: 'A', autoRestart: undefined }).autoRestart, true);
+    assert.strictEqual(newServer({ name: 'A', autoRestart: false }).autoRestart, false);
+    // Servers already on the list keep what they had, including nothing.
+    assert.strictEqual(normalizeServer({ name: 'A' }).autoRestart, undefined);
 });

@@ -37,7 +37,7 @@ const { createConfigFileGuard } = require('./config-file-guard');
 const serverProtocols = require('./server-protocols');
 const { createSecretStore } = require('./secret-store');
 const { buildLaunch, isExpectedStopCommand, gameExitCode } = require('./launch-command');
-const { normalizeServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./server-store');
+const { normalizeServer, newServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./server-store');
 const { tailLog, keepLines } = require('./log-tail');
 const { parseConnectionCode, mergeSettings } = require('./connection-code');
 const { createPortalOverview } = require('./portal-overview');
@@ -795,7 +795,7 @@ ipcMain.on('save-servers', (event, updatedList) => {
             upkeep: existing?.upkeep,
             backupPaths: existing?.backupPaths,
             lastMemoryMB: existing?.lastMemoryMB,
-            autoRestart: existing?.autoRestart,
+            autoRestart: existing ? existing.autoRestart : newServer(newSrv).autoRestart,
             installedFolder: existing?.installedFolder,
             pid: existing ? existing.pid : null,
             status: existing ? existing.status : 'Offline',
@@ -2427,7 +2427,7 @@ ipcMain.handle('forge:parse-config', async (event, { gameSlug, installDir }) => 
 
 // Adds an installed server to the list. Shared by the Add screen and quick setup.
 function addManagedServer(game, { gameSlug, serverName, installDir, exePath, args, apiPort, apiPass, logPath, firewallPorts, workingDir }) {
-    const entry = normalizeServer({
+    const entry = normalizeServer(newServer({
         id:                `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name:              serverName,
         type:              gameSlug,
@@ -2443,7 +2443,7 @@ function addManagedServer(game, { gameSlug, serverName, installDir, exePath, arg
         firewallPorts,
         // Only a folder RSM filled itself may later be deleted from Citadel.
         installedFolder:   createdInstallFolders.has(installDir) ? installDir : undefined,
-    });
+    }));
 
     managedServers.push(entry);
     writeServers(DATA_FILE, managedServers);
@@ -2772,13 +2772,13 @@ function DebugCpuRam(message) {
 
 function _apiAddServer(srv) {
     const { id: _id, pid, status, logs, ...safeProps } = srv;
-    const newSrv = {
+    const newSrv = newServer({
         ...safeProps,
         id:     crypto.randomBytes(8).toString('hex'),
         pid:    null,
         status: 'Offline',
         logs:   '',
-    };
+    });
     managedServers.push(newSrv);
     writeServers(DATA_FILE, managedServers);
     publishServerList({ refreshWindow: true });

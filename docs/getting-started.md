@@ -79,7 +79,7 @@ In Launch Settings, the port and password are what RSM uses to send commands, so
 Two doors are usually in the way.
 
 1. **Windows Firewall** on your computer. On the server's screen, click **Apply Rules** (RSM must be running as Administrator).
-2. **Your router**, only for friends outside your home. Sign in to the router (the address and password are often on a sticker on it), find **Port forwarding**, and forward the ports listed on your game's page to your computer's local address. Router menus differ, so your router's manual is the best guide.
+2. **Your router**, only for friends outside your home. Only you, the host, do this. Your friends change nothing on their routers. Sign in to the router (the address and password are often on a sticker on it), find **Port forwarding**, and forward the ports listed on your game's page to your computer's local address. Router menus differ, so your router's manual is the best guide.
 
 Friends on your home network connect to your computer's local address. Friends elsewhere use your public address, which you can find by searching "what is my IP". Share it only with people you trust.
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 1.12.3-beta
+- A newly added server has Auto-restart switched on. Servers you already have are not changed.
+
+### 1.12.2-beta
+- The port forwarding notice says that only you, the host, may need to forward ports. Friends change nothing.
+
 ### Fixes
 - CPU, RAM and connections now include everything a server started, so games launched by a batch file no longer show a few MB.
 - Deleting a server closes its firewall ports, and can delete the files of a server Server Manager downloaded (the world is backed up first).
