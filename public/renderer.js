@@ -923,38 +923,37 @@ window.toggleSidebarMenu = (event, srvId) => {
     DebugLog(`Menu opened for server: ${srvId}`);
 };
 
-window.deleteServer = (id) => {
-    const idToRemove = id || targetId;
+window.deleteServer = async (id) => {
+    const idToRemove = String(id || targetId || '');
+    // The main process knows which folders Server Manager downloaded itself.
+    const server = (await window.api.invoke('get-servers')).find(one => one.id.toString() === idToRemove);
+    if (!server) return;
 
-    if (!idToRemove) {
-        console.error("[RSM-ERROR] No ID found to delete.");
-        return;
-    }
-
-    DebugLog(`Delete server attempt for ID: ${idToRemove}`);
-
-    if (servers.find(server => server.id.toString() === idToRemove.toString())?.status === 'Online') {
+    if (server.status === 'Online') {
         alert('Stop this server before deleting it.');
         return;
     }
 
-    if (confirm("Are you sure you want to delete this server? This cannot be undone.")) {
-        const originalLength = servers.length;
-        servers = servers.filter(server => server.id.toString() !== idToRemove.toString());
-
-        if (servers.length < originalLength) {
-            window.api.send('save-servers', servers);
-
-            if (activeId === idToRemove) {
-                window.showView('home');
-            }
-
-            renderSidebar();
-            DebugLog(`Server with ID ${idToRemove} successfully deleted.`);
-        } else {
-            console.warn("[RSM-WARN] No server found with that ID to delete.");
-        }
-    }
+    const dialog = document.getElementById('remove-dialog');
+    const files = document.getElementById('remove-files');
+    document.getElementById('remove-title').textContent = `Delete "${server.name}"?`;
+    document.getElementById('remove-files-row').hidden = !server.installedFolder;
+    files.checked = false;
+    document.getElementById('remove-note').textContent = '';
+    document.getElementById('remove-confirm').onclick = async () => {
+        const note = document.getElementById('remove-note');
+        const button = document.getElementById('remove-confirm');
+        button.disabled = true;
+        note.textContent = files.checked ? 'Backing up the world, then deleting...' : 'Deleting...';
+        const answer = await window.api.invoke('server:remove', { serverId: server.id, deleteFiles: files.checked });
+        button.disabled = false;
+        if (!answer.success) { note.textContent = answer.error; return; }
+        dialog.close();
+        servers = servers.filter(one => one.id !== server.id);
+        if (activeId === server.id) window.showView('home');
+        renderSidebar();
+    };
+    dialog.showModal();
 };
 
 window.openEditModal = (serverId) => {

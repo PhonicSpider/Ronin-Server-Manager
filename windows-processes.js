@@ -70,16 +70,44 @@ function listRunningServices() {
     );
 }
 
-// Memory + cumulative CPU time for a set of processes in ONE query.
-// Resolves [{ processId, workingSetBytes, cpuTime100ns }] for processes that
-// exist (missing ids are simply absent), or null when the query itself failed.
-function sampleProcesses(processIds) {
+// Each wanted process with everything it started added in: a batch file or
+// launcher uses almost nothing, the game under it does the work. A "child" older
+// than its parent belongs to an earlier process that had the same number.
+function sumProcessTrees(rows, processIds) {
+    const byId = new Map(rows.map(row => [row.processId, row]));
+    const children = new Map();
+    for (const row of rows) {
+        const parent = byId.get(row.parentProcessId);
+        if (!parent || parent === row || row.startedAt < parent.startedAt) continue;
+        if (!children.has(parent.processId)) children.set(parent.processId, []);
+        children.get(parent.processId).push(row);
+    }
+    return processIds.filter(processId => byId.has(processId)).map((processId) => {
+        const tree = [byId.get(processId)];
+        const seen = new Set([processId]);
+        for (let index = 0; index < tree.length; index++) {
+            for (const child of children.get(tree[index].processId) || []) {
+                if (!seen.has(child.processId)) { seen.add(child.processId); tree.push(child); }
+            }
+        }
+        return {
+            processId,
+            workingSetBytes: tree.reduce((total, row) => total + row.workingSetBytes, 0),
+            cpuTime100ns: tree.reduce((total, row) => total + row.cpuTime100ns, 0),
+            processIds: [...seen],
+        };
+    });
+}
+
+// Memory + cumulative CPU time for a set of process trees in ONE query.
+// Missing ids are simply absent; null means the query itself failed.
+async function sampleProcesses(processIds) {
     const validatedIds = [...new Set(processIds.map(parseProcessId).filter(processId => processId !== null))];
-    if (validatedIds.length === 0) return Promise.resolve([]);
-    const filter = validatedIds.map(processId => `ProcessId=${processId}`).join(' OR ');
-    return runJsonArrayQuery(
-        `$found = @(Get-CimInstance -ClassName Win32_Process -Filter '${filter}' -Property ProcessId,WorkingSetSize,KernelModeTime,UserModeTime -ErrorAction SilentlyContinue | ForEach-Object { [PSCustomObject]@{ processId = [int]$_.ProcessId; workingSetBytes = [double]$_.WorkingSetSize; cpuTime100ns = [double]($_.KernelModeTime + $_.UserModeTime) } })\nConvertTo-Json -InputObject $found -Compress`
+    if (validatedIds.length === 0) return [];
+    const rows = await runJsonArrayQuery(
+        `$found = @(Get-CimInstance -ClassName Win32_Process -Property ProcessId,ParentProcessId,WorkingSetSize,KernelModeTime,UserModeTime,CreationDate -ErrorAction SilentlyContinue | ForEach-Object { [PSCustomObject]@{ processId = [int]$_.ProcessId; parentProcessId = [int]$_.ParentProcessId; workingSetBytes = [double]$_.WorkingSetSize; cpuTime100ns = [double]($_.KernelModeTime + $_.UserModeTime); startedAt = if ($_.CreationDate) { [double]$_.CreationDate.ToFileTimeUtc() } else { 0 } } })\nConvertTo-Json -InputObject $found -Compress`
     );
+    return rows && sumProcessTrees(rows, validatedIds);
 }
 
 // One shared timer for every monitored server. watch() registers a pid and
@@ -119,7 +147,7 @@ function createProcessSampler({ intervalMilliseconds = DEFAULT_SAMPLE_INTERVAL_M
                     }
                     watcher.previousCpuTime = sample.cpuTime100ns;
                     watcher.previousSampleAt = sampledAt;
-                    result = { workingSetBytes: sample.workingSetBytes, cpuPercent };
+                    result = { workingSetBytes: sample.workingSetBytes, cpuPercent, processIds: sample.processIds };
                 }
                 for (const callback of [...watcher.callbacks]) {
                     try { callback(result); } catch (callbackError) { console.error('[RSM] process sampler callback failed:', callbackError.message); }
@@ -179,5 +207,6 @@ module.exports = {
     listChildProcesses,
     listRunningServices,
     sampleProcesses,
+    sumProcessTrees,
     createProcessSampler,
 };

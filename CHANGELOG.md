@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixes
+- CPU, RAM and connections now include everything a server started, so games launched by a batch file no longer show a few MB.
+- Deleting a server closes its firewall ports, and can delete the files of a server Server Manager downloaded (the world is backed up first).
+- The "Ready to play" card closes when you shut a server down, and only says it stopped when nobody asked.
+
 ### Updates
 - Servers that Server Manager downloaded are checked for game updates at startup and every 6 hours. One with a newer version is marked in the sidebar and gets an Update game button. Nothing updates by itself.
 - A button in the sidebar appears when there is an update: download it, then restart to install.

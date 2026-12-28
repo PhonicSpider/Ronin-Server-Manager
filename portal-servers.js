@@ -1,6 +1,7 @@
 'use strict';
 
-// Citadel adding and removing servers on this PC. Off unless this PC allows it.
+// Adding and removing servers for Citadel (off unless this PC allows it) and
+// removing them for this window.
 // The portal names a game, a server and answers to the setup form; folders,
 // programs and start lines are always chosen here.
 
@@ -179,7 +180,8 @@ function createPortalServers({
         return action(message);
     }
 
-    return { handle };
+    // `remove` is for this window, which needs no permission from itself.
+    return { handle, remove };
 }
 
 module.exports = { createPortalServers, INSTALL_OFF, REMOVE_OFF };

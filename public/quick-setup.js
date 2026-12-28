@@ -1,6 +1,6 @@
 // The quick setup form: a few questions, then download, set up and start.
 import { ServerTypeRegistry } from './configs/index.js';
-import { validate, watchOutput, serverNameFor, formValues } from './configs/quick-setup.js';
+import { validate, watchOutput, serverNameFor, formValues, cardAfterStop } from './configs/quick-setup.js';
 
 const STEPS = ['download', 'setup', 'firewall', 'start'];
 
@@ -184,10 +184,17 @@ function setState(id, state) {
     if (id === shownId) renderReadyPanel(id);
 }
 
-window.api.receive('status-change', ({ id, status }) => {
+window.api.receive('status-change', ({ id, status, asked }) => {
     const panel = panels[id];
     if (!panel) return;
-    if (status === 'Offline') return setState(id, 'stopped');
+    if (status === 'Offline') {
+        const next = cardAfterStop({ asked });
+        if (next) return setState(id, next);
+        clearTimeout(panel.timer);
+        delete panels[id];
+        if (id === shownId) renderReadyPanel(id);
+        return;
+    }
     if (status !== 'Online') return;
     if (panel.state === 'stopped') {
         panel.output = '';

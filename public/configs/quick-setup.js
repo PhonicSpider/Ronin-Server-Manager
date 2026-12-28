@@ -15,6 +15,12 @@
 //            fresh (RSM just downloaded it), memoryGB }
 
 // What the form shows: existing settings first, then the defaults.
+// What the "Ready to play" card becomes when its server stops: gone if someone
+// asked for the stop, otherwise a report of what the server last said.
+export function cardAfterStop({ asked }) {
+    return asked ? null : 'stopped';
+}
+
 // Adds new server output and looks for the ready line. The whole addition is
 // searched before the text is cut down, as one burst can be far longer than
 // what is kept.

@@ -195,3 +195,13 @@ test('each game that keeps a world says what shows it was backed up', async () =
     assert.ok(has('tmodloader', 'World/RSMWorld.wld') && !has('tmodloader', 'Settings/serverconfig.txt'));
     for (const slug of ['squad', 'counter-strike-2', 'team-fortress-2', 'left-4-dead-2', 'garrys-mod']) assert.ok(!games[slug].worldFiles, slug);
 });
+
+// The desktop app removes servers too; the Citadel switch is not about it.
+test('this computer can always remove a server, files and rules included', async () => {
+    const { service, made, servers, calls, deny } = setup();
+    deny();
+    servers.push(made('Alpha'));
+    const result = await service.remove({ serverId: 'Alpha', deleteFiles: true });
+    assert.strictEqual(result.filesDeleted, true);
+    assert.deepStrictEqual(calls, ['backup Alpha', 'drop Alpha', 'rules Alpha']);
+});

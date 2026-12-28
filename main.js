@@ -388,6 +388,8 @@ function watchServerPerformance(srv, processId, onProcessGone) {
         const cpuPercent = sample.cpuPercent ?? 0; // null on the very first tick (no earlier reading to diff against)
 
         serverStats[srv.id] = { cpu: cpuPercent, ramMB: memoryMB };
+        // The connection count looks at the same processes.
+        if (activeProcesses[srv.id]) activeProcesses[srv.id].treeIds = sample.processIds;
         roninAgent.notifyPerfUpdate(srv.id, cpuPercent, memoryMB);
 
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -434,7 +436,7 @@ function relinkServer(srv, pid, serviceName = null) {
         if (!wasExpected && !restartSrv) noteCrash(srv.id);
         if (mainWindow && !mainWindow.isDestroyed()) {
             const crash = (!wasExpected && !restartSrv) ? { time: new Date().toLocaleTimeString() } : undefined;
-            mainWindow.webContents.send('status-change', { id: srv.id, status: 'Offline', crash });
+            mainWindow.webContents.send('status-change', { id: srv.id, status: 'Offline', crash, asked: wasExpected || Boolean(restartSrv) });
             mainWindow.webContents.send('system-info', `[RSM] ${srv.name} has stopped and is now Offline.`);
         }
         roninAgent.notifyStatusChange(srv.id, 'Offline', null);
@@ -984,13 +986,13 @@ ipcMain.on('start-server', (event, requested) => {
         timers.forEach(clearTimeout);
     }
 
-    function goOffline(crash) {
+    function goOffline(crash, asked = false) {
         isFinished = true;
         stopWatching();
         startingServers.delete(srv.id);
         setStoredStatus(srv.id, 'Offline');
         if (crash) noteCrash(srv.id);
-        event.reply('status-change', { id: srv.id, status: 'Offline', crash });
+        event.reply('status-change', { id: srv.id, status: 'Offline', crash, asked });
         roninAgent.notifyStatusChange(srv.id, 'Offline', null);
     }
 
@@ -1014,7 +1016,7 @@ ipcMain.on('start-server', (event, requested) => {
             event.reply('system-info', `[RSM-ERR] "${srv.name}" exited during startup${exitCode === null ? '' : ` (code ${exitCode})`}. Check its console output and launch settings.`);
         }
         const crashed = failedExit && uptime >= CRASH_MINIMUM_UPTIME_MILLISECONDS;
-        goOffline(crashed ? { time: new Date().toLocaleTimeString() } : undefined);
+        goOffline(crashed ? { time: new Date().toLocaleTimeString() } : undefined, wasExpected || Boolean(restartSrv));
         event.reply('system-info', `[RSM] ${srv.name} is now Offline.`);
 
         if (restartSrv) {
@@ -1829,6 +1831,11 @@ const portalUpkeep = createPortalUpkeep({
     clean:      (serverId, text) => serverHistory.clean(serverId, text),
 });
 
+ipcMain.handle('server:remove', async (event, { serverId, deleteFiles } = {}) => {
+    try { return { success: true, ...(await portalServers.remove({ serverId, deleteFiles })) }; }
+    catch (error) { return { success: false, error: error.message }; }
+});
+
 const portalServers = createPortalServers({
     isAllowed:    async () => (await loadCitadelConfig()).allowServerChanges === true,
     loadGames:    portalGames,
@@ -1859,7 +1866,7 @@ const portalServers = createPortalServers({
         persistServers();
         serverHistory.forget(server.id);
         publishServerList({ refreshWindow: true });
-        tellWindow(`[RSM] Citadel removed "${server.name}".`);
+        tellWindow(`[RSM] "${server.name}" was removed.`);
     },
 });
 
@@ -2645,10 +2652,10 @@ setInterval(() => {
                 if (!nsOut || !mainWindow || mainWindow.isDestroyed()) return;
                 const lines = nsOut.split('\n');
                 for (const [srvId, info] of activeEntries) {
-                    const pid = String(info.statsPid || info.pid);
+                    const pids = new Set((info.treeIds || [info.statsPid || info.pid]).map(String));
                     const count = lines.filter(line => {
                         const parts = line.trim().split(/\s+/);
-                        return parts[3] === 'ESTABLISHED' && parts[4] === pid;
+                        return parts[3] === 'ESTABLISHED' && pids.has(parts[4]);
                     }).length;
                     mainWindow.webContents.send('server-connections-update', { id: srvId, connections: count });
                 }

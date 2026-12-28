@@ -17,6 +17,17 @@
 <!-- ================================================================
       INIT OVERLAY -- Blocks input during startup scan; hidden when ready
      ================================================================ -->
+<dialog id="remove-dialog" aria-labelledby="remove-title">
+    <h3 id="remove-title">Delete this server?</h3>
+    <p>It is taken off the list and its firewall ports are closed.</p>
+    <label id="remove-files-row"><input type="checkbox" id="remove-files"> Also delete the game files (the world is backed up first)</label>
+    <p id="remove-note" class="upkeep-note" aria-live="polite"></p>
+    <div class="upkeep-line">
+        <button class="btn btn-outline" onclick="this.closest('dialog').close()" autofocus>Cancel</button>
+        <button id="remove-confirm" class="btn btn-stop">Delete</button>
+    </div>
+</dialog>
+
 <dialog id="news-dialog" aria-labelledby="news-title">
     <div class="news-main">
         <h3 id="news-title">What's new</h3>
