@@ -17,6 +17,28 @@
 <!-- ================================================================
       INIT OVERLAY -- Blocks input during startup scan; hidden when ready
      ================================================================ -->
+<dialog id="news-dialog" aria-labelledby="news-title">
+    <div class="news-main">
+        <h3 id="news-title">What's new</h3>
+        <p class="news-version" id="news-version"></p>
+        <div class="news-tabs" role="tablist">
+            <button type="button" role="tab" data-news="manager">Server Manager</button>
+            <button type="button" role="tab" data-news="citadel">Citadel</button>
+        </div>
+        <ul id="news-list"></ul>
+        <div class="news-foot">
+            <button type="button" class="news-link" onclick="window.api.send('open-docs', 'changelog')">Full change log</button>
+            <button type="button" class="btn news-done" id="news-done">Got it</button>
+        </div>
+    </div>
+    <aside class="news-ad" id="news-ad">
+        <img class="news-logo" src="news/citadel-logo.png" alt="Ronin Citadel">
+        <p>Start, stop and watch this PC's servers from your phone or any browser. Your admins get their own logins.</p>
+        <img class="news-shot" src="news/citadel-server.png" alt="A server's page in Ronin Citadel">
+        <button type="button" class="btn news-setup" id="news-setup">Set up Citadel</button>
+    </aside>
+</dialog>
+
 <div id="init-overlay">
     <img src="../icon.png" alt="RSM Logo" class="init-overlay-logo">
     <div class="init-spinner"></div>
@@ -66,6 +88,9 @@
         </button>
         <button class="btn btn-settings btn-outline full-width" style="margin-top: 6px;" onclick="window.api.send('open-docs')">
             📖 Help &amp; Docs
+        </button>
+        <button class="btn btn-settings btn-outline full-width" style="margin-top: 6px;" onclick="showWhatsNew({ always: true })">
+            ✨ What's New
         </button>
         <button class="btn btn-settings btn-outline full-width" style="margin-top: 6px;" onclick="window.api.send('window-hide-to-tray')" title="Keep RSM running in the background">
             🗕 Minimize to Tray

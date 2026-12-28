@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### What's new popup
+- After an update, or when there is news, a popup lists what changed in Server Manager and Ronin Citadel. The What's New button opens it any time.
+- Until this PC is connected to Citadel, it also shows what Citadel does.
+- Citadel's news is read from ronincitadel.com.
+
 ### A new server page, and players
 - Status, Start and Shutdown stay at the top. The console sits beside the player list and quick actions, which scroll on their own. Firewall ports, Auto-Restart and Edit Config moved to a Settings tab.
 - Select a player to see what the game reports about them, their inventory where the game has one (Minecraft, 7 Days to Die), and what you can do: kick, ban, make admin and more, depending on the game.

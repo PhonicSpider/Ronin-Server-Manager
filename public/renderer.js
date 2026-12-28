@@ -1383,9 +1383,64 @@ function _hideInitOverlayIfReady() {
     const overlay = document.getElementById('init-overlay');
     if (overlay) {
         overlay.classList.add('fade-out');
-        setTimeout(() => { overlay.style.display = 'none'; }, 450);
+        setTimeout(() => {
+            overlay.style.display = 'none';
+            showWhatsNew();
+        }, 450);
     }
 }
+
+// --- WHAT'S NEW ---
+let _news = null;
+let _newsShown = false;
+
+// Opens by itself once, and only for something not seen; the button always opens it.
+async function showWhatsNew({ always = false } = {}) {
+    if (!always && _newsShown) return;
+    _newsShown = true;
+    _news = await window.api.invoke('news:get');
+    if (!always && !_news.show) return;
+    const dialog = document.getElementById('news-dialog');
+    if (dialog.open) return;
+    document.getElementById('news-version').textContent = `Version ${_news.version}`;
+    document.getElementById('news-ad').hidden = _news.connected;
+    dialog.classList.toggle('no-ad', _news.connected);
+    showNewsTab('manager');
+    dialog.showModal();
+    document.getElementById('news-done').focus();
+}
+window.showWhatsNew = showWhatsNew;
+
+// Citadel's entries come from a website, so they are only ever put in as text.
+function showNewsTab(name) {
+    for (const tab of document.querySelectorAll('#news-dialog [data-news]')) {
+        tab.setAttribute('aria-selected', String(tab.dataset.news === name));
+    }
+    const list = document.getElementById('news-list');
+    list.replaceChildren(..._news[name].map(({ title, text }) => {
+        const row = document.createElement('li');
+        const heading = document.createElement('strong');
+        const detail = document.createElement('span');
+        heading.textContent = title;
+        detail.textContent = text;
+        row.append(heading, detail);
+        return row;
+    }));
+    if (!_news[name].length) list.textContent = 'Could not reach ronincitadel.com.';
+}
+
+(() => {
+    const dialog = document.getElementById('news-dialog');
+    for (const tab of dialog.querySelectorAll('[data-news]')) tab.addEventListener('click', () => showNewsTab(tab.dataset.news));
+    document.getElementById('news-done').addEventListener('click', () => dialog.close());
+    // Closing it any way, Escape included, counts as seen.
+    dialog.addEventListener('close', () => window.api.invoke('news:seen', _news));
+    document.getElementById('news-setup').addEventListener('click', () => {
+        dialog.close();
+        window.showView('settings');
+        window.api.send('open-docs', 'citadel');
+    });
+})();
 
 setTimeout(() => {
     if (_updateCheckDone) return;

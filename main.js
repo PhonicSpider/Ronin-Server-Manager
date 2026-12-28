@@ -29,6 +29,7 @@ const { createPortalServers } = require('./portal-servers');
 const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
 const { createPlayerChannel } = require('./player-channel');
+const { createWhatsNew } = require('./whats-new');
 const { unfilledBlank } = require('./command-limits');
 const { matchServers, parseNetstat, imageNames, commandLineNamesFolder } = require('./server-matcher');
 const { createConfigFileGuard } = require('./config-file-guard');
@@ -1936,6 +1937,8 @@ ipcMain.on('open-docs', (event, page) => {
         eula: 'https://aka.ms/MinecraftEULA',
         java: 'https://adoptium.net/',
         steamtoken: 'https://steamcommunity.com/dev/managegameservers',
+        citadel: 'https://ronincitadel.com/',
+        changelog: 'https://github.com/PhonicSpider/Ronin-Server-Manager/releases',
         kleitoken: 'https://accounts.klei.com/account/game/servers?game=DontStarveTogether',
     };
     shell.openExternal(Object.hasOwn(pages, page) ? pages[page] : docs);
@@ -2873,6 +2876,20 @@ const citadelAction = work => async (event, value) => {
 };
 
 ipcMain.handle('get-citadel-config', async () => citadelView(await loadCitadelConfig()));
+
+// What's new popup. Built when first asked, once the app is ready.
+let _whatsNew = null;
+const whatsNew = () => (_whatsNew ??= createWhatsNew({
+    file: path.join(app.getPath('userData'), 'news-seen.json'),
+    version: app.getVersion(),
+    bundled: () => require('./public/news.json'),
+    connected: async () => citadelComplete(await loadCitadelConfig()),
+}));
+ipcMain.handle('news:get', () => whatsNew().get());
+ipcMain.handle('news:seen', (event, news) => {
+    whatsNew().seen(news);
+    return { success: true };
+});
 
 ipcMain.handle('citadel:connect-code', citadelAction(async code => {
     const parsed = parseConnectionCode(code);
