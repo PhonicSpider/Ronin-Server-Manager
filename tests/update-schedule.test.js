@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('events');
-const { scheduleUpdateChecks, SIX_HOURS } = require('../update-schedule');
+const { scheduleUpdateChecks, installAndReopen, SIX_HOURS } = require('../update-schedule');
 
 const setup = t => {
     t.mock.timers.enable({ apis: ['setInterval'] });
@@ -38,4 +38,11 @@ test('looks again after a download that failed', t => {
     updater.emit('error', new Error('download failed'));
     pass();
     assert.strictEqual(checks(), 1);
+});
+
+// quitAndInstall(isSilent, isForceRunAfter): no setup wizard, and the app comes back.
+test('installs an update without the setup wizard and reopens', () => {
+    const calls = [];
+    installAndReopen({ quitAndInstall: (...args) => calls.push(args) });
+    assert.deepStrictEqual(calls, [[true, true]]);
 });

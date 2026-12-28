@@ -1,9 +1,9 @@
 {
   "updates": [
+    { "id": "quiet-update", "title": "Updates install by themselves", "text": "No more setup wizard. Server Manager closes, updates and reopens." },
     { "id": "game-updates", "title": "Know when a game has an update", "text": "A server with a newer version is marked in the sidebar. You choose when to update." },
     { "id": "players", "title": "See who is on a server", "text": "Select a player to see their details, or to kick or ban them." },
     { "id": "four-games", "title": "Four more games", "text": "Arma Reforger, Icarus, Squad and tModLoader." },
-    { "id": "port-fix", "title": "Fix a mismatched port from Launch Settings", "text": "One button writes your port into the game's settings." },
-    { "id": "server-page", "title": "A new server page", "text": "The console sits beside the player list and quick actions. Ports and Auto-Restart are under Settings." }
+    { "id": "port-fix", "title": "Fix a mismatched port from Launch Settings", "text": "One button writes your port into the game's settings." }
   ]
 }

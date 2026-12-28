@@ -30,7 +30,7 @@ const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
 const { createPlayerChannel } = require('./player-channel');
 const { createWhatsNew } = require('./whats-new');
-const { scheduleUpdateChecks } = require('./update-schedule');
+const { scheduleUpdateChecks, installAndReopen } = require('./update-schedule');
 const { unfilledBlank } = require('./command-limits');
 const { matchServers, parseNetstat, imageNames, commandLineNamesFolder } = require('./server-matcher');
 const { createConfigFileGuard } = require('./config-file-guard');
@@ -2026,7 +2026,7 @@ ipcMain.on('download-update', () => {
 
 ipcMain.on('install-update', () => {
     app.isQuiting = true;
-    autoUpdater.quitAndInstall();
+    installAndReopen(autoUpdater);
 });
 
 // --- OPEN FOLDER IN EXPLORER ---

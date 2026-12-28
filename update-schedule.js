@@ -14,4 +14,10 @@ function scheduleUpdateChecks(updater, every = SIX_HOURS) {
     }, every);
 }
 
-module.exports = { scheduleUpdateChecks, SIX_HOURS };
+// Quiet install (no wizard to click through), then start again. Windows still
+// asks for permission if the app is not already running as administrator.
+function installAndReopen(updater) {
+    updater.quitAndInstall(true, true);
+}
+
+module.exports = { scheduleUpdateChecks, installAndReopen, SIX_HOURS };
