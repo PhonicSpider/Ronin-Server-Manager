@@ -299,6 +299,28 @@ window.showView = (viewName) => {
 //     |____/___|____/|_____||____/_/   \_|_| \_/_/    |____/|_____|_| \_\ \_/  |_____|_| \_\
 //
 
+// Which servers have a newer version of their game, by server id.
+let gameUpdates = {};
+
+function showGameUpdates({ checking, updates }) {
+    gameUpdates = updates;
+    if (checking && !_scanDone) setInitStatus('Checking your games for updates…');
+    renderSidebar();
+    showGameUpdateButton();
+}
+
+function showGameUpdateButton() {
+    document.getElementById('game-update-btn').hidden = !gameUpdates[activeId];
+}
+
+window.api.receive('game-updates', showGameUpdates);
+window.api.invoke('upkeep:game-versions').then(answer => { if (answer.success) showGameUpdates(answer); });
+// The update itself, with its warning and progress, lives on the Upkeep tab.
+document.getElementById('game-update-btn').addEventListener('click', () => {
+    document.getElementById('tab-upkeep').click();
+    document.getElementById('upkeep-update').click();
+});
+
 function renderSidebar() {
     const nav = document.getElementById('server-list');
     const menu = document.getElementById("options-dropdown");
@@ -334,6 +356,7 @@ function renderSidebar() {
                 <span class="status-dot ${server.status === 'Online' ? 'dot-online' : 'dot-offline'}"></span>
                 ${iconHtml}
                 <span class="server-name">${escapeHtml(server.name)}</span>
+                ${gameUpdates[server.id] ? '<span class="update-badge" title="A newer version of this game is available" aria-label="Update available">⬆</span>' : ''}
             </div>
             ${fwBadgeHtml}
             <div class="item-options-gear" data-server-id="${escapeHtml(server.id)}" onclick="toggleSidebarMenu(event, this.dataset.serverId)" style="position:absolute; right:0;">
@@ -413,6 +436,8 @@ function selectServer(id) {
     // Uptime and player polling belong to the selected server only.
     stopStatusDashboard();
     if (srv.status === 'Online') startStatusDashboard(id);
+
+    showGameUpdateButton();
 
     // Show or hide the Edit Config button based on whether this game has config files defined
     const config = ServerTypeRegistry[srv.type];

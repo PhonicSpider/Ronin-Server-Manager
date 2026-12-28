@@ -9,6 +9,9 @@ const path = require('path');
 
 const zipStore = require('./zip-store');
 const { createBackupService, holds } = require('./backup-service');
+const { createGameUpdates } = require('./game-updates');
+const { SIX_HOURS } = require('./update-schedule');
+const { installedRelease } = require('./release-download');
 const { createUpkeep, upkeepSettings } = require('./upkeep-service');
 const { readText } = require('./quick-setup-service');
 const { exportApp, importApp } = require('./app-backup');
@@ -33,7 +36,7 @@ function createUpkeepApp(deps) {
     const {
         app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
         replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall,
-        trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record,
+        trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record, askSteam, fetchJson,
     } = deps;
 
     const settingsFile = path.join(app.getPath('userData'), 'upkeep-settings.json');
@@ -313,7 +316,12 @@ function createUpkeepApp(deps) {
             return { failed };
         },
         restore: ({ id, name }) => upkeep.restore(id, name),
-        update: ({ id }) => upkeep.update(id),
+        update: async ({ id }) => {
+            const result = await upkeep.update(id);
+            gameUpdates.check(); // not awaited: the update itself is done
+            return result;
+        },
+        'game-versions': async () => gameUpdates.state(),
         'save-folder': chooseSaveFolder,
         'backup-folder': chooseBackupFolder,
         'export': exportEverything,
@@ -328,6 +336,17 @@ function createUpkeepApp(deps) {
         });
     }
 
+    const gameUpdates = createGameUpdates({
+        getServers, updatePlan, askSteam,
+        readManifest: (root, appId) => {
+            try { return fs.readFileSync(path.join(root, 'steamapps', `appmanifest_${appId}.acf`), 'utf8'); }
+            catch { return ''; } // Not installed by SteamCMD, so there is no version to compare.
+        },
+        readRelease: installedRelease,
+        latestRelease: async repository => (await fetchJson(`https://api.github.com/repos/${repository}/releases/latest`)).tag_name,
+        onChange: state => replyToWindow().reply('game-updates', state),
+    });
+
     let timer = null;
     return {
         consoleLine,
@@ -337,6 +356,8 @@ function createUpkeepApp(deps) {
             return !allowedStarts.has(id) && (doing === 'being updated' || doing === 'being restored') ? doing : null;
         },
         begin(startedWithWindows) {
+            gameUpdates.check();
+            setInterval(() => gameUpdates.check(), SIX_HOURS);
             timer = setInterval(() => {
                 noteMemory();
                 upkeep.tick().catch(error => console.error('[RSM] upkeep:', error.message));

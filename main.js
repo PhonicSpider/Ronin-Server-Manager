@@ -2190,6 +2190,29 @@ function steamcmdBufferLines (stream, onLine) {
     stream.on('end', () => { if (buf.length) onLine(buf); });
 }
 
+// The version check also runs SteamCMD; installs wait for it, so only one runs at once.
+let steamQuery = Promise.resolve();
+
+// Asks Steam what the latest build of each app is. Never downloads SteamCMD:
+// without it there is nothing RSM installed to compare.
+function steamcmdAppInfo(appIds) {
+    const exePath = path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD', 'steamcmd.exe');
+    if (installBusy) return Promise.reject(new Error('A game is being installed.'));
+    if (!fs.existsSync(exePath)) return Promise.reject(new Error('SteamCMD is not here yet.'));
+    const args = ['+login', 'anonymous', '+app_info_update', '1', ...appIds.flatMap(id => ['+app_info_print', String(id)]), '+quit'];
+    const query = new Promise((resolve, reject) => {
+        const child = spawn(exePath, args, { windowsHide: true, timeout: 180_000 });
+        let output = '';
+        child.stdout.setEncoding('utf8');
+        child.stdout.on('data', chunk => { output += chunk; });
+        child.stderr.resume();
+        child.on('error', reject);
+        child.on('close', () => resolve(output));
+    });
+    steamQuery = query.catch(() => {}); // the caller reports a failure
+    return query;
+}
+
 // validate is left out for updates, because it can replace files the owner changed.
 function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onProgress = () => {}, extraArgs = [], validate = true }) {
     if (!fs.existsSync(exePath)) return Promise.reject(new Error(`steamcmd.exe not found at ${exePath}`));
@@ -2219,7 +2242,7 @@ function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onP
         });
     }
 
-    return attempt().then(({ code, sawSelfUpdate }) => {
+    return steamQuery.then(attempt).then(({ code, sawSelfUpdate }) => {
         if (code === 0) return { code };
         if (code === 7 && sawSelfUpdate) {
             onLog('[steamcmd] Self-update completed (exit 7) -- re-running to perform the install...');
@@ -3029,6 +3052,8 @@ upkeepApp = createUpkeepApp({
     rescan:         () => syncActiveServers(true),
     canStop:        async (pid) => (await _canTerminateProcess(pid)) || _isElevated(),
     trustDirectory: (folder) => configFileGuard.trustDirectory(folder),
+    askSteam:       steamcmdAppInfo,
+    fetchJson,
     updateInstall:  async ({ root, appId, release, onLog }) => {
         // Shares SteamCMD with installs, from the window or Citadel.
         if (installBusy) throw new Error('Another game is being installed or updated. Try again when it has finished.');

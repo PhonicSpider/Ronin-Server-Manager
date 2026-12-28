@@ -1,6 +1,6 @@
 {
   "name": "ronin-server-manager",
-  "version": "1.12.0-beta.2",
+  "version": "1.12.0-beta.3",
   "description": "High-performance dedicated server manager for game servers.",
   "main": "main.js",
   "scripts": {
@@ -69,6 +69,7 @@
       "player-list-parser.js",
       "player-roster.js",
       "whats-new.js",
+      "game-updates.js",
       "update-schedule.js",
       "player-channel.js",
       "vrage-remote-client.js",

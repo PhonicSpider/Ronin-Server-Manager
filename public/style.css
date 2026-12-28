@@ -2460,3 +2460,5 @@ textarea:focus {
 
 .update-notice { margin-bottom: 8px; background: rgba(16, 185, 129, 0.18); border: 1px solid var(--success); }
 .update-notice[hidden] { display: none; }
+.update-badge { flex-shrink: 0; margin-left: 6px; font-size: 13px; color: var(--success) !important; }
+#game-update-btn { margin-bottom: 0; }

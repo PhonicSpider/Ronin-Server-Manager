@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { pickAsset, installRelease } = require('../release-download');
+const { pickAsset, installRelease, installedRelease } = require('../release-download');
 
 const url = 'https://github.com/o/r/releases/download/v1/server.zip';
 const release = (asset) => ({ tag_name: 'v1', assets: [{ name: 'other.zip' }, asset] });
@@ -43,7 +43,9 @@ test('unpacks a download that matches and removes the archive', async () => {
     const tools = fakes(bytes);
     await installRelease({ repository: 'o/r', asset: 'server.zip', installDir: folder, ...tools });
     assert.deepStrictEqual(tools.extracted, [['server files', folder]]);
-    assert.deepStrictEqual(fs.readdirSync(folder), []);
+    // The version is noted, so a newer release can be offered later.
+    assert.deepStrictEqual(fs.readdirSync(folder), ['rsm-release.json']);
+    assert.strictEqual(installedRelease(folder), 'v1');
 });
 
 test('never unpacks a download that does not match, and removes it', async () => {

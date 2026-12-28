@@ -27,6 +27,8 @@ function sha256Of(file) {
     });
 }
 
+const VERSION_FILE = 'rsm-release.json';
+
 // fetchJson, download and extract are the machine access, handed in by main.js.
 async function installRelease({ repository, asset, installDir, fetchJson, download, extract, onLog = () => {} }) {
     const found = pickAsset(await fetchJson(`https://api.github.com/repos/${repository}/releases/latest`), asset, repository);
@@ -40,10 +42,20 @@ async function installRelease({ repository, asset, installDir, fetchJson, downlo
         }
         onLog(`[RSM] Checksum matches. Unpacking.`);
         await extract(archive, installDir);
+        fs.writeFileSync(path.join(installDir, VERSION_FILE), JSON.stringify({ repository, tag: found.tag }), 'utf8');
     } finally {
         fs.rmSync(archive, { force: true });
     }
     return found.tag;
 }
 
-module.exports = { pickAsset, installRelease };
+// The tag installed in a folder, or null for one installed before this was noted.
+function installedRelease(installDir) {
+    try {
+        return JSON.parse(fs.readFileSync(path.join(installDir, VERSION_FILE), 'utf8')).tag || null;
+    } catch {
+        return null;
+    }
+}
+
+module.exports = { pickAsset, installRelease, installedRelease };

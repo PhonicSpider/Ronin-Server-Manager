@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Updates
+- Servers that Server Manager downloaded are checked for game updates at startup and every 6 hours. One with a newer version is marked in the sidebar and gets an Update game button. Nothing updates by itself.
 - A button in the sidebar appears when there is an update: download it, then restart to install.
 - Server Manager now looks for its updates every 6 hours, not only when it starts.
 
