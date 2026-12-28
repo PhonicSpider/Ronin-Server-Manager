@@ -69,6 +69,7 @@
       "player-list-parser.js",
       "player-roster.js",
       "whats-new.js",
+      "update-schedule.js",
       "player-channel.js",
       "vrage-remote-client.js",
       "windows-processes.js",

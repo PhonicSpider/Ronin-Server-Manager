@@ -30,6 +30,7 @@ const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
 const { createPlayerChannel } = require('./player-channel');
 const { createWhatsNew } = require('./whats-new');
+const { scheduleUpdateChecks } = require('./update-schedule');
 const { unfilledBlank } = require('./command-limits');
 const { matchServers, parseNetstat, imageNames, commandLineNamesFolder } = require('./server-matcher');
 const { createConfigFileGuard } = require('./config-file-guard');
@@ -580,6 +581,7 @@ app.whenReady().then(async () => {
         console.error('[RSM] Startup update check failed:', err.message);
         _sendUpdateStatus('error', { message: err.message });
     });
+    scheduleUpdateChecks(autoUpdater);
 
     // Boot the REST API if the user has it enabled
     const apiCfg = await loadApiConfig();

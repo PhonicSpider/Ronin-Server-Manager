@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Updates
+- A button in the sidebar appears when there is an update: download it, then restart to install.
+- Server Manager now looks for its updates every 6 hours, not only when it starts.
+
 ### What's new popup
 - After an update, or when there is news, a popup lists what changed in Server Manager and Ronin Citadel. The What's New button opens it any time.
 - Until this PC is connected to Citadel, it also shows what Citadel does.

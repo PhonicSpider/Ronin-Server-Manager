@@ -1,3 +1,4 @@
+import { updateNotice } from './update-notice.js';
 import { ServerTypeRegistry } from './configs/index.js';
 import { settingsFilePath } from './configs/settings-files.js';
 import { syncRcon } from './configs/rcon-args.js';
@@ -1482,7 +1483,10 @@ async function loadVersionInfo() {
 window.checkForUpdates = async () => {
     const state = document.getElementById('check-updates-btn')?.dataset.state;
     if (state === 'available') { window.api.send('download-update'); return; }
-    if (state === 'downloaded') { window.api.send('install-update'); return; }
+    if (state === 'downloaded') {
+        if (window.confirm('Server Manager will close to install the update, then reopen. Install now?')) window.api.send('install-update');
+        return;
+    }
 
     _renderUpdateStatus('checking');
     const result = await window.api.invoke('check-for-updates');
@@ -1493,7 +1497,16 @@ window.checkForUpdates = async () => {
     // autoUpdater fires checking-for-update/update-available/etc. asynchronously.
 };
 
+function _renderSidebarUpdate(status, extra) {
+    const button = document.getElementById('sidebar-update');
+    const notice = updateNotice(status, extra, !button.hidden);
+    button.hidden = !notice;
+    button.textContent = notice?.label || '';
+    button.disabled = Boolean(notice?.busy);
+}
+
 function _renderUpdateStatus(status, extra = {}) {
+    _renderSidebarUpdate(status, extra);
     const textEl = document.getElementById('update-status-text');
     const btn    = document.getElementById('check-updates-btn');
     if (!textEl || !btn) return;

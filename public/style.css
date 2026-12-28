@@ -2457,3 +2457,6 @@ textarea:focus {
 .news-ad p { margin: 14px 0 18px; font-size: 14px; line-height: 1.55; color: #cfd2d8; }
 .news-shot { width: 100%; border: 1px solid #2a2a2a; border-radius: 8px; }
 .news-setup { margin-top: auto; background: #8b1500; flex-shrink: 0; color: #fff !important; }
+
+.update-notice { margin-bottom: 8px; background: rgba(16, 185, 129, 0.18); border: 1px solid var(--success); }
+.update-notice[hidden] { display: none; }
