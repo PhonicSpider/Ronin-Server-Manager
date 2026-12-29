@@ -4,8 +4,9 @@ import { ServerTypeRegistry } from './index.js';
 import { win } from './server-files.js';
 
 export function settingsFilePath(server, entry) {
-    const workingDir = String(server.workingDir || '').replace(/[\\/]+$/, '');
-    const folder = ServerTypeRegistry[server.type]?.gameFiles?.configPath || '';
+    const { configPath: folder = '', programFolder } = ServerTypeRegistry[server.type]?.gameFiles || {};
+    let workingDir = String(server.workingDir || '').replace(/[\\/]+$/, '');
+    if (programFolder) workingDir = workingDir.replace(new RegExp(`[\\\\/]${programFolder}$`, 'i'), '');
     const base = !folder ? workingDir
         : win.isAbsolute(folder) ? folder.replace(/[\\/]+$/, '')
             : `${workingDir}\\${folder.replace(/\//g, '\\').replace(/^\\+|\\+$/g, '')}`;

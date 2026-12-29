@@ -25,3 +25,11 @@ test('adds the loaded Space Engineers world\'s own settings', async () => {
     }
     assert.strictEqual(settingsFiles(server, { read: nothing }).length, 1);
 });
+
+test('finds Don\'t Starve Together\'s cluster.ini beside the program folder, not inside it', async () => {
+    const { settingsFiles } = await load();
+    for (const workingDir of ['C:\\DST\\bin64', 'C:\\DST\\bin64\\', 'C:\\DST']) {
+        assert.strictEqual(settingsFiles({ type: 'dont-starve-together', workingDir }, { read: nothing })[0].path,
+            'C:\\DST\\saves\\Cluster_1\\cluster.ini', workingDir);
+    }
+});

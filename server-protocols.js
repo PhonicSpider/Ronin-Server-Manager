@@ -559,7 +559,8 @@ async function requestGracefulStop(server, plan, { standardInput = null, pid = n
             for (let index = 0; index < commands.length; index++) {
                 const isFinalCommand = index === commands.length - 1;
                 try {
-                    await sendSourceRconCommand(server, commands[index]);
+                    // A world save, or the first login after a start, can take longer than a status query allows.
+                    await sendSourceRconCommand(server, commands[index], COMMAND_TIMEOUT_MILLISECONDS);
                 } catch (error) {
                     // The final command shuts the server down, which can drop the connection before a reply.
                     if (!isFinalCommand) throw error;

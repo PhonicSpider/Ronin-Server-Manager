@@ -33,8 +33,9 @@ export function changeMods(server, entry, io) {
     if (adding && source.extra) {
         const other = game.sources.find(candidate => candidate.id === source.extra.savedAs);
         const parts = String(entry.modId || '').split(';').map(part => part.trim()).filter(Boolean);
-        if (!parts.length || !parts.every(part => other.parse(part))) throw new Error(`Fill in the ${source.extra.label} too. ${source.extra.hint}`);
-        added.push(...parts.map(part => plain(other.id, part)));
+        const ids = parts.map(part => other.parse(part));
+        if (!ids.length || !ids.every(Boolean)) throw new Error(`Fill in the ${source.extra.label} too. ${source.extra.hint}`);
+        added.push(...ids.map(part => plain(other.id, part)));
     }
     const refusal = adding && game.refuse?.(server, io, wanted);
     if (refusal) throw new Error(refusal);

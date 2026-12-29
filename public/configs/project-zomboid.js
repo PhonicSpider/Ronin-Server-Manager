@@ -6,8 +6,17 @@ import { setLine, readLine } from './config-writers.js';
 
 import { fileMods, modSource, plain, absolute, STEAM } from './mod-stores.js';
 import { argument } from './server-files.js';
-const MOD_ID = modSource({ id: 'modid', label: 'Mod ID only', hint: "The Mod ID written on the mod's Workshop page.", pattern: /^\\?[\w .'&()+-]{1,100}$/ });
-const modLine = (text, key) => (text.match(new RegExp(`^${key}=([^\\r\\n]*)`, 'm'))?.[1] || '').split(';').map(part => part.trim()).filter(Boolean);
+const MOD_ID = modSource({ id: 'modid', label: 'Mod ID only', hint: "The Mod ID written on the mod's Workshop page.", parse: value => value.match(/^\\?([\w .'&()+-]{1,100})$/)?.[1] });
+const modLine = (text, key) => (text.match(new RegExp(`^${key}=([^\\r\\n]*)`, 'm'))?.[1] || '').split(';').map(part => part.trim().replace(/^\\+/, '')).filter(Boolean);
+
+// Where this server keeps its settings, saves and logs.
+function cacheFolder(server, io) {
+    const cache = argument(server.args, 'cachedir') || String(server.args || '').match(/-Dzomboid\.cachedir=(?:"([^"]*)"|(\S+))/i)?.slice(1).find(Boolean);
+    return cache ? absolute(server, cache) : win.join(io.dirs.home, 'Zomboid');
+}
+// Build 42 wants "\ModID" in Mods=, Build 41 the plain ID. The server's log says
+// which it is; a server not yet started is taken to be 42, the current download.
+const isBuild41 = (server, io) => /\bversion=41\./.test(io.read(win.join(cacheFolder(server, io), 'server-console.txt')) || '');
 
 export const projectZomboid = {
     // Backups, updates and the portal's join details.
@@ -169,17 +178,16 @@ export const projectZomboid = {
     // Mods: Workshop items in WorkshopItems=, the mods inside them in Mods=.
     mods: fileMods({
         sources: [
-            modSource({ ...STEAM, extra: { savedAs: 'modid', label: 'Mod ID', hint: "Written at the bottom of the mod's Workshop page. Separate several with ;" } }),
+            modSource({ ...STEAM, extra: { savedAs: 'modid', label: 'Mod ID', hint: "Written at the bottom of the mod's Workshop page. Separate several with ; and add any mod it requires too." } }),
             MOD_ID,
         ],
         file(server, io) {
-            const cache = argument(server.args, 'cachedir') || String(server.args || '').match(/-Dzomboid\.cachedir=(?:"([^"]*)"|(\S+))/i)?.slice(1).find(Boolean);
-            const base = cache ? absolute(server, cache) : win.join(io.dirs.home, 'Zomboid');
-            return win.join(base, 'Server', `${argument(server.args, 'servername') || 'servertest'}.ini`);
+            return win.join(cacheFolder(server, io), 'Server', `${argument(server.args, 'servername') || 'servertest'}.ini`);
         },
         read: text => [...modLine(text, 'WorkshopItems').map(id => plain('steam', id)), ...modLine(text, 'Mods').map(id => plain('modid', id))],
-        write(text, mods) {
-            const line = source => mods.filter(mod => mod.source === source).map(mod => mod.id).join(';');
+        write(text, mods, server, io) {
+            const prefix = isBuild41(server, io) ? '' : '\\';
+            const line = source => mods.filter(mod => mod.source === source).map(mod => (source === 'modid' ? prefix : '') + mod.id).join(';');
             return setLine(setLine(text, 'WorkshopItems', line('steam')), 'Mods', line('modid'));
         },
         missing: 'Start the server once first, so its settings file exists.',

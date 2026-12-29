@@ -29,6 +29,7 @@ const { createPortalServers } = require('./portal-servers');
 const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
 const { createModsService } = require('./mods-service');
+const { installWithRetry } = require('./steamcmd-retry');
 const { createPlayerChannel } = require('./player-channel');
 const { createWhatsNew } = require('./whats-new');
 const { scheduleUpdateChecks, installAndReopen } = require('./update-schedule');
@@ -1319,7 +1320,7 @@ ipcMain.on('stop-server', async (event, srvId) => {
             }
             event.reply('system-info', `[RSM-WARN] "${srvName}" did not exit within ${gracePeriodSeconds}s -- closing it now.`);
         } catch (error) {
-            event.reply('system-info', `[RSM-WARN] Graceful stop request failed (${error.message}) -- falling back to closing the process.`);
+            event.reply('system-info', `[RSM-WARN] Graceful stop request failed (${error.message}) -- closing the server now. The world may not have been saved, so check the last autosave.`);
         }
     }
 
@@ -2232,10 +2233,12 @@ function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onP
         return new Promise((resolve, reject) => {
             const child = spawn(exePath, args, { windowsHide: true });
             let sawSelfUpdate = false;
+            let missingConfig = false;
             let needsOwnedAccount = false;
             const handleLine = line => {
                 onLog(line);
                 if (/No subscription/i.test(line)) needsOwnedAccount = true;
+                if (/Missing configuration/i.test(line)) missingConfig = true;
                 if (/Update complete, launching|Installing update|Extracting package/.test(line)) sawSelfUpdate = true;
                 const progressMatch = line.match(/progress:\s+([\d.]+)\s+\((\d+)\s+\/\s+(\d+)\)/i);
                 if (progressMatch) onProgress({ percent: parseFloat(progressMatch[1]), downloadedBytes: parseInt(progressMatch[2], 10), totalBytes: parseInt(progressMatch[3], 10) });
@@ -2245,22 +2248,12 @@ function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onP
             child.on('error', reject);
             child.on('close', code => {
                 if (code !== 0 && needsOwnedAccount) reject(new Error('Steam will not give this download to an anonymous login. Install it with an account that owns the game (or from the publisher), then add it as an existing server.'));
-                else resolve({ code, sawSelfUpdate });
+                else resolve({ code, sawSelfUpdate, missingConfig });
             });
         });
     }
 
-    return steamQuery.then(attempt).then(({ code, sawSelfUpdate }) => {
-        if (code === 0) return { code };
-        if (code === 7 && sawSelfUpdate) {
-            onLog('[steamcmd] Self-update completed (exit 7) -- re-running to perform the install...');
-            return attempt().then(({ code: code2 }) => {
-                if (code2 === 0) return { code: code2 };
-                throw new Error(`SteamCMD exited ${code2} after self-update retry.`);
-            });
-        }
-        throw new Error(`SteamCMD exited with code ${code}`);
-    });
+    return steamQuery.then(() => installWithRetry(attempt, onLog));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

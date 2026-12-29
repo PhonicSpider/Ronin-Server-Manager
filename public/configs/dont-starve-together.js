@@ -96,6 +96,8 @@ export const dontStarveTogether = {
     },
     gameFiles: {
         configPath: 'saves\\Cluster_1',
+        // The server runs from here, but its settings sit beside it.
+        programFolder: 'bin64',
         configs: [{ label: 'cluster.ini', file: 'cluster.ini' }],
     },
     label: 'SERVER EXECUTABLE (dontstarve_dedicated_server_nullrenderer_x64.exe)',

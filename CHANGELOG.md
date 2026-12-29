@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### 1.12.8-beta
+- Shutting down a server that is slow to answer, such as ARK just after it starts, now saves the world first. Server Manager gave up after 3 seconds and closed it without saving.
+
+### 1.12.7-beta
+- The Settings tab for a Don't Starve Together server now opens its cluster.ini. It looked in the wrong folder.
+
+### 1.12.6-beta
+- Project Zomboid Build 42 mods added in the Mods tab now load. The game downloaded them but did not use them.
+
+### 1.12.5-beta
+- The first game you install on a new PC no longer fails. It worked only on the second try.
+
 ### 1.12.4-beta
 - New Mods tab: paste a mod's ID and Server Manager adds it to the server's settings. For Space Engineers, Project Zomboid, Don't Starve Together, Unturned, Arma Reforger, Garry's Mod, ARK: Survival Ascended and Soulmask. Stop the server first; changed files are backed up.
 

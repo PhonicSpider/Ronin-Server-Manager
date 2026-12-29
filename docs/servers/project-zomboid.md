@@ -83,6 +83,16 @@ These are the usual ports. A second server gets different ones:
 
 Click **Shutdown**. RSM types `quit`, which saves. Java can stay open afterwards, so RSM closes it after 30 seconds. Use **Force Kill** only if the server is frozen: it closes without saving.
 
+## Adding mods
+
+Stop the server, open the **Mods** tab and click **Add mod**.
+
+1. Under **Source**, choose **Steam Workshop**, then paste the number at the end of the mod's Workshop page address.
+2. In **Mod ID**, type the Mod ID written at the bottom of that page. Separate several with `;`.
+3. Click **Add**, then start the server.
+
+Many mods need another mod. Add the one it requires the same way, or the game leaves both out. Friends get the mods automatically when they join.
+
 ## If something goes wrong
 
 ??? question "No player count"

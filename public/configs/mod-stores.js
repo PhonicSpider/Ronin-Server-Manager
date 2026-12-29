@@ -49,7 +49,7 @@ export function fileMods({ sources, file, read, write, missing }) {
         change(server, io, change) {
             const { problem, path, text } = open(server, io);
             if (problem) throw new Error(problem);
-            return { writes: [{ path, content: write(text, change(read(text))) }] };
+            return { writes: [{ path, content: write(text, change(read(text)), server, io) }] };
         },
     };
 }

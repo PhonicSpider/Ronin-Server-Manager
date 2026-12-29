@@ -125,7 +125,10 @@ test("Garry's Mod has one collection, so a new one takes its place", async () =>
 test('Project Zomboid keeps Workshop items and Mod IDs in their two lines', async () => {
     const file = `${DIR}\\Zomboid\\Server\\rsmserver.ini`;
     const args = `-cachedir="${DIR}\\Zomboid" -servername rsmserver`;
-    const game = setup('project-zomboid', { args, files: { [file]: 'PVP=true\r\nMods=\r\nWorkshopItems=\r\n' } });
+    const game = setup('project-zomboid', {
+        args,
+        files: { [file]: 'PVP=true\r\nMods=\r\nWorkshopItems=\r\n', [`${DIR}\\Zomboid\\server-console.txt`]: 'LOG : General> version=41.78.16 demo=false' },
+    });
 
     await assert.rejects(game.change('add', { source: 'steam', id: '2398274461' }), /Mod ID/);
     await game.change('add', { source: 'steam', id: '2398274461', modId: 'Brita; Brita_2' });
@@ -136,6 +139,25 @@ test('Project Zomboid keeps Workshop items and Mod IDs in their two lines', asyn
     assert.match(game.disk.get(file), /^Mods=Brita_2\r$/m);
     for (const bad of ['a\nRCONPassword=x', 'a=b']) {
         await assert.rejects(game.change('add', { source: 'modid', id: bad }), /Mod ID/);
+    }
+});
+
+// Build 42 downloads a mod listed without the backslash, then does not use it.
+test('Project Zomboid Build 42 writes each Mod ID with a backslash, and Build 42 is assumed', async () => {
+    const file = `${DIR}\\Zomboid\\Server\\rsmserver.ini`;
+    const args = `-cachedir="${DIR}\\Zomboid" -servername rsmserver`;
+    for (const log of [null, 'LOG : General> version=42.23.0 bda9fe80f6 demo=false']) {
+        const files = { [file]: 'Mods=\\tsarslib\r\nWorkshopItems=3402491515\r\n' };
+        if (log) files[`${DIR}\\Zomboid\\server-console.txt`] = log;
+        const game = setup('project-zomboid', { args, files });
+
+        await game.change('add', { source: 'steam', id: '3402493701', modId: 'autotsartrailers' });
+        assert.match(game.disk.get(file), /^Mods=\\tsarslib;\\autotsartrailers\r$/m);
+        assert.deepStrictEqual(ids(await game.list()), ['steam:3402491515', 'steam:3402493701', 'modid:tsarslib', 'modid:autotsartrailers']);
+        await assert.rejects(game.change('add', { source: 'modid', id: '\\autotsartrailers' }), /already added/);
+
+        await game.change('remove', { source: 'modid', id: 'tsarslib' });
+        assert.match(game.disk.get(file), /^Mods=\\autotsartrailers\r$/m);
     }
 });
 
