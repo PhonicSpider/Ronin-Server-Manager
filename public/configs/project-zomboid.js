@@ -4,6 +4,11 @@ import { win, line } from './server-files.js';
 // All essential settings are passed as launch arguments.
 import { setLine, readLine } from './config-writers.js';
 
+import { fileMods, modSource, plain, absolute, STEAM } from './mod-stores.js';
+import { argument } from './server-files.js';
+const MOD_ID = modSource({ id: 'modid', label: 'Mod ID only', hint: "The Mod ID written on the mod's Workshop page.", pattern: /^\\?[\w .'&()+-]{1,100}$/ });
+const modLine = (text, key) => (text.match(new RegExp(`^${key}=([^\\r\\n]*)`, 'm'))?.[1] || '').split(';').map(part => part.trim()).filter(Boolean);
+
 export const projectZomboid = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
@@ -161,4 +166,22 @@ export const projectZomboid = {
             'To be admin, join as user admin with the admin password.',
         ],
     },
+    // Mods: Workshop items in WorkshopItems=, the mods inside them in Mods=.
+    mods: fileMods({
+        sources: [
+            modSource({ ...STEAM, extra: { savedAs: 'modid', label: 'Mod ID', hint: "Written at the bottom of the mod's Workshop page. Separate several with ;" } }),
+            MOD_ID,
+        ],
+        file(server, io) {
+            const cache = argument(server.args, 'cachedir') || String(server.args || '').match(/-Dzomboid\.cachedir=(?:"([^"]*)"|(\S+))/i)?.slice(1).find(Boolean);
+            const base = cache ? absolute(server, cache) : win.join(io.dirs.home, 'Zomboid');
+            return win.join(base, 'Server', `${argument(server.args, 'servername') || 'servertest'}.ini`);
+        },
+        read: text => [...modLine(text, 'WorkshopItems').map(id => plain('steam', id)), ...modLine(text, 'Mods').map(id => plain('modid', id))],
+        write(text, mods) {
+            const line = source => mods.filter(mod => mod.source === source).map(mod => mod.id).join(';');
+            return setLine(setLine(text, 'WorkshopItems', line('steam')), 'Mods', line('modid'));
+        },
+        missing: 'Start the server once first, so its settings file exists.',
+    }),
 };

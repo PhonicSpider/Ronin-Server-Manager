@@ -267,6 +267,7 @@
             <button id="tab-console" class="server-tab active" role="tab">Server</button>
             <button id="tab-upkeep" class="server-tab" role="tab">Upkeep</button>
             <button id="tab-settings" class="server-tab" role="tab">Settings</button>
+            <button id="tab-mods" class="server-tab" role="tab" hidden>Mods</button>
         </div>
 
         <div class="server-split">
@@ -339,6 +340,32 @@
                     <label><input type="checkbox" id="upkeep-boot"> Start this server after the PC restarts</label>
                 </div>
                 <p class="upkeep-hint">Servers start one at a time once you are signed in to Windows.</p>
+            </div>
+        </div>
+
+        <div id="mods-panel">
+            <div class="card">
+                <div class="side-head">
+                    <h3>Mods</h3>
+                    <button id="mods-show-add" class="btn btn-outline">Add mod</button>
+                </div>
+                <p class="upkeep-hint">Stop the server before changing mods. Mods are programs that run on this PC, so add only ones you trust.</p>
+                <form id="mods-form" hidden>
+                    <div class="upkeep-line">
+                        <label>Source <select id="mods-source"></select></label>
+                        <label class="mods-grow">ID or address <input type="text" id="mods-id" autocomplete="off" required></label>
+                    </div>
+                    <div class="upkeep-line" id="mods-extra-line">
+                        <label class="mods-grow"><span id="mods-extra-label"></span> <input type="text" id="mods-extra" autocomplete="off"></label>
+                    </div>
+                    <p class="field-help" id="mods-hint"></p>
+                    <div class="upkeep-line">
+                        <button type="submit" class="btn btn-primary">Add</button>
+                        <button type="button" id="mods-cancel" class="btn btn-outline">Cancel</button>
+                    </div>
+                </form>
+                <p id="mods-note" class="upkeep-note" aria-live="polite"></p>
+                <div id="mods-list"></div>
             </div>
         </div>
 
@@ -1162,5 +1189,6 @@
 <script type="module" src="renderer.js"></script>
 <script type="module" src="upkeep-ui.js"></script>
 <script type="module" src="players-ui.js"></script>
+<script type="module" src="mods-ui.js"></script>
 </body>
 </html>

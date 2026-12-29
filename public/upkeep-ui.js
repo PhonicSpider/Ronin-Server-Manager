@@ -111,8 +111,10 @@
     function showTab(tab) {
         byId('manager-ui').classList.toggle('show-upkeep', tab === 'upkeep');
         byId('manager-ui').classList.toggle('show-settings', tab === 'settings');
-        for (const name of ['console', 'upkeep', 'settings']) byId(`tab-${name}`).classList.toggle('active', tab === name);
+        byId('manager-ui').classList.toggle('show-mods', tab === 'mods');
+        for (const name of ['console', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).classList.toggle('active', tab === name);
         if (tab === 'upkeep') refreshServer();
+        if (tab === 'mods') window.modsUi?.shown();
     }
 
     window.upkeepUi = {
@@ -127,7 +129,7 @@
         homeShown: refreshHome,
     };
 
-    for (const name of ['console', 'upkeep', 'settings']) byId(`tab-${name}`).onclick = () => showTab(name);
+    for (const name of ['console', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).onclick = () => showTab(name);
     for (const id of ['upkeep-every', 'upkeep-keep', 'upkeep-restart', 'upkeep-restart-at', 'upkeep-boot']) byId(id).onchange = saveSettings;
 
     byId('upkeep-now').onclick = async () => {

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 1.12.4-beta
+- New Mods tab: paste a mod's ID and Server Manager adds it to the server's settings. For Space Engineers, Project Zomboid, Don't Starve Together, Unturned, Arma Reforger, Garry's Mod, ARK: Survival Ascended and Soulmask. Stop the server first; changed files are backed up.
+
 ### 1.12.3-beta
 - A newly added server has Auto-restart switched on. Servers you already have are not changed.
 

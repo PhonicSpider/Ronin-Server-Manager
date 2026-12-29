@@ -15,6 +15,9 @@ const SCENARIOS = [
     ['{DAA03C6E6099D50F}Missions/24_CombatOps.conf', 'Combat Ops: Arland'],
 ].map(([value, label]) => ({ value, label }));
 
+import { jsonList, absolute, REFORGER } from './mod-stores.js';
+import { argument } from './server-files.js';
+
 export const armaReforger = {
     // Uninstalling from Citadel needs one of these in the backup.
     worldFiles: /^Saved game\/\.save\/game\//i,
@@ -117,4 +120,12 @@ export const armaReforger = {
             logPath: installDir ? `${installDir}\\${PROFILE}\\logs` : '',
         };
     },
+    // Mods: Reforger Workshop IDs in game.mods of the server's config file.
+    mods: jsonList(REFORGER, {
+        at: 'game.mods',
+        file: server => absolute(server, argument(server.args, 'config') || CONFIG),
+        fromEntry: mod => ({ id: mod.modId, name: mod.name || '' }),
+        toEntry: modId => ({ modId }),
+        missing: 'Set the server up first, so its config file exists.',
+    }),
 };

@@ -1,9 +1,9 @@
 {
   "updates": [
+    { "id": "mods-by-id", "title": "Add mods by ID", "text": "A new Mods tab for eight games. Stop the server, paste a mod's ID and it is added to the settings." },
     { "id": "clean-delete", "title": "Deleting a server cleans up", "text": "Its firewall ports close, and you can delete downloaded game files too. The world is backed up first." },
     { "id": "quiet-update", "title": "Updates install by themselves", "text": "No more setup wizard. Server Manager closes, updates and reopens." },
     { "id": "game-updates", "title": "Know when a game has an update", "text": "A server with a newer version is marked in the sidebar. You choose when to update." },
-    { "id": "players", "title": "See who is on a server", "text": "Select a player to see their details, or to kick or ban them." },
-    { "id": "four-games", "title": "Four more games", "text": "Arma Reforger, Icarus, Squad and tModLoader." }
+    { "id": "players", "title": "See who is on a server", "text": "Select a player to see their details, or to kick or ban them." }
   ]
 }

@@ -16,6 +16,37 @@ const SE_CONFIG = `<?xml version="1.0"?>
 </MyConfigDedicated>
 `;
 
+import { fileMods, plain, STEAM, MODIO } from './mod-stores.js';
+const DEDICATED = 'SpaceEngineers-Dedicated.cfg';
+const loadedWorld = (config) => {
+    const folder = tag(config, 'LoadWorld').replace(/[\\/]Sandbox\.sbc$/i, '');
+    return win.isAbsolute(folder) ? win.join(folder, 'Sandbox_config.sbc') : '';
+};
+
+// Mods belong to the world, as <ModItem> entries in its Sandbox_config.sbc.
+const MOD_LIST = /<Mods\s*\/>|<Mods>[\s\S]*?<\/Mods>/;
+const worldMods = fileMods({
+    sources: [STEAM, MODIO],
+    file: (server, io) => loadedWorld(io.read(win.join(server.workingDir, DEDICATED)) || ''),
+    missing: 'Start the server once first, so its world exists. Mods belong to the world.',
+    read: text => (text.match(MOD_LIST)?.[0].match(/<ModItem\b[^>]*?(?:\/>|>[\s\S]*?<\/ModItem>)/g) || []).map(block => ({
+        ...plain(tag(block, 'PublishedServiceName') === 'mod.io' ? 'modio' : 'steam', tag(block, 'PublishedFileId'), block.match(/FriendlyName="([^"]*)"/)?.[1] || ''),
+        block,
+    })),
+    write(text, mods) {
+        const eol = text.includes('\r\n') ? '\r\n' : '\n';
+        const item = mod => mod.block || [
+            '<ModItem>', `      <Name>${mod.id}.sbm</Name>`, `      <PublishedFileId>${mod.id}</PublishedFileId>`,
+            `      <PublishedServiceName>${mod.source === 'modio' ? 'mod.io' : 'Steam'}</PublishedServiceName>`, '    </ModItem>',
+        ].join(eol);
+        const list = mods.length ? ['<Mods>', ...mods.map(mod => `    ${item(mod)}`), '  </Mods>'].join(eol) : '<Mods />';
+        if (MOD_LIST.test(text)) return text.replace(MOD_LIST, () => list);
+        const end = '</MyObjectBuilder_WorldConfiguration>';
+        if (!text.includes(end)) throw new Error('The world settings file is not in the expected form.');
+        return text.replace(end, () => `  ${list}${eol}${end}`);
+    },
+});
+
 export const spaceEngineers = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
@@ -83,8 +114,8 @@ export const spaceEngineers = {
         ],
         // A world that already exists takes its settings from its own folder.
         more: ({ listed, read }) => {
-            const loaded = tag(read(listed[0].path), 'LoadWorld').replace(/[\\/]Sandbox\.sbc$/i, '');
-            return win.isAbsolute(loaded) ? [{ label: 'World settings', path: win.join(loaded, 'Sandbox_config.sbc') }] : [];
+            const world = loadedWorld(read(listed[0].path));
+            return world ? [{ label: 'World settings', path: world }] : [];
         },
     },
     label: 'SERVER EXECUTABLE (SpaceEngineersDedicated.exe)',
@@ -226,5 +257,13 @@ export const spaceEngineers = {
             // The server writes a new dated log into its data folder on every start.
             logPath: installDir || '',
         };
+    },
+    mods: {
+        ...worldMods,
+        refuse(server, io, entry) {
+            const config = io.read(win.join(server.workingDir, DEDICATED)) || '';
+            return entry.source === 'steam' && tag(config, 'NetworkType').toLowerCase() === 'eos'
+                ? 'This is a crossplay server, which only takes mod.io mods.' : '';
+        },
     },
 };

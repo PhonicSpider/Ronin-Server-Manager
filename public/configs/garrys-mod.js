@@ -6,6 +6,12 @@ import { sourceQuickSetup, sourceConnection, sourcePortSettings } from './source
 
 import { SOURCE_COMMANDS } from './source-commands.js';
 
+import { startOne, modSource, STEAM } from './mod-stores.js';
+const COLLECTION = modSource({
+    ...STEAM, label: 'Steam Workshop collection',
+    hint: 'Paste the address or number of one public or unlisted collection.',
+});
+
 export const garrysMod = {
     // Backups, updates and the portal's join details.
     saveLocations: ({ rootWith }) => {
@@ -107,4 +113,6 @@ export const garrysMod = {
             logPath: installDir ? `${installDir}\\garrysmod\\console.log` : '',
         };
     },
+    // Mods: one public or unlisted Workshop collection.
+    mods: startOne(COLLECTION, { flag: '+host_workshop_collection' }),
 };

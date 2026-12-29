@@ -28,6 +28,7 @@ const { createServerHistory } = require('./server-history');
 const { createPortalServers } = require('./portal-servers');
 const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
+const { createModsService } = require('./mods-service');
 const { createPlayerChannel } = require('./player-channel');
 const { createWhatsNew } = require('./whats-new');
 const { scheduleUpdateChecks, installAndReopen } = require('./update-schedule');
@@ -3044,6 +3045,32 @@ const playerAnswer = async (work) => {
 };
 ipcMain.handle('players:list', (event, { serverId } = {}) => playerAnswer(() => playerRoster.list(serverId)));
 ipcMain.handle('players:detail', (event, { serverId, playerId } = {}) => playerAnswer(() => playerRoster.detail(serverId, playerId)));
+// The Mods tab. What to change is in public/configs/mods.js.
+const modsService = createModsService({
+    findServer: id => managedServers.find(server => String(server.id) === String(id)),
+    isRunning:  server => Boolean(activeProcesses[server.id]) || (server.status || 'Offline') !== 'Offline',
+    // Only a file that is not there reads as empty: anything else must not be written over.
+    readFile:   (filePath) => {
+        if (!fs.existsSync(filePath)) return null;
+        const read = readConfigFileSafely(filePath);
+        if (!read.success) throw new Error(read.error);
+        return read.content;
+    },
+    writeFile:  (filePath, content, server) => {
+        try {
+            // No change is made without its backup.
+            if (fs.existsSync(filePath)) backupSettingsFile(configFileGuard.authorizeConfigFile(filePath), settingsBackupFolder(), server.type, server.name);
+        } catch (error) {
+            return { success: false, error: `no backup could be made (${error.message})` };
+        }
+        return writeConfigFileSafely({ filePath, content });
+    },
+    saveArgs:   (server, args) => { server.args = args; persistServers(); publishServerList({ refreshWindow: true }); },
+    dirs:       () => knownFolders(app),
+});
+ipcMain.handle('mods:list', (event, request) => modsService.list(request));
+ipcMain.handle('mods:change', (event, request) => modsService.change(request));
+
 ipcMain.handle('players:action', (event, { serverId, playerId, actionId, inputs } = {}) => playerAnswer(() => playerRoster.act(serverId, playerId, actionId, inputs)));
 
 upkeepApp = createUpkeepApp({

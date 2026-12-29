@@ -1,6 +1,8 @@
 import { arkList } from './player-parsers.js';
 import { arkQuickSetup, arkSaveLocations, arkConnection, arkPortSettings } from './ark-quick-setup.js';
 
+import { startList, CURSEFORGE } from './mod-stores.js';
+
 export const arkSurvivalAscended = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
@@ -130,4 +132,6 @@ export const arkSurvivalAscended = {
             logPath: installDir ? `${installDir}\\ShooterGame\\Saved\\Logs\\ShooterGame.log` : '',
         };
     },
+    // Mods: CurseForge IDs, -mods=1,2 on the start line.
+    mods: startList(CURSEFORGE, { flag: 'mods' }),
 };

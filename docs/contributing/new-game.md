@@ -6,7 +6,7 @@ Follow these seven steps for every new game, in order. The sections after them e
 
 ### 1. Research
 
-Find out who **made and who publishes** the game (its store page or official site). Read the game's **official** server and install documentation, and any rules it sets for using its name and artwork. Note, with the source of each: how the server is downloaded, its licence, whether a login or account is needed, ports, settings files and their keys, where saves live, how it saves and stops, its commands, and whether it can list players, act on them or show inventories. Community guides fill gaps, and are marked as such.
+Find out who **made and who publishes** the game (its store page or official site). Read the game's **official** server and install documentation, and any rules it sets for using its name and artwork. Note, with the source of each: how the server is downloaded, its licence, whether a login or account is needed, ports, settings files and their keys, where saves live, how it saves and stops, its commands, where its mods come from and how the server is told which to load, and whether it can list players, act on them or show inventories. Community guides fill gaps, and are marked as such.
 
 ### 2. Go or no-go
 
@@ -55,6 +55,7 @@ Test on a real server, through Server Manager:
 | Player list | With someone in the game |
 | Player actions | Kick, ban and the others, on that player |
 | Inventory | Matches what the player is carrying |
+| Mods | A mod added in the Mods tab is loaded by the server |
 | Joining | From the game, with the join password |
 
 If nobody is available for a check, carry on and mark it `Untested`. It stays `Untested` until it has been done. A game is **Supported** once install, start, stop and backup work on a real server.
@@ -368,6 +369,36 @@ players: {
 ```
 
 `{name}` and `{id}` come from the player. `<message>` or another word in angle brackets is typed by the user. Add the reader's test to `tests/player-parsers.test.js` with a reply copied from a real server.
+
+### Step 8--Say Where Mods Come From {: .rsm-header }
+
+If the server loads mods by ID, add a `mods` block to the game's config. That gives the game a **Mods** tab, and nothing else needs changing. Build it from `public/configs/mod-stores.js`:
+
+| The server reads its mods from | Use |
+| :--- | :--- |
+| A switch on the start line, such as `-mods=1,2` | `startList(CURSEFORGE, { flag: 'mods' })` |
+| One value on the start line, such as a collection | `startOne(STEAM, { flag: '+host_workshop_collection' })` |
+| A list inside a JSON file | `jsonList(REFORGER, { file, at: 'game.mods' })` |
+| Any other settings file | `fileMods({ sources, file, read, write })` |
+
+`STEAM`, `MODIO`, `CURSEFORGE` and `REFORGER` are ready made. For another source, name it and say what a valid ID looks like:
+
+```js
+import { modSource, startList } from './mod-stores.js';
+
+const THUNDERSTORE = modSource({
+    id: 'thunderstore',
+    label: 'Thunderstore',                 // Shown in the Source list
+    hint: 'Use the package name.',         // Shown under the box
+    pattern: /^[\w-]{3,80}$/,              // Anything else is refused
+});
+
+export const yourGame = {
+    mods: startList(THUNDERSTORE, { flag: 'mods' }),
+};
+```
+
+`file(server, io)` answers the settings file's full path, or nothing when it cannot be known yet. `read(text)` answers `[{ source, id, name }]` and `write(text, mods)` answers the whole new file, keeping everything it did not change. A pattern must refuse anything that could change the file or start line around it. Look at `space-engineers.js` and `project-zomboid.js` for worked examples, and add tests to `tests/mods.test.js`.
 
 ---
 

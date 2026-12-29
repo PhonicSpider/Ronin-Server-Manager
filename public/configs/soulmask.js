@@ -1,6 +1,8 @@
 import { soulmaskList } from './player-parsers.js';
 import { win } from './server-files.js';
 // Soulmask uses only launch arguments -- no pre-existing config file.
+import { startList, STEAM } from './mod-stores.js';
+
 export const soulmask = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
@@ -134,4 +136,6 @@ export const soulmask = {
             logPath: installDir ? `${installDir}\\WS\\Saved\\Logs\\WS.log` : '',
         };
     },
+    // Mods: Workshop IDs, -mod="1,2" on the start line.
+    mods: startList(STEAM, { flag: 'mod', quote: '"' }),
 };

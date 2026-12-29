@@ -19,6 +19,8 @@ function set(content, key, value) {
     return `${content}${gap}${key} ${value}${eol}`;
 }
 
+import { jsonList, STEAM } from './mod-stores.js';
+
 export const unturned = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
@@ -97,4 +99,14 @@ export const unturned = {
     parseForRsm(_files, { installDir }) {
         return { args: '', apiPort: '', apiPass: '', logPath: installDir ? `${installDir}\\Logs\\Server_${ID}.log` : '' };
     },
+    // Mods: Workshop IDs in the server's WorkshopDownloadConfig.json.
+    mods: jsonList(STEAM, {
+        at: 'File_IDs',
+        toEntry: Number,
+        fromEntry: id => ({ id }),
+        file: server => {
+            const id = String(server.args || '').match(/\+(?:InternetServer|LanServer)\/([^\s"/\\]+)/i)?.[1];
+            return id && win.join(server.workingDir, 'Servers', id, 'WorkshopDownloadConfig.json');
+        },
+    }),
 };

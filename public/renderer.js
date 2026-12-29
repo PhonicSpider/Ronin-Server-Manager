@@ -400,6 +400,7 @@ function selectServer(id) {
     showView('manager');
     window.upkeepUi?.serverSelected(id);
     window.playersUi?.serverSelected(id);
+    window.modsUi?.serverSelected(id);
     const typeLabel = srv.type ? ` [${srv.type}]` : "";
     document.getElementById('active-name').innerText = srv.name + typeLabel;
 

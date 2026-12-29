@@ -9,6 +9,63 @@ const SHARD = 'saves\\Cluster_1\\Master\\server.ini';
 const TOKEN = 'saves\\Cluster_1\\cluster_token.txt';
 const startArgs = (installDir) => `-persistent_storage_root "${installDir}" -conf_dir saves -cluster Cluster_1 -shard Master`;
 
+import { absolute, plain, STEAM } from './mod-stores.js';
+import { argument } from './server-files.js';
+const SETUP_LINE = id => new RegExp(`^[ \\t]*ServerModSetup\\(\\s*"${id}"\\s*\\)[^\\n]*(\\n|$)`, 'm');
+
+// Takes `["workshop-ID"] = { ... },` out, minding braces inside quoted text.
+function removeOverride(text, id) {
+    const start = text.search(new RegExp(`\\[\\s*"workshop-${id}"\\s*\\]\\s*=\\s*\\{`));
+    if (start < 0) return text;
+    let depth = 0;
+    let quote = '';
+    for (let at = text.indexOf('{', start); at < text.length; at++) {
+        const char = text[at];
+        if (quote) {
+            if (char === '\\') at++;
+            else if (char === quote) quote = '';
+        } else if (char === '"' || char === "'") quote = char;
+        else if (char === '{') depth++;
+        else if (char === '}' && --depth === 0) {
+            const before = text.slice(0, start).replace(/[ \t]+$/, '');
+            return before + text.slice(at + 1).replace(/^[ \t]*,?[ \t]*\r?\n?/, '');
+        }
+    }
+    throw new Error('modoverrides.lua is not in the expected form.');
+}
+
+function addOverride(text, id) {
+    const entry = `["workshop-${id}"] = { enabled = true },`;
+    if (!text.trim()) return `return {\n  ${entry}\n}\n`;
+    if (text.includes(`"workshop-${id}"`)) return text;
+    if (!/return\s*\{/.test(text)) throw new Error('modoverrides.lua is not in the expected form.');
+    return text.replace(/return\s*\{/, opening => `${opening}\n  ${entry}`);
+}
+
+function dstPaths(server, io) {
+    const root = server.workingDir.replace(/[\\/]bin(64)?[\\/]?$/i, '');
+    const storage = argument(server.args, 'persistent_storage_root') || win.join(io.dirs.documents, 'Klei');
+    const cluster = win.join(absolute(server, storage), argument(server.args, 'conf_dir') || 'DoNotStarveTogether', argument(server.args, 'cluster') || 'Cluster_1');
+    const shards = ['Master', ...(io.read(win.join(cluster, 'Caves', 'server.ini')) === null ? [] : ['Caves'])];
+    return { setup: win.join(root, 'mods', 'dedicated_server_mods_setup.lua'), overrides: shards.map(shard => win.join(cluster, shard, 'modoverrides.lua')) };
+}
+const dstMods = text => [...text.matchAll(/^[ \t]*ServerModSetup\(\s*"(\d+)"\s*\)/gm)].map(found => plain('steam', found[1]));
+const listDstMods = (server, io) => ({ mods: dstMods(io.read(dstPaths(server, io).setup) || '') });
+
+function changeDstMods(server, io, change, entry) {
+    const paths = dstPaths(server, io);
+    const setup = io.read(paths.setup) || '';
+    change(dstMods(setup));
+    const adding = entry.action === 'add';
+    const gap = !setup || setup.endsWith('\n') ? '' : '\n';
+    return {
+        writes: [
+            { path: paths.setup, content: adding ? `${setup}${gap}ServerModSetup("${entry.id}")\n` : setup.replace(SETUP_LINE(entry.id), '') },
+            ...paths.overrides.map(path => ({ path, content: (adding ? addOverride : removeOverride)(io.read(path) || '', entry.id) })),
+        ],
+    };
+}
+
 export const dontStarveTogether = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
@@ -138,4 +195,6 @@ export const dontStarveTogether = {
     parseForRsm(_files, { installDir }) {
         return { args: installDir ? startArgs(installDir) : '', apiPort: '', apiPass: '', logPath: '' };
     },
+    // Mods: one file downloads a mod, another turns it on in each shard.
+    mods: { sources: [STEAM], list: listDstMods, change: changeDstMods },
 };
