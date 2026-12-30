@@ -16,6 +16,9 @@ const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const { parseProcessId, escapePowerShellLiteral, runPowerShellScript } = require('./powershell-safety');
 const { createNetworkSpeed } = require('./network-speed');
+const { establishedConnections, registryText } = require('./windows-native');
+const { createHealthChecks } = require('./health-checks');
+const healthChecks = createHealthChecks();
 const networkSpeed = createNetworkSpeed();
 const os = require('os');
 const { autoUpdater } = require('electron-updater');
@@ -182,6 +185,8 @@ const portalOverview = createPortalOverview({
 
 roninAgent.init({
     getOverview:        () => portalOverview.read(),
+    health:             { isAllowed: async () => (await loadCitadelConfig()).allowHealthReport === true, report: () => healthChecks.report() },
+    getAnnounceFacts:   () => announceFacts(),
     startBackup:        id => {
         if (!upkeepApp) throw new Error('Server Manager is still starting.');
         upkeepApp.api.startBackup(id, tellWindow);
@@ -638,7 +643,6 @@ app.on('window-all-closed', () => {
 app.on('will-quit', () => {
     console.log('[RSM] will-quit -- stopping API server and shutting down');
     upkeepApp?.end();
-    networkSpeed.stop();
     apiServer.stop();
     roninAgent.stop();
 });
@@ -2663,22 +2667,19 @@ setInterval(() => {
 
         mainWindow.webContents.send('network-stats-update', networkSpeed.latest());
 
-        // Parse netstat once and emit per-server TCP connection counts
+        // Read the connections once and count each server's
         const activeEntries = Object.entries(activeProcesses);
         if (activeEntries.length > 0) {
-            execFile('netstat.exe', ['-ano'], { windowsHide: true, maxBuffer: 20 * 1024 * 1024 }, (nsErr, nsOut) => {
-                if (nsErr) { console.warn('[RSM] netstat failed:', nsErr.message); return; }
-                if (!nsOut || !mainWindow || mainWindow.isDestroyed()) return;
-                const lines = nsOut.split('\n');
+            try {
+                const owners = establishedConnections();
                 for (const [srvId, info] of activeEntries) {
-                    const pids = new Set((info.treeIds || [info.statsPid || info.pid]).map(String));
-                    const count = lines.filter(line => {
-                        const parts = line.trim().split(/\s+/);
-                        return parts[3] === 'ESTABLISHED' && pids.has(parts[4]);
-                    }).length;
+                    const pids = new Set((info.treeIds || [info.statsPid || info.pid]).map(Number));
+                    const count = owners.filter(owner => pids.has(owner)).length;
                     mainWindow.webContents.send('server-connections-update', { id: srvId, connections: count });
                 }
-            });
+            } catch (error) {
+                console.warn('[RSM] connection count failed:', error.message);
+            }
         }
     }
 }, 2000);
@@ -2876,6 +2877,26 @@ function _apiGetForgeConfig() {
 
 const CITADEL_CONFIG_FILE = path.join(app.getPath('userData'), 'citadel-agent.json');
 
+const CITADEL_PERMISSIONS = new Set(['allowSettingsEdit', 'allowServerChanges', 'allowUpkeepChanges', 'allowHealthReport']);
+
+// The last read switches, for the announce message, which cannot wait for the file.
+let citadelSwitches = {};
+function rememberCitadelSwitches(config) {
+    citadelSwitches = Object.fromEntries([...CITADEL_PERMISSIONS].map(permission => [permission, config[permission] === true]));
+}
+
+// The Windows version Citadel's staff need when something goes wrong.
+function announceFacts() {
+    const facts = { switches: citadelSwitches };
+    try {
+        const key = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
+        facts.windows = { build: Number(registryText(key, 'CurrentBuildNumber')), release: registryText(key, 'DisplayVersion') };
+    } catch (error) {
+        console.warn('[RSM] Windows version could not be read:', error.message);
+    }
+    return facts;
+}
+
 async function loadCitadelConfig() {
     if (fs.existsSync(CITADEL_CONFIG_FILE)) {
         try {
@@ -2887,6 +2908,7 @@ async function loadCitadelConfig() {
             if (cfg.agentToken && shouldRewrite) {
                 try { await saveCitadelConfig(cfg); } catch (error) { console.warn('[RSM] Could not encrypt citadel-agent.json:', error.message); }
             }
+            rememberCitadelSwitches(cfg);
             return cfg;
         } catch (error) {
             console.error('[RSM] Failed to load citadel-agent.json:', error);
@@ -2896,6 +2918,7 @@ async function loadCitadelConfig() {
 }
 
 async function saveCitadelConfig(config) {
+    rememberCitadelSwitches(config);
     console.log('[RSM] saveCitadelConfig -- saving:', { enabled: config.enabled, portalUrl: config.portalUrl });
     await enqueueConfigWrite(async () => {
         fs.writeFileSync(CITADEL_CONFIG_FILE, JSON.stringify({ ...config, agentToken: await secretStore.protect(config.agentToken) }, null, 2));
@@ -2936,6 +2959,7 @@ const whatsNew = () => (_whatsNew ??= createWhatsNew({
     bundled: () => require('./public/news.json'),
     connected: async () => citadelComplete(await loadCitadelConfig()),
 }));
+ipcMain.handle('health:get', () => ({ success: true, report: healthChecks.report() }));
 ipcMain.handle('news:get', () => whatsNew().get());
 ipcMain.handle('news:seen', (event, news) => {
     whatsNew().seen(news);
@@ -2963,11 +2987,11 @@ ipcMain.handle('citadel:set-enabled', citadelAction(async enabled => {
 }));
 
 // What Citadel may do on this PC. Only this window can turn these on.
-const CITADEL_PERMISSIONS = new Set(['allowSettingsEdit', 'allowServerChanges', 'allowUpkeepChanges']);
 ipcMain.handle('citadel:set-allow', citadelAction(async ({ permission, allowed } = {}) => {
     if (!CITADEL_PERMISSIONS.has(permission)) return { success: false, error: 'Unknown setting.' };
     const config = { ...await loadCitadelConfig(), [permission]: allowed === true };
     await saveCitadelConfig(config);
+    roninAgent.announce();
     return { success: true, config: citadelView(config) };
 }));
 

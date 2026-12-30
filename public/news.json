@@ -1,9 +1,9 @@
 {
   "updates": [
+    { "id": "health-citadel-11213", "title": "Health on Citadel", "text": "You can let Citadel show this PC's health checks. It is off until you turn it on." },
+    { "id": "health-11212", "title": "Check this PC", "text": "Machine Overview can now check disk space, memory, sleep settings, the firewall and more." },
+    { "id": "native-11211", "title": "Friendlier to security software", "text": "Network speed and connection counts are now read by Server Manager itself, with no background programs." },
     { "id": "smoother-11210", "title": "Smoother window", "text": "No more pause every 2 seconds, and the network graph no longer reads zero on some PCs." },
-    { "id": "ark-loading-1129", "title": "ARK warns while loading", "text": "Shutting down ARK Ascended before it has loaded now asks first, because it cannot save yet." },
-    { "id": "fixes-1128", "title": "Fixes", "text": "Project Zomboid mods load, a new PC's first install works, Don't Starve settings open, and ARK saves at shutdown." },
-    { "id": "mods-by-id", "title": "Add mods by ID", "text": "A new Mods tab for eight games. Stop the server, paste a mod's ID and it is added to the settings." },
-    { "id": "clean-delete", "title": "Deleting a server cleans up", "text": "Its firewall ports close, and you can delete downloaded game files too. The world is backed up first." }
+    { "id": "ark-loading-1129", "title": "ARK warns while loading", "text": "Shutting down ARK Ascended before it has loaded now asks first, because it cannot save yet." }
   ]
 }

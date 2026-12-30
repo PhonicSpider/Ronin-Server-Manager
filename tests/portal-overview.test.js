@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createPortalOverview, parseByteTotals, parseDrives } = require('../portal-overview');
+const { createPortalOverview } = require('../portal-overview');
 const { mask } = require('../secret-mask');
 
 const MB = 1024 * 1024;
@@ -87,12 +87,6 @@ test('a reading that fails leaves the rest of the answer', async () => {
     assert.deepStrictEqual(data.activity, []);
 });
 
-test('reads the byte totals Windows prints, whatever its language', () => {
-    const output = '\r\nSchnittstellenstatistik\r\n\r\n   Empfangen   Gesendet\r\n\r\nBytes                    1261740471      3514083632\r\nUnicastpakete  7  2\r\n';
-    assert.deepStrictEqual(parseByteTotals(output), { rx: 1261740471, tx: 3514083632 });
-    assert.throws(() => parseByteTotals('nothing here'));
-});
-
 test('reports drives, time online, failed backups and the backup schedule', async () => {
     let driveReads = 0;
     const overview = setup({
@@ -112,12 +106,6 @@ test('reports drives, time online, failed backups and the backup schedule', asyn
     assert.ok(!data.servers[0].backupFailed.includes('hunter22'));
     assert.strictEqual(data.servers[1].backupFailed, null);
     assert.deepStrictEqual(data.backups, { next: { id: 'a', at: '2026-12-27T10:00:00.000Z' }, totalBytes: 42, drive: 'D:' });
-});
-
-test('reads the drive list Windows gives', () => {
-    const json = JSON.stringify([{ DeviceID: 'C:', VolumeName: 'Windows', FreeSpace: 5, Size: 10 }, { DeviceID: 'E:', VolumeName: null, FreeSpace: null, Size: null }]);
-    assert.deepStrictEqual(parseDrives(json), [{ name: 'C:', label: 'Windows', freeBytes: 5, totalBytes: 10 }]);
-    assert.deepStrictEqual(parseDrives('{"DeviceID":"D:","VolumeName":"","FreeSpace":1,"Size":2}'), [{ name: 'D:', label: '', freeBytes: 1, totalBytes: 2 }]);
 });
 
 test('lists each server\'s quick actions and whether it restarts after a crash', async () => {

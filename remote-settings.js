@@ -62,7 +62,7 @@ function createRemoteSettings({ isAllowed, findServer, listFiles, authorize, bac
     }
 
     async function handle(type, { serverId, index, content, version }) {
-        if (!await isAllowed()) throw new Error(OFF_MESSAGE);
+        if (!await isAllowed()) throw Object.assign(new Error(OFF_MESSAGE), { reason: 'switch_off' });
         const server = findServer(serverId);
         if (!server) throw new Error('Server not found');
         const files = await filesOf(server);

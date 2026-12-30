@@ -159,6 +159,15 @@
             <p id="upkeep-home-note" class="upkeep-note" aria-live="polite"></p>
         </div>
 
+        <div class="card">
+            <div class="upkeep-row">
+                <span class="stat-label">PC HEALTH</span>
+                <button id="health-check" class="btn btn-outline">Check this PC</button>
+            </div>
+            <div id="health-list"></div>
+            <p id="health-note" class="upkeep-note" aria-live="polite">Looks at disk space, memory, sleep, firewall and more. It changes nothing.</p>
+        </div>
+
         <!-- System-wide network throughput graph -->
         <div class="card network-graph-card">
             <div class="network-graph-header">
@@ -661,6 +670,10 @@
             <label style="display:flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 12px;">
                 <input type="checkbox" id="citadel-allow-upkeep" onchange="setCitadelAllow('allowUpkeepChanges', this.checked, 'restore, update and change schedules')">
                 Allow restore, updates and schedules from Citadel
+            </label>
+            <label style="display:flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 12px;">
+                <input type="checkbox" id="citadel-allow-health" onchange="setCitadelAllow('allowHealthReport', this.checked, 'see this PC\'s health')">
+                Show this PC's health checks on Citadel
             </label>
 
             <label class="tiny-label" for="citadel-code-input" style="display:block;">CONNECTION CODE</label>
@@ -1190,5 +1203,6 @@
 <script type="module" src="upkeep-ui.js"></script>
 <script type="module" src="players-ui.js"></script>
 <script type="module" src="mods-ui.js"></script>
+<script type="module" src="health-ui.js"></script>
 </body>
 </html>

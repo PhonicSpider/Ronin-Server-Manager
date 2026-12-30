@@ -67,3 +67,9 @@ test('friendly names are dropped when they no longer describe the machine', () =
     assert.strictEqual(mergeSettings(STORED, { ...STORED, agentToken: '' }).machineName, 'Box');
     assert.strictEqual(mergeSettings(STORED, { ...STORED, machSlug: 'other' }).machineName, '');
 });
+
+test('a different machine starts with the health report switched off', () => {
+    const stored = { portalUrl: 'https://a.example', citadelApiUrl: 'https://a.example', orgSlug: 'o', machSlug: 'm', agentToken: 't', allowHealthReport: true };
+    assert.strictEqual(mergeSettings(stored, { ...stored, machSlug: 'other' }).allowHealthReport, undefined);
+    assert.strictEqual(mergeSettings(stored, stored).allowHealthReport, true);
+});

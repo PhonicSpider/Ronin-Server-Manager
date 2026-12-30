@@ -55,7 +55,7 @@ function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, up
 
     async function handle(type, message) {
         if (!Object.hasOwn(actions, type)) throw new Error('Unknown request.');
-        if (type !== 'upkeep-get' && !await isAllowed()) throw new Error(OFF_MESSAGE);
+        if (type !== 'upkeep-get' && !await isAllowed()) throw Object.assign(new Error(OFF_MESSAGE), { reason: 'switch_off' });
         const server = findServer(message.serverId);
         if (!server) throw new Error('Server not found');
         try { return await actions[type](server, message); }

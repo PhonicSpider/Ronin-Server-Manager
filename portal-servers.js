@@ -176,7 +176,7 @@ function createPortalServers({
     async function handle(type, message) {
         const action = type === 'server-remove' ? remove : installs[type];
         if (!action) throw new Error('Unknown request.');
-        if (!await isAllowed()) throw new Error(type === 'server-remove' ? REMOVE_OFF : INSTALL_OFF);
+        if (!await isAllowed()) throw Object.assign(new Error(type === 'server-remove' ? REMOVE_OFF : INSTALL_OFF), { reason: 'switch_off' });
         return action(message);
     }
 

@@ -64,8 +64,13 @@ These are off until you tick them in **App Settings** under **Ronin Citadel Port
 | **Allow settings editing from Citadel** | View and change a server's settings files. Passwords are hidden, and a backup is made before every save |
 | **Allow adding and removing servers from Citadel** | Install a new server, and remove a stopped one |
 | **Allow restore, updates and schedules from Citadel** | Change backup and restart times, restore a backup to a stopped server, and update a game |
+| **Show this PC's health checks on Citadel** | See the results of the PC health card: each check's result and one sentence about it. Needs 1.12.13 or newer |
 
 Removing a server keeps its files. Choosing to uninstall it as well deletes the folder, and only if Server Manager downloaded it after this version, no other server uses it, and its world could be backed up first. Mods and other extra files in that folder are not in the backup.
+
+## PC health
+
+The home screen has a **PC health** card. Press **Check this PC** and it looks at disk space, memory, updates waiting for a restart, sleep settings, Windows Firewall, unexpected shutdowns and how long your Windows gets security updates. It only reads, changes nothing and needs no administrator rights. A check it cannot read says **Not checked**, never **OK**. Needs 1.12.12 or newer.
 
 ## Who can do what
 

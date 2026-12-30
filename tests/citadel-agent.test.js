@@ -263,3 +263,45 @@ test('reads when a running program really started', async () => {
     assert.ok(Math.abs(started - (Date.now() - process.uptime() * 1000)) < 5000, String(started));
     assert.strictEqual(await processStartTime('nonsense'), null);
 });
+
+test('health-get, the two announce facts and a short code on each refusal', async () => {
+    let allowed = false;
+    const report = { version: 1, checkedAt: '2026-12-30T00:00:00.000Z', checks: [{ id: 'memory', state: 'ok', summary: 'fine' }] };
+    agent.init({
+        getManagedServers: () => servers, getServerListState: () => 'ok', getActiveProcesses: () => running, getServerStats: () => ({}),
+        getMainWindow: () => null, ipcMain: { emit: () => {} }, getAppVersion: () => 'test',
+        health: { isAllowed: async () => allowed, report: () => report },
+        getAnnounceFacts: () => ({ windows: { build: 26300, release: '26H2' }, switches: { allowHealthReport: allowed } }),
+        remoteSettings: { handle: async () => { throw Object.assign(new Error('Off.'), { reason: 'switch_off' }); } },
+    });
+    let socket;
+    let first;
+    const socketServer = await gateway((ws) => { socket = ws; first = nextMessage(ws, m => m.type === 'announce'); });
+    connect(socketServer);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const announced = (await first).message;
+    assert.deepStrictEqual(announced.windows, { build: 26300, release: '26H2' });
+    assert.deepStrictEqual(announced.switches, { allowHealthReport: false });
+
+    const ask = async (message) => {
+        const reply = nextMessage(socket, m => m.type === 'response' && m.msgId === message.msgId);
+        socket.send(JSON.stringify(message));
+        return (await reply).message;
+    };
+    const off = await ask({ type: 'health-get', msgId: 'h1' });
+    assert.strictEqual(off.success, false);
+    assert.strictEqual(off.code, 'switch_off');
+    assert.match(off.error, /turned off/);
+    assert.strictEqual(off.data, null);
+
+    allowed = true;
+    const on = await ask({ type: 'health-get', msgId: 'h2' });
+    assert.deepStrictEqual(on.data, report);
+    assert.strictEqual(on.code, undefined);
+
+    assert.strictEqual((await ask({ type: 'stop', msgId: 'c1', serverId: 'nope' })).code, 'not_found');
+    assert.strictEqual((await ask({ type: 'command', msgId: 'c2', serverId: 'a', command: 'say hi' })).code, 'server_not_running');
+    assert.strictEqual((await ask({ type: 'config-list', msgId: 'c3', serverId: 'a' })).code, 'switch_off');
+    assert.strictEqual((await ask({ type: 'system', msgId: 'c4', system: { op: 'nonsense' } })).code, 'failed');
+    close(socketServer);
+});

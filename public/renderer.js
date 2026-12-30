@@ -2601,6 +2601,8 @@ function _showCitadelConfig(config) {
     if (allowServers) allowServers.checked = config.allowServerChanges === true;
     const allowUpkeep = document.getElementById('citadel-allow-upkeep');
     if (allowUpkeep) allowUpkeep.checked = config.allowUpkeepChanges === true;
+    const allowHealth = document.getElementById('citadel-allow-health');
+    if (allowHealth) allowHealth.checked = config.allowHealthReport === true;
     _applyCitadelStatus(_citadelStatus.status, _citadelStatus.reason);
 }
 

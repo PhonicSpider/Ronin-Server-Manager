@@ -18,6 +18,8 @@ let _getOverview = null;
 let _remoteSettings = null;
 let _getHistory = null;
 let _portalServers = null;
+let _health          = null;
+let _getAnnounceFacts = () => ({});
 let _portalUpkeep = null;
 let _players = null;
 let _startBackup = null;
@@ -68,6 +70,13 @@ const PERMANENT_CLOSE_CODES = {
 };
 const REPLACED_CLOSE_CODE = 4000;
 // Short names for the settings screen.
+const HEALTH_OFF_MESSAGE = 'PC health for Citadel is turned off on this computer. Turn it on in Server Manager, in the Ronin Citadel Portal settings.';
+const REFUSAL_CODES = {
+    'Server not found': 'not_found',
+    'Server is not running': 'server_not_running',
+    'Server is not running yet': 'server_not_running',
+    'Server is already Offline': 'server_not_running',
+};
 const CLOSE_REASONS = { 4000: 'replaced', 4001: 'refused', 4004: 'unknown-machine' };
 const SERVER_LIST_ERROR_MESSAGE = 'Ronin Server Manager could not read its server list on this machine.';
 
@@ -85,6 +94,8 @@ function init(deps) {
     _getHistory         = deps.getHistory || null;
     _portalServers      = deps.portalServers || null;
     _portalUpkeep       = deps.portalUpkeep || null;
+    _health             = deps.health || null;
+    _getAnnounceFacts   = deps.getAnnounceFacts || (() => ({}));
     _players            = deps.players || null;
     _startBackup        = deps.startBackup || null;
     _killServer         = deps.killServer || null;
@@ -223,7 +234,7 @@ function _secretsFor(serverId) {
 // 'unconfirmed' states keep every record there.
 function announce() {
     const listState = _getServerListState();
-    const message = { type: 'announce', version: _getAppVersion() };
+    const message = { type: 'announce', version: _getAppVersion(), ..._getAnnounceFacts() };
     if (listState === 'error') {
         // Fixed text: the local reason names file paths, which stay on this machine.
         message.listError = SERVER_LIST_ERROR_MESSAGE;
@@ -364,9 +375,12 @@ function _handleMessage(msg) {
     const { type, msgId, serverId } = msg;
     console.log(`[Citadel] Received command: ${type}${serverId ? ' server=' + serverId : ''}`);
 
-    const respond = (data, error) => {
-        _send({ type: 'response', msgId, success: !error, data, error: error || undefined });
+    // Citadel shows staff the code only, never the text, which can name things on this PC.
+    const respond = (data, error, reason) => {
+        const code = error ? reason || REFUSAL_CODES[error] || 'failed' : undefined;
+        _send({ type: 'response', msgId, success: !error, data, error: error || undefined, code });
     };
+    const answer = work => work.then(data => respond(data), error => respond(null, error.message, error.reason));
 
     const event = _makeReplyEvent();
 
@@ -492,7 +506,7 @@ function _handleMessage(msg) {
         case 'install-status':
         case 'server-remove': {
             if (!_portalServers) { respond(null, 'Adding and removing servers is not available'); break; }
-            _portalServers.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
+            answer(_portalServers.handle(type, msg));
             break;
         }
 
@@ -501,7 +515,7 @@ function _handleMessage(msg) {
         case 'upkeep-restore':
         case 'upkeep-update': {
             if (!_portalUpkeep) { respond(null, 'Upkeep is not available'); break; }
-            _portalUpkeep.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
+            answer(_portalUpkeep.handle(type, msg));
             break;
         }
 
@@ -509,7 +523,16 @@ function _handleMessage(msg) {
         case 'player-detail':
         case 'player-action': {
             if (!_players) { respond(null, 'The player list is not available'); break; }
-            _players.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
+            answer(_players.handle(type, msg));
+            break;
+        }
+
+        case 'health-get': {
+            if (!_health) { respond(null, 'PC health is not available', 'unavailable'); break; }
+            answer(_health.isAllowed().then(allowed => {
+                if (!allowed) throw Object.assign(new Error(HEALTH_OFF_MESSAGE), { reason: 'switch_off' });
+                return _health.report();
+            }));
             break;
         }
 
@@ -517,7 +540,7 @@ function _handleMessage(msg) {
         case 'config-read':
         case 'config-save': {
             if (!_remoteSettings) { respond(null, 'Settings editing is not available'); break; }
-            _remoteSettings.handle(type, msg).then(data => respond(data), error => respond(null, error.message));
+            answer(_remoteSettings.handle(type, msg));
             break;
         }
 

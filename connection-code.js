@@ -69,6 +69,7 @@ function mergeSettings(stored, typed) {
         delete merged.allowSettingsEdit;
         delete merged.allowServerChanges;
         delete merged.allowUpkeepChanges;
+        delete merged.allowHealthReport;
     }
     return merged;
 }

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### 1.12.13-beta
+- Citadel can show this PC's health checks. It is off until you turn it on in the Ronin Citadel Portal settings.
+- Server Manager tells Citadel the Windows version and which of its switches are on, so problems are easier to track down.
+
+### 1.12.12-beta
+- Machine Overview has a PC health card: disk space, memory, waiting restarts, sleep settings, firewall, unexpected shutdowns and Windows support. It only reads, needs no administrator rights and changes nothing.
+
+### 1.12.11-beta
+- Server Manager reads the network speed and each server's connections itself. It no longer runs PowerShell or netstat in the background for them, which security software can object to.
+- The network speed Citadel shows for this PC no longer counts the same traffic several times.
+- The drive list sent to Citadel is read the same way.
+
 ### 1.12.10-beta
 - Server Manager no longer pauses for half a second every 2 seconds while reading the network speed.
 - The network graph shows real speeds. It read zero when the adapter had a space in its name, such as "Ethernet 2".

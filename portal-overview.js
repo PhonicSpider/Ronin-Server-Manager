@@ -4,7 +4,7 @@
 // measured as Ronin Vitals measures them: processor time between two readings,
 // memory in use, and the network adapters' byte counters.
 
-const { execFile } = require('child_process');
+const { adapterBytes, fixedDrives } = require('./windows-native');
 
 const SAMPLE_MILLISECONDS = 3000;
 const FIRST_SAMPLE_MILLISECONDS = 500;
@@ -34,47 +34,15 @@ const MAX_WORLD = 80;
 const MAX_PORTS = 8;
 const PROBLEM = /RSM-WARN|RSM-ERR|\bERROR\b/;
 
-// `netstat -e` prints total bytes received and sent as its first pair of numbers.
-function parseByteTotals(output) {
-    const pair = String(output).match(/^\D*?[ \t](\d+)[ \t]+(\d+)[ \t]*\r?$/m);
-    if (!pair) throw new Error('No byte totals in netstat output.');
-    return { rx: Number(pair[1]), tx: Number(pair[2]) };
-}
-
-const readWindowsBytes = () => new Promise((resolve, reject) => {
-    execFile('netstat.exe', ['-e'], { windowsHide: true, timeout: 5000 }, (error, output) => {
-        try {
-            if (error) throw error;
-            resolve(parseByteTotals(output));
-        } catch (problem) { reject(problem); }
-    });
-});
-
-// Fixed drives from the JSON PowerShell prints (one drive comes as an object).
-function parseDrives(output) {
-    return [JSON.parse(output || '[]')].flat()
-        .filter(drive => drive?.Size > 0)
-        .slice(0, MAX_DRIVES)
-        .map(drive => ({ name: String(drive.DeviceID), label: String(drive.VolumeName || ''), freeBytes: Number(drive.FreeSpace), totalBytes: Number(drive.Size) }));
-}
-
-const readWindowsDrives = () => new Promise((resolve, reject) => {
-    // DriveType 3 is a fixed drive, the same ones Vitals lists.
-    const query = 'Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | Select-Object DeviceID,VolumeName,FreeSpace,Size | ConvertTo-Json -Compress';
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { windowsHide: true, timeout: 10_000 }, (error, output) => {
-        try {
-            if (error) throw error;
-            resolve(parseDrives(output.trim()));
-        } catch (problem) { reject(problem); }
-    });
-});
+// The fixed drives, the same ones Vitals lists.
+const readFixedDrives = async () => fixedDrives().slice(0, MAX_DRIVES);
 
 function createPortalOverview(deps) {
     const {
-        os = require('os'), readBytes = readWindowsBytes, now = Date.now,
+        os = require('os'), readBytes = adapterBytes, now = Date.now,
         pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
         getServers, getStats, countPlayers, getBackups, readActivity, secretsFor, mask,
-        readDrives = readWindowsDrives, getStartedAt, getSchedule, getQuickActions, getDetails,
+        readDrives = readFixedDrives, getStartedAt, getSchedule, getQuickActions, getDetails,
     } = deps;
 
     let previous = null;
@@ -236,4 +204,4 @@ function createPortalOverview(deps) {
     return { read, stop };
 }
 
-module.exports = { createPortalOverview, parseByteTotals, parseDrives, portalAction };
+module.exports = { createPortalOverview, portalAction };
