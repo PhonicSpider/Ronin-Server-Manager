@@ -1,6 +1,6 @@
 {
   "name": "ronin-server-manager",
-  "version": "1.12.9-beta",
+  "version": "1.12.10-beta",
   "description": "High-performance dedicated server manager for game servers.",
   "main": "main.js",
   "scripts": {
@@ -18,7 +18,6 @@
     "electron-updater": "^6.8.11",
     "rcon-client": "^4.2.5",
     "selfsigned": "^2.4.1",
-    "systeminformation": "^5.33.19",
     "ws": "^8.22.1"
   },
   "devDependencies": {
@@ -72,6 +71,7 @@
       "mods-service.js",
       "steamcmd-retry.js",
       "server-loading.js",
+      "network-speed.js",
       "game-updates.js",
       "update-schedule.js",
       "player-channel.js",

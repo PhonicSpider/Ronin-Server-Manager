@@ -15,7 +15,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const { parseProcessId, escapePowerShellLiteral, runPowerShellScript } = require('./powershell-safety');
-const si = require('systeminformation');
+const { createNetworkSpeed } = require('./network-speed');
+const networkSpeed = createNetworkSpeed();
 const os = require('os');
 const { autoUpdater } = require('electron-updater');
 const apiServer  = require('./api-server');
@@ -637,6 +638,7 @@ app.on('window-all-closed', () => {
 app.on('will-quit', () => {
     console.log('[RSM] will-quit -- stopping API server and shutting down');
     upkeepApp?.end();
+    networkSpeed.stop();
     apiServer.stop();
     roninAgent.stop();
 });
@@ -2659,21 +2661,7 @@ setInterval(() => {
         });
         DebugCpuRam(`Server Totals: CPU ${cpuTotal}% | RAM ${serverRamMB} MB (${ramTotal}%)`);
 
-        si.networkStats().then(netStats => {
-            if (!netStats || !netStats.length) return;
-            // Sum all non-loopback interfaces for total machine throughput
-            let rxSec = 0, txSec = 0;
-            for (const iface of netStats) {
-                if (iface.iface && iface.iface.toLowerCase().includes('loopback')) continue;
-                rxSec += iface.rx_sec || 0;
-                txSec += iface.tx_sec || 0;
-            }
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('network-stats-update', { rxSec, txSec });
-            }
-        }).catch((err) => {
-            console.warn('[RSM] network-stats -- si.networkStats() failed:', err.message);
-        });
+        mainWindow.webContents.send('network-stats-update', networkSpeed.latest());
 
         // Parse netstat once and emit per-server TCP connection counts
         const activeEntries = Object.entries(activeProcesses);

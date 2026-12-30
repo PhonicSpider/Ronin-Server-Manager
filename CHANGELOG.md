@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 1.12.10-beta
+- Server Manager no longer pauses for half a second every 2 seconds while reading the network speed.
+- The network graph shows real speeds. It read zero when the adapter had a space in its name, such as "Ethernet 2".
+
 ### 1.12.9-beta
 - Shutting down ARK: Survival Ascended while it is still loading now asks first, because it cannot save yet.
 - ARK: Survival Ascended no longer shows Ready to play before it has finished loading.
