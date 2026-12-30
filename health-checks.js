@@ -35,6 +35,17 @@ const WINDOWS_RELEASES = [
     [26300, 'Windows 11 26H2', '2028-10-10', '2029-10-09'],
 ];
 const NEWEST_BUILD = Math.max(...WINDOWS_RELEASES.map(([build]) => build));
+// Server releases share build numbers with desktop ones but not dates. Last day
+// of updates, from Microsoft's Windows Server release information page
+// (learn.microsoft.com/windows/release-health/windows-server-release-info), read 2026-12-30.
+const SERVER_RELEASES = [
+    [14393, 'Windows Server 2016', '2027-01-12'],
+    [17763, 'Windows Server 2019', '2029-01-09'],
+    [20348, 'Windows Server 2022', '2031-10-14'],
+    [26100, 'Windows Server 2025', '2034-11-14'],
+];
+// Other server products (Azure Stack HCI and the like) follow other dates.
+const SERVER_EDITIONS = /^Server(Standard|Datacenter|Essentials|Web|Solution|Turbine)/i;
 
 const ok = summary => ({ state: 'ok', summary });
 const warn = summary => ({ state: 'warn', summary });
@@ -105,17 +116,26 @@ function windowsSupport(read, today) {
     const build = Number(read.registryText(WINDOWS_KEY, 'CurrentBuildNumber'));
     const edition = read.registryText(WINDOWS_KEY, 'EditionID') || '';
     if (!build || !edition) return unknown('The Windows version could not be read.');
-    if (/^Server|EnterpriseSN?$/i.test(edition)) return unknown('Server and long-term editions of Windows have their own support dates.');
+    if (/^Server/i.test(edition)) {
+        const server = SERVER_EDITIONS.test(edition) && SERVER_RELEASES.find(([number]) => number === build);
+        if (!server) return unknown('This Windows Server version is not on the support list.');
+        // Only 2016 has extended updates for sale.
+        return supportUntil(server[1], server[2], today, build === 14393);
+    }
+    if (/EnterpriseSN?$/i.test(edition)) return unknown('Long-term editions of Windows have their own support dates.');
     const release = WINDOWS_RELEASES.find(([number]) => number === build);
     if (!release) {
         return build > NEWEST_BUILD ? ok('This is a newer Windows than the support list.') : problem('This version of Windows no longer gets security updates.');
     }
     const [, name, home, business] = release;
-    const until = /Enterprise|Education/i.test(edition) ? business : home;
+    return supportUntil(name, /Enterprise|Education/i.test(edition) ? business : home, today, build < 22000);
+}
+
+function supportUntil(name, until, today, extendedSold) {
     const daysLeft = (Date.parse(until) - today) / DAY;
     const month = new Date(until).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     if (daysLeft < 0) {
-        const extended = build < 22000 ? ' Extended Security Updates, if bought, still apply.' : '';
+        const extended = extendedSold ? ' Extended Security Updates, if bought, still apply.' : '';
         return problem(`${name} stopped getting security updates in ${month}.${extended}`);
     }
     return daysLeft <= SUPPORT_WARNING_DAYS ? warn(`${name} stops getting security updates in ${month}.`) : ok(`${name} gets security updates until ${month}.`);

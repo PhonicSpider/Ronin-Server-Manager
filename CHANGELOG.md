@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 1.12.14-beta
+- The Windows support health check now gives an answer on Windows Server 2016, 2019, 2022 and 2025.
+
 ### 1.12.13-beta
 - Citadel can show this PC's health checks. It is off until you turn it on in the Ronin Citadel Portal settings.
 - Server Manager tells Citadel the Windows version and which of its switches are on, so problems are easier to track down.

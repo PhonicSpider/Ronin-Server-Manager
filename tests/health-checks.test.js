@@ -87,16 +87,30 @@ test('unexpected shutdowns count power cuts and crashes, not a held power button
     assert.strictEqual(shutdowns(...Array(5).fill(event({ BugcheckCode: 0, PowerButtonTimestamp: 0 }))), 'problem');
 });
 
-test('Windows support follows the edition, and never guesses a server date', () => {
+test('Windows support follows the edition, and never guesses a long-term date', () => {
     const windows = (build, edition, today) => check('windows-support', { registryText: (key, name) => ({ CurrentBuildNumber: build, EditionID: edition })[name] }, today);
     assert.strictEqual(windows('26100', 'Professional').state, 'problem');
     assert.strictEqual(windows('26100', 'Enterprise').state, 'ok');
     assert.strictEqual(windows('26200', 'Professional', '2027-07-01').state, 'warn');
-    assert.strictEqual(windows('26100', 'ServerStandard').state, 'unknown');
     assert.strictEqual(windows('19044', 'EnterpriseS').state, 'unknown');
     assert.strictEqual(windows('26300', 'Professional').state, 'ok');
     assert.strictEqual(windows('19041', 'Core').state, 'problem');
     assert.match(windows('19045', 'Professional').summary, /Extended Security Updates/);
+});
+
+test('Windows Server is judged by the server dates, not the desktop ones', () => {
+    const windows = (build, edition, today) => check('windows-support', { registryText: (key, name) => ({ CurrentBuildNumber: build, EditionID: edition })[name] }, today);
+    // 26100 is also Windows 11 24H2, whose Home and Pro updates ended in 2026.
+    assert.deepStrictEqual(windows('26100', 'ServerStandard', '2026-12-30'), { id: 'windows-support', state: 'ok', summary: 'Windows Server 2025 gets security updates until November 2034.' });
+    assert.strictEqual(windows('20348', 'ServerDatacenter', '2026-12-30').summary, 'Windows Server 2022 gets security updates until October 2031.');
+    assert.strictEqual(windows('17763', 'ServerStandardEval', '2026-12-30').summary, 'Windows Server 2019 gets security updates until January 2029.');
+    assert.strictEqual(windows('14393', 'ServerDatacenter', '2026-12-30').state, 'warn');
+    const ended = windows('14393', 'ServerStandard', '2027-02-01');
+    assert.strictEqual(ended.state, 'problem');
+    assert.match(ended.summary, /January 2027\. Extended Security Updates/);
+    // A release or edition with no confirmed date is not guessed.
+    assert.strictEqual(windows('25398', 'ServerDatacenter', '2026-12-30').state, 'unknown');
+    assert.strictEqual(windows('20348', 'ServerAzureStackHCI', '2026-12-30').state, 'unknown');
 });
 
 test('on this PC every check answers without starting any program', { skip: process.platform !== 'win32' }, () => {
@@ -109,9 +123,7 @@ test('on this PC every check answers without starting any program', { skip: proc
     }
     try {
         const report = createHealthChecks().report();
-        // Server editions (the build machine is one) are unknown on purpose.
-        const unread = report.checks.filter(entry => entry.state === 'unknown' && !entry.summary.startsWith('Server and long-term'));
-        assert.deepStrictEqual(unread, []);
+        assert.deepStrictEqual(report.checks.filter(entry => entry.state === 'unknown'), []);
         assert.deepStrictEqual(started, []);
     } finally {
         Object.assign(childProcess, originals);
