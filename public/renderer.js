@@ -1090,10 +1090,11 @@ window.startServer = () => {
     }
 };
 
-window.stopServer = () => {
+window.stopServer = async () => {
     const srv = servers.find(server => server.id === activeId);
 
     if (srv) {
+        if (!(await window.api.invoke('server:confirm-stop', [srv.id]))) return;
         console.log(`[RSM] stopServer--"${srv.name}" (id: ${srv.id} | pid: ${srv.pid || 'none'})`);
         window.updateSystemLog(`Attempting to stop server "${srv.name}"...`);
         window.api.send('stop-server', srv.id);
@@ -1120,9 +1121,10 @@ window.killServer = () => {
 };
 
 // Starts or stops ALL servers from the sidebar global action buttons
-window.globalAction = (action) => {
+window.globalAction = async (action) => {
     const targets = servers.filter(server => action === 'start' ? server.status !== 'Online' : server.status === 'Online');
     console.log(`[RSM] globalAction--action: "${action}" | targets: ${targets.length}`);
+    if (action === 'stop' && !(await window.api.invoke('server:confirm-stop', targets.map(server => server.id)))) return;
     servers.forEach(srv => {
         if (action === 'start' && srv.status !== 'Online') {
             window.api.send('start-server', srv);

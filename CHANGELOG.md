@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 1.12.9-beta
+- Shutting down ARK: Survival Ascended while it is still loading now asks first, because it cannot save yet.
+- ARK: Survival Ascended no longer shows Ready to play before it has finished loading.
+
 ### 1.12.8-beta
 - Shutting down a server that is slow to answer, such as ARK just after it starts, now saves the world first. Server Manager gave up after 3 seconds and closed it without saving.
 

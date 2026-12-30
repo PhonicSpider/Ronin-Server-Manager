@@ -30,6 +30,7 @@ const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
 const { createModsService } = require('./mods-service');
 const { installWithRetry } = require('./steamcmd-retry');
+const { createLoadingTracker, confirmStopQuestion } = require('./server-loading');
 const { createPlayerChannel } = require('./player-channel');
 const { createWhatsNew } = require('./whats-new');
 const { scheduleUpdateChecks, installAndReopen } = require('./update-schedule');
@@ -226,6 +227,7 @@ let upkeepApp = null; // backups, updates and schedules, set up near the end of 
 let tray = null;
 const activeProcesses  = {};
 const serverStats      = {}; // { [srvId]: { cpu, ramMB } } -- updated each heartbeat tick
+const loading = createLoadingTracker();
 const pendingRestarts  = {}; // { [srvId]: srv } -- set by restart-server, consumed by stopServerCleanup
 const STARTED_WITH_WINDOWS = '--started-with-windows';
 const DATA_FILE       = path.join(app.getPath('userData'), 'servers.json');
@@ -403,6 +405,24 @@ function watchServerPerformance(srv, processId, onProcessGone) {
 
 // --- STARTUP SYNC AND PROCESS RE-LINKING ---
 
+// A server found already running may still be loading; its log says. The line is
+// near the top, and a log that cannot be read counts as loaded.
+async function noteIfStillLoading(srv) {
+    try {
+        const pattern = (await loadRegistry())[srv.type]?.backend?.loadedText;
+        if (!pattern) return;
+        const file = await fs.promises.open(srv.logPath, 'r');
+        try {
+            const { bytesRead, buffer } = await file.read(Buffer.alloc(1024 * 1024), 0, 1024 * 1024, 0);
+            if (!pattern.test(buffer.toString('utf8', 0, bytesRead))) loading.started(srv.id, pattern);
+        } finally {
+            await file.close();
+        }
+    } catch (error) {
+        DebugLog(`loading check for ${srv.name}: ${error.message}`);
+    }
+}
+
 // Attaches RSM monitoring to a server process that was already running before RSM started.
 // Sets up the same heartbeat + log watcher that a normal start-server would create.
 function relinkServer(srv, pid, serviceName = null) {
@@ -423,6 +443,7 @@ function relinkServer(srv, pid, serviceName = null) {
         if (stopPerformanceMonitoring) { stopPerformanceMonitoring(); stopPerformanceMonitoring = null; }
         if (logWatcher) { logWatcher.stop(); logWatcher = null; }
         if (!activeProcesses[srv.id]) return; // already cleaned up
+        loading.ended(srv.id);
 
         const wasExpected = expectedExits.delete(srv.id);
         const restartSrv = pendingRestarts[srv.id];
@@ -478,6 +499,7 @@ function relinkServer(srv, pid, serviceName = null) {
     const serverCategory = findServType(srv);
     if (serverCategory !== 'DIRECT_CONSOLE' && srv.logPath) {
         logWatcher = startLogging(srv.logPath, fakeEvent, srv);
+        noteIfStillLoading(srv);
     }
 
     stopPerformanceMonitoring = watchServerPerformance(srv, pid, stopServerCleanup);
@@ -992,6 +1014,7 @@ ipcMain.on('start-server', (event, requested) => {
         isFinished = true;
         stopWatching();
         startingServers.delete(srv.id);
+        loading.ended(srv.id);
         setStoredStatus(srv.id, 'Offline');
         if (crash) noteCrash(srv.id);
         event.reply('status-change', { id: srv.id, status: 'Offline', crash, asked });
@@ -1124,7 +1147,10 @@ ipcMain.on('start-server', (event, requested) => {
     child.stdin.on('error', (error) => DebugLog(`stdin for ${srv.name}: ${error.message}`));
     // Some games read their console as two-byte text; every later write follows.
     loadRegistry()
-        .then(registry => child.stdin.setDefaultEncoding(registry[srv.type]?.backend?.consoleEncoding || 'utf8'))
+        .then(registry => {
+            child.stdin.setDefaultEncoding(registry[srv.type]?.backend?.consoleEncoding || 'utf8');
+            if (srv.logPath && !isFinished) loading.started(srv.id, registry[srv.type]?.backend?.loadedText);
+        })
         .catch(error => DebugLog(`console encoding for ${srv.name}: ${error.message}`));
 
     if (useDirectLaunch) {
@@ -1274,6 +1300,9 @@ ipcMain.on('stop-server', async (event, srvId) => {
     const resolvedServerId = Object.keys(activeProcesses).find(key => activeProcesses[key] === processInfo);
     const srv = managedServers.find(managedServer => managedServer.id === resolvedServerId);
     const srvName = srv ? srv.name : srvId;
+    if (loading.isLoading(resolvedServerId)) {
+        event.reply('system-info', `[RSM-WARN] "${srvName}" is still loading and cannot save yet. Shutting it down closes it without saving.`);
+    }
 
     // Some servers end up running at a higher integrity level than RSM (e.g.
     // launched elevated by something else). Stop-Process/taskkill silently fail
@@ -1449,6 +1478,13 @@ ipcMain.on('resync-servers', () => {
     syncActiveServers(true);
 });
 
+// Asked by the window before Shutdown and Stop All. Answers whether to go ahead.
+ipcMain.handle('server:confirm-stop', async (event, ids) => {
+    const names = managedServers.filter(server => Array.isArray(ids) && ids.includes(server.id) && loading.isLoading(server.id)).map(server => server.name);
+    const question = confirmStopQuestion(names);
+    return !question || (await dialog.showMessageBox(mainWindow, question)).response === 1;
+});
+
 // --- RESTART LOGIC ---
 // Sets a pendingRestarts flag on the server, then fires stop-server.
 // stopServerCleanup (in the start-server closure) detects the flag on process exit
@@ -1503,6 +1539,7 @@ const startLogging = (logPath, event, srv, { since } = {}) => {
             if (event) event.reply('system-info', startedMsg);
         },
         onText: (text) => {
+            loading.output(srv.id, text);
             const formatted = cleanAndFormat(text);
             if (formatted.trim()) sendConsoleOut(event, srv.id, formatted + '\n');
         },

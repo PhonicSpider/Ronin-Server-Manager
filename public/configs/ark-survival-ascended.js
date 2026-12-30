@@ -1,6 +1,9 @@
 import { arkList } from './player-parsers.js';
 import { arkQuickSetup, arkSaveLocations, arkConnection, arkPortSettings } from './ark-quick-setup.js';
 
+// Printed when the map has loaded. "has successfully started!" comes long before.
+const LOADED = /advertising for join/;
+
 import { startList, CURSEFORGE } from './mod-stores.js';
 
 export const arkSurvivalAscended = {
@@ -29,6 +32,8 @@ export const arkSurvivalAscended = {
         // Not yet verified against a real log file -- add patterns here once
         // someone's actually run this server and seen what's noisy.
         logNoisePatterns: [],
+        // Until this line is logged the game cannot save.
+        loadedText: LOADED,
         // How RSM asks this game to save and quit before closing the process.
         // SaveWorld first, then DoExit (cleanly stops the server).
         gracefulStop: { transport: 'rcon', commands: ['SaveWorld', 'DoExit'], timeoutSeconds: 60 },
@@ -106,13 +111,13 @@ export const arkSurvivalAscended = {
         { label: 'Destroy Wild Dinos', command: 'DestroyWildDinos', confirm: true },
         { label: 'Stop Server', command: 'DoExit', confirm: true },
     ],
-    quickSetup: arkQuickSetup({
+    quickSetup: { ...arkQuickSetup({
         title: 'ARK: Survival Ascended',
         maps: [['TheIsland_WP', 'The Island'], ['ScorchedEarth_WP', 'Scorched Earth'], ['TheCenter_WP', 'The Center'],
             ['Aberration_WP', 'Aberration'], ['Extinction_WP', 'Extinction'], ['Ragnarok_WP', 'Ragnarok']],
         players: '20',
         start: (url, ports, players) => `${url} -port=${ports.game} -QueryPort=${ports.query} -WinLiveMaxPlayers=${players} -server -log -forcelogflush`,
-    }),
+    }), readyText: LOADED },
     parseForRsm(fileContentsMap, { installDir }) {
         const content = fileContentsMap['GameUserSettings.ini'] || '';
         function parseIni(section, key) {
