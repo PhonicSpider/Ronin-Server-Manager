@@ -109,7 +109,9 @@ test('on this PC every check answers without starting any program', { skip: proc
     }
     try {
         const report = createHealthChecks().report();
-        assert.deepStrictEqual(report.checks.filter(entry => entry.state === 'unknown'), []);
+        // Server editions (the build machine is one) are unknown on purpose.
+        const unread = report.checks.filter(entry => entry.state === 'unknown' && !entry.summary.startsWith('Server and long-term'));
+        assert.deepStrictEqual(unread, []);
         assert.deepStrictEqual(started, []);
     } finally {
         Object.assign(childProcess, originals);
