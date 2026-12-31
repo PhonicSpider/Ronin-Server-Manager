@@ -28,13 +28,39 @@ RSM first copies the world you have now, marked **before a restore**, so you can
 
 ## Game updates
 
-**Update game** warns the players, stops the server, backs it up, downloads the new version and starts it again. Servers that share one game folder are all stopped for it. If the backup cannot be made, nothing is changed and the servers start again. If the download fails, they stay stopped.
+**Update game…** asks when: now, after a countdown or at a date and time. When it starts it stops the server, backs it up, downloads the new version and starts it again. Servers that share one game folder are all stopped for it. If the backup cannot be made, nothing is changed and the servers start again. If the download fails, they stay stopped.
 
 RSM cannot do this for Minecraft or Terraria (download the new server from their websites), or for a copy installed through your own Steam library (Steam updates that one).
 
-## Restart every day
+## Restart or update with a countdown
 
-Long-running servers often slow down. Turn on **Restart every day at** and pick a quiet hour. Players get a warning 10 minutes and 1 minute before, where the game allows messages. The world is backed up while the server is stopped. A server you stopped yourself is never started by this.
+Click **Restart server…** or **Update game…** and choose:
+
+- **In 5 minutes**, which is already chosen
+- **Now**, with no warning
+- a number of minutes, up to 1440 (one day)
+- a date and time. More than a day ahead is saved as a one-time schedule.
+
+Pick how many minutes before the end the players are warned. While the countdown runs, a bar at the top of the server shows the time left, with **Delay** and **Cancel**. Players are told when you delay or cancel. Stopping or restarting the server yourself cancels it, and so does closing Server Manager.
+
+A countdown that ends while the server is still loading waits until it has loaded. If a backup or update is running, it waits up to 30 minutes and then gives up.
+
+Space Engineers can take about a minute to shut down, so its restarts take that much longer. Server Manager says so when you pick one.
+
+## Schedules
+
+Long-running servers often slow down, so a daily restart at a quiet hour helps. Click **Add a schedule** for a restart, update or backup, **every day**, on **chosen days** or **once**. A server can have up to 20.
+
+- A restart or update counts down first, starting at your largest warning time.
+- A scheduled restart needs the server to be running. A server you stopped yourself is never started by it.
+- A scheduled backup also runs while the server is stopped. A scheduled update on a stopped server leaves it stopped.
+- Times use this PC's clock. A time missed while the PC was off or asleep is skipped, not run late.
+
+The restart is backed up while the server is stopped.
+
+## Games that cannot warn players
+
+Some games have no command for a message, including Valheim, Satisfactory, Enshrouded, Icarus, Unturned, Arma Reforger, Abiotic Factor, Core Keeper, Soulmask and Sons of the Forest. Server Manager says so before you start a countdown. Tell your players another way.
 
 ## Start after the PC restarts
 

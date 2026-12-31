@@ -1,3 +1,5 @@
+![Unturned logo](../assets/images/games/unturnedLogo.png){ width="96" }
+
 # Unturned
 
 ![Unturned](../assets/images/banners/unturned.jpg)
@@ -64,3 +66,8 @@ Click **Shutdown**. RSM sends the same signal as Ctrl+C, and the server saves be
     Listing needs a free Steam login token, which RSM does not set up yet. Friends can join by address, or with the server code shown in the console.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Unturned and its artwork, logos and other assets belong to Smartly Dressed Games. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

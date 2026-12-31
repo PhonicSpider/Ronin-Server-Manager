@@ -1,3 +1,5 @@
+![Soulmask logo](../assets/images/games/soulmaskLogo.png){ width="96" }
+
 # Soulmask
 
 This page takes you from nothing to a running Soulmask server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -66,3 +68,8 @@ Click **Shutdown**. RSM sends `SaveAndExit 5`. The server saves and closes in ab
     On the test computer one first start stopped partway and never became ready. Click **Shutdown**, then **Launch Server** again. The second start worked.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Soulmask and its artwork, logos and other assets belong to CampFire Studio and Qooland Games. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

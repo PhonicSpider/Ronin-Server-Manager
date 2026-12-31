@@ -1,3 +1,5 @@
+![Conan Exiles logo](../assets/images/games/conanLogo.png){ width="96" }
+
 # Conan Exiles
 
 This page takes you from nothing to a running Conan Exiles server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -65,3 +67,8 @@ Click **Shutdown**. RSM sends `shutdown`, which saves first. The program can sta
     Check `RconEnabled=1` is in `Game.ini`, the password matches, and you restarted the server after adding it.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Conan Exiles and its artwork, logos and other assets belong to Funcom and Inflexion Games. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

@@ -1,3 +1,5 @@
+![Terraria logo](../assets/images/games/trLogo.png){ width="96" }
+
 # Terraria
 
 This page takes you from nothing to a running Terraria server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -62,3 +64,8 @@ Click **Shutdown**. RSM types `exit` into the server, which saves. Use **Force K
     XNA 4.0 is missing. Install it from the link under **Set it up**.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Terraria and its artwork, logos and other assets belong to Re-Logic. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

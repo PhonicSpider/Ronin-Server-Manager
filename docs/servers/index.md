@@ -12,12 +12,14 @@ If you have never used Ronin Server Manager (RSM), read [Getting Started](../get
 | [ARK: Survival Ascended](ark-survival-ascended.md) | Yes | Tested |
 | [ARK: Survival Evolved](ark-survival.md) | Yes | Tested |
 | [Abiotic Factor](abiotic-factor.md) | Yes | Tested |
+| [Arma Reforger](arma-reforger.md) | Yes | Tested |
 | [Conan Exiles](conan-exiles.md) | Yes | Tested |
 | [Core Keeper](core-keeper.md) | Yes | Tested |
 | [Counter-Strike 2](counter-strike-2.md) | Yes | Tested |
 | [Don't Starve Together](dont-starve-together.md) | Yes | Tested |
 | [Enshrouded](enshrouded.md) | Yes | Tested |
 | [Garry's Mod](garrys-mod.md) | Yes | Tested |
+| [Icarus](icarus.md) | Yes | Tested |
 | [Left 4 Dead 2](left-4-dead-2.md) | Yes | Tested |
 | [Minecraft (Java Edition)](minecraft.md) | No, you download it | Partly tested |
 | [Palworld](palworld.md) | Yes | Tested |
@@ -27,8 +29,10 @@ If you have never used Ronin Server Manager (RSM), read [Getting Started](../get
 | [Sons of the Forest](sons-of-the-forest.md) | Yes | Tested |
 | [Soulmask](soulmask.md) | Yes | Tested |
 | [Space Engineers](space-engineers.md) | Yes | Tested |
+| [Squad](squad.md) | Yes | Tested |
 | [Team Fortress 2](team-fortress-2.md) | Yes | Known problem |
 | [Terraria](terraria.md) | No, you download it | Not tested |
+| [tModLoader](tmodloader.md) | Yes | Tested |
 | [Unturned](unturned.md) | Yes | Tested |
 | [V Rising](v-rising.md) | Yes | Tested |
 | [Valheim](valheim.md) | Yes | Tested |
@@ -52,3 +56,8 @@ If you have never used Ronin Server Manager (RSM), read [Getting Started](../get
 ## A game that is not listed
 
 Choose **Add Existing Files**, then **Custom / Other**, and fill in the program, its folder and any arguments. RSM can start, stop and watch it, but game-specific buttons and player counts are not available. You can also ask for it in [GitHub Issues](https://github.com/PhonicSpider/Ronin-Server-Manager/issues) or add it yourself, see [Adding a Game](../contributing/new-game.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Every game listed here, with its artwork, logos and other assets, belongs to the company that made or published it. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by those companies.

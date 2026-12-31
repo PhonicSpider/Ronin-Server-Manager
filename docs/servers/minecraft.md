@@ -1,3 +1,5 @@
+![Minecraft logo](../assets/images/games/mcLogo.png){ width="96" }
+
 # Minecraft (Java Edition)
 
 This page takes you from nothing to a running Minecraft server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -68,3 +70,10 @@ Click **Shutdown**. RSM types `stop` into the server, so the world is saved. Use
     Raise the number in `-Xmx` and `-Xms`, but leave at least 2 GB for Windows.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Minecraft and its artwork, logos and other assets belong to Mojang Studios and Microsoft. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.
+
+    NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.

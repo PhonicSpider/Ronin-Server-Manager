@@ -1,3 +1,5 @@
+![Core Keeper logo](../assets/images/games/coreKeeperLogo.png){ width="96" }
+
 # Core Keeper
 
 ![Core Keeper](../assets/images/banners/core-keeper.jpg)
@@ -64,3 +66,8 @@ Click **Shutdown**. RSM asks the server to close, the same way its own start scr
     Friends can use the Game ID shown in the console instead. It needs no router changes.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Core Keeper and its artwork, logos and other assets belong to Pugstorm and Fireshine Games. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

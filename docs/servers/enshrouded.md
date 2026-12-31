@@ -1,3 +1,5 @@
+![Enshrouded logo](../assets/images/games/enshroudedLogo.png){ width="96" }
+
 # Enshrouded
 
 ![Enshrouded](../assets/images/banners/enshrouded.jpg)
@@ -67,3 +69,8 @@ Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C wo
     Only port `15637` is needed. Older guides that mention `15636` are out of date.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Enshrouded and its artwork, logos and other assets belong to Keen Games. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

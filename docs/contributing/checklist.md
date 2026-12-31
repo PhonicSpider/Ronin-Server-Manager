@@ -6,6 +6,8 @@ Before opening a pull request, run through this list. Every item below has cause
 
 ## <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🎮 New Game Type</p>
 
+Follow [the procedure](new-game.md#the-procedure) first. This is the short version.
+
 <div class="grid cards" markdown>
 
 -   :material-file-plus: **Config file created**
@@ -13,10 +15,10 @@ Before opening a pull request, run through this list. Every item below has cause
     ---
     `public/configs/your-game.js`--all required fields present, no leftover template placeholders. `meta.displayName`, `meta.icon`, `backend.category`, `blocks`, `defaults`, and `varInputs` are all set. `backend.logNoisePatterns` is fine left as `[]` for now--don't guess at noise patterns before you've seen a real log.
 
--   :material-image: **Icon added**
+-   :material-image: **Press image added**
 
     ---
-    `public/logos/yourGameLogo.png`--square, ≤64 px, referenced in `meta.icon` as a path relative to `/public`.
+    `public/logos/yourGameLogo.png`--256 by 256 PNG or JPG under 200 KB, or a square SVG under 50 KB, named in `meta.icon`, with a copy on the game's guide.
 
 -   :material-format-list-bulleted: **Index updated**
 

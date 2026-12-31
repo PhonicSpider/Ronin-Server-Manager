@@ -1,3 +1,5 @@
+![Rust logo](../assets/images/games/rustLogo.png){ width="96" }
+
 # Rust
 
 This page takes you from nothing to a running Rust server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -66,3 +68,8 @@ Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force
     Wait until the server has finished loading. If you changed the settings by hand, `+rcon.web 1` must stay in the arguments and the RCON password must match.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Rust and its artwork, logos and other assets belong to Facepunch Studios. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

@@ -1,3 +1,5 @@
+![Abiotic Factor logo](../assets/images/games/abioticLogo.png){ width="96" }
+
 # Abiotic Factor
 
 This page takes you from nothing to a running Abiotic Factor server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -64,3 +66,8 @@ Click **Shutdown**. RSM asks the server to close the same way pressing Ctrl+C wo
     Check the password in the game matches the one after `-AdminPassword=`.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Abiotic Factor and its artwork, logos and other assets belong to Deep Field Games and Playstack. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.

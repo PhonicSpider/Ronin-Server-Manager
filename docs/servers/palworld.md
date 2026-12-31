@@ -1,3 +1,5 @@
+![Palworld logo](../assets/images/games/palworldLogo.png){ width="96" }
+
 # Palworld
 
 This page takes you from nothing to a running Palworld server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
@@ -70,3 +72,8 @@ Click **Shutdown**. RSM asks the server to save and shut down. Use **Force Kill*
     `RESTAPIEnabled` must be `True`, the password must match, and the server must have been restarted.
 
 More help: [Troubleshooting](../troubleshooting.md).
+
+---
+
+!!! info "Game artwork and trademarks"
+    Palworld and its artwork, logos and other assets belong to Pocketpair. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.
