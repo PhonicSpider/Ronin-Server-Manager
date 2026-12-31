@@ -57,6 +57,12 @@ export const sevenDaysToDie = {
             'telnet connection from', 'telnet connection closed', 'thread telnetclient_',
             'connection closed by host in telnetclient_', "executing command 'listplayers' by telnet",
         ],
+        // Lines that say why the game closed itself. Epic has been refusing this
+        // sign-in now and then since late December 2026; the game does not retry.
+        startFailures: [{
+            pattern: /ERR NoLoginTicket/,
+            message: "Epic's sign-in service turned this server away, so 7 Days to Die closed itself. Your settings are not the cause. Wait a while and start it again.",
+        }],
         // How RSM asks this game to save and quit before closing the process.
         // "shutdown" is the clean stop command.
         gracefulStop: { transport: 'telnet', commands: ['saveworld', 'shutdown'], timeoutSeconds: 60 },

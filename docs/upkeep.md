@@ -36,6 +36,8 @@ RSM cannot do this for Minecraft or Terraria (download the new server from their
 
 !!! info "Needs Server Manager 1.12.19 or newer"
 
+![Choosing when to restart](assets/images/app/countdown.png){ width="420" }
+
 Click **Restart server…** or **Update game…** and choose:
 
 - **In 5 minutes**, which is already chosen

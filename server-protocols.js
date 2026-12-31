@@ -221,7 +221,12 @@ async function runPalworldCommand(server, rawCommand, request = palworldRequest)
             const [userid, ...reason] = words;
             const action = name.toLowerCase();
             if (!userid) throw usage(`${action} <userid>   ("players" shows the ids)`);
-            await post(`/${action}`, { userid, ...(action !== 'unban' && reason.length ? { message: reason.join(' ') } : {}) });
+            try {
+                await post(`/${action}`, { userid, ...(action !== 'unban' && reason.length ? { message: reason.join(' ') } : {}) });
+            } catch (error) {
+                if (error.response?.status !== 400) throw error;
+                throw new Error(`Palworld could not ${action} ${userid}. Check the userid with "players".`);
+            }
             return `${action} sent for ${userid}.`;
         }
         case 'shutdown': {

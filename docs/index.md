@@ -59,6 +59,12 @@
     * **Update** the game, restart it every day, or start it after the PC reboots.
     * **[Back up everything](upkeep.md)** into one file for a new computer.
 
+-   :material-chart-timeline-variant: __History__
+
+    ---
+
+    See [players, load, crashes and disk space](history.md) for each server over the last 30 days. Kept on your PC.
+
 -   :material-web: __Control from the Web__
 
     ---

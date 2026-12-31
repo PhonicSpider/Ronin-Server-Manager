@@ -73,7 +73,7 @@ Click **Shutdown**. RSM saves the world and shuts the server down. Use **Force K
     The Arguments box must contain `-logfile` followed by the same file as the **Log File / Folder Path** box.
 
 ??? question "The server closes soon after starting with `NoLoginTicket`"
-    Epic's online service refused this computer. Open `platform.cfg` next to the server program and change `crossplatform=EOS` to `crossplatform=`. Epic and console players cannot join while it is off, and a game update may undo the change.
+    Epic's online service turned this server away, and the console says so (1.12.37 or newer). It is often temporary: wait a while and try again. If it keeps happening, open `platform.cfg` next to the server program and change `crossplatform=EOS` to `crossplatform=`. Epic and console players cannot join while it is off, and a game update may undo the change.
 
 More help: [Troubleshooting](../troubleshooting.md).
 

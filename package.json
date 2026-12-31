@@ -1,6 +1,6 @@
 {
   "name": "ronin-server-manager",
-  "version": "1.12.36-beta",
+  "version": "1.12.41-beta",
   "description": "High-performance dedicated server manager for game servers.",
   "main": "main.js",
   "scripts": {

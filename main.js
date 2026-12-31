@@ -1228,7 +1228,8 @@ ipcMain.on('start-server', (event, requested) => {
     loadRegistry()
         .then(registry => {
             child.stdin.setDefaultEncoding(registry[srv.type]?.backend?.consoleEncoding || 'utf8');
-            if (srv.logPath && !isFinished) loading.started(srv.id, registry[srv.type]?.backend?.loadedText);
+            const backend = registry[srv.type]?.backend;
+            if (srv.logPath && !isFinished) loading.started(srv.id, backend?.loadedText, backend?.startFailures);
         })
         .catch(error => DebugLog(`console encoding for ${srv.name}: ${error.message}`));
 
@@ -1624,9 +1625,10 @@ const startLogging = (logPath, event, srv, { since } = {}) => {
             if (event) event.reply('system-info', startedMsg);
         },
         onText: (text) => {
-            loading.output(srv.id, text);
+            const why = loading.output(srv.id, text);
             const formatted = cleanAndFormat(text);
             if (formatted.trim()) sendConsoleOut(event, srv.id, formatted + '\n');
+            if (why) sendConsoleOut(event, srv.id, `[RSM-ERR] ${why}\n`);
         },
     });
 };
@@ -3172,6 +3174,10 @@ const playerRoster = createPlayerRoster({
     findServer: id => managedServers.find(server => server.id === id),
     getSpec:    async server => (await loadRegistry())[server.type]?.players,
     getNobody:  async server => (await loadRegistry())[server.type]?.nobodyOn,
+    getConsoleCount: async server => {
+        const backend = (await loadRegistry())[server.type]?.backend;
+        return backend?.playersFromConsole ? { command: server.playerListCommand || backend.playerListCommand, read: backend.playersFromConsole } : null;
+    },
     countOnline: serverProtocols.playersOnline,
     isRunning:  id => Boolean(activeProcesses[id]),
     ask:        createPlayerChannel({
@@ -3207,7 +3213,8 @@ const usage = createUsage({
     isRunning:     id => Boolean(activeProcesses[id]),
     isLoading:     id => loading.isLoading(id),
     players:       id => playerRoster.sample(id),
-    countOnline:   server => serverProtocols.playersOnline(server),
+    // Also how a start is timed, so it asks nothing that prints into a console.
+    countOnline:   async server => (await playerRoster.sample(server.id, { quiet: true })).players,
     hasLoadedLine: async server => Boolean(server.logPath && (await loadRegistry())[server.type]?.backend?.loadedText),
     measure:       async server => measureServer({ ...await upkeepApp.api.sizeInfo(server.id), logPath: server.logPath }),
 });

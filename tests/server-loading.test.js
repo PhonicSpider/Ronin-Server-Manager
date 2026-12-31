@@ -57,3 +57,17 @@ test('only ARK: Survival Ascended has a loaded line, and it is not "successfully
         assert.doesNotMatch('Server: "Test ARK" has successfully started!', pattern);
     }
 });
+
+test('a known reason for not starting is explained once', async () => {
+    const url = require('url').pathToFileURL(path.join(__dirname, '..', 'public', 'configs', 'index.js'));
+    const { ServerTypeRegistry } = await import(url);
+    const failures = ServerTypeRegistry['7-days-to-die'].backend.startFailures;
+    const loading = createLoadingTracker();
+    loading.started('a', undefined, failures);
+    assert.strictEqual(loading.output('a', '2026-12-31T13:04:49 4.548 WRN [EOS] Lockout'), undefined);
+    assert.match(loading.output('a', '2026-12-31T13:04:49 4.565 ERR NoLoginTicket: '), /Epic/);
+    assert.strictEqual(loading.output('a', 'ERR NoLoginTicket: '), undefined);
+    loading.started('a', undefined, failures);
+    loading.ended('a');
+    assert.strictEqual(loading.output('a', 'ERR NoLoginTicket: '), undefined);
+});

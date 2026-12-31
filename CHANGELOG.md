@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### 1.12.41-beta
+- A running server's uptime no longer restarts from zero after another server is added or changed.
+
+### 1.12.40-beta
+- A refused Palworld kick or ban now says what to check instead of "status code 400".
+- The README no longer lists an RCON port for Palworld, which uses its REST API.
+
+### 1.12.39-beta
+- Start-up time is now recorded for more games, such as Conan Exiles.
+
+### 1.12.38-beta
+- A Minecraft server's history now records players when RCON is off, by asking in its console every 5 minutes.
+
+### 1.12.37-beta
+- When Epic's sign-in service turns a 7 Days to Die server away, the console now says so instead of the server only going offline.
+
 ### 1.12.36-beta
 - Citadel can clear a server's history, only when this PC allows upkeep changes from Citadel. The website side is not built yet.
 

@@ -1,4 +1,5 @@
 import { updateNotice } from './update-notice.js';
+import { keepStartTimes } from './server-list.js';
 import { ServerTypeRegistry } from './configs/index.js';
 import { settingsFilePath } from './configs/settings-files.js';
 import { syncRcon } from './configs/rcon-args.js';
@@ -1195,7 +1196,7 @@ window.api.receive('auto-restart-changed', ({ id, enabled }) => {
 
 window.api.receive('servers-updated', (updatedList) => {
     if (!Array.isArray(updatedList)) return;
-    servers = updatedList;
+    servers = keepStartTimes(servers, updatedList);
     renderSidebar();
     console.log(`[RSM] servers-updated — refreshed sidebar with ${servers.length} server(s)`);
 });

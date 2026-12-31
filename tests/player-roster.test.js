@@ -104,3 +104,27 @@ test('a history sample never counts an empty list as nobody unless the game says
     const listed = setup({ spec: { via: 'console' } });
     assert.deepStrictEqual(await listed.roster.sample('s1'), { players: 1, names: ['Ada'], console: true });
 });
+
+test('counts from the console when the player list needs something that is off', async () => {
+    const url = require('url').pathToFileURL(require('path').join(__dirname, '..', 'public', 'configs', 'index.js'));
+    const { ServerTypeRegistry } = await import(url);
+    const { players, backend } = ServerTypeRegistry.minecraft;
+    const sent = [];
+    let reply = '[16:48:52] [Server thread/INFO]: There are 0 of a max of 20 players online: \n';
+    const roster = createPlayerRoster({
+        findServer: () => ({ id: 's1', type: 'minecraft' }),
+        getSpec: async () => players,
+        getConsoleCount: async () => ({ command: backend.playerListCommand, read: backend.playersFromConsole }),
+        isRunning: () => true,
+        ask: async (server, used, command) => { sent.push([used.via, command]); return reply; },
+    });
+    assert.deepStrictEqual(await roster.sample('s1'), { players: 0, names: [], console: true });
+    reply = '[16:49:52] [Server thread/INFO]: There are 2 of a max of 20 players online: Ada, Bo\n';
+    assert.deepStrictEqual(await roster.sample('s1'), { players: 2, names: ['Ada', 'Bo'], console: true });
+    reply = 'Unknown command';
+    assert.deepStrictEqual(await roster.sample('s1'), { players: null, names: [], console: true });
+    assert.deepStrictEqual(sent[0], ['console', 'list']);
+    // A quiet question never types into the console.
+    assert.deepStrictEqual(await roster.sample('s1', { quiet: true }), { players: null, names: [], console: true });
+    assert.strictEqual(sent.length, 3);
+});

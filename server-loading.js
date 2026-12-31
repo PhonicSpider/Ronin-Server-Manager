@@ -7,19 +7,28 @@ const GIVE_UP_AFTER_MILLISECONDS = 15 * 60000;
 
 function createLoadingTracker({ now = Date.now, onLoaded = () => {} } = {}) {
     const waiting = new Map(); // id -> { pattern, since, until }
+    const reasons = new Map(); // id -> the game's startFailures
 
     return {
-        started(id, pattern) {
+        // failures: [{ pattern, message }], lines that say why a game closed itself.
+        started(id, pattern, failures) {
+            if (failures?.length) reasons.set(id, failures);
+            else reasons.delete(id);
             if (pattern) waiting.set(id, { pattern, since: now(), until: now() + GIVE_UP_AFTER_MILLISECONDS });
             else waiting.delete(id);
         },
+        // Returns the explanation to show, the first time such a line appears.
         output(id, text) {
             const entry = waiting.get(id);
-            if (!entry?.pattern.test(text)) return;
-            waiting.delete(id);
-            if (now() < entry.until) onLoaded(id, (now() - entry.since) / 1000);
+            if (entry?.pattern.test(text)) {
+                waiting.delete(id);
+                if (now() < entry.until) onLoaded(id, (now() - entry.since) / 1000);
+            }
+            const failure = reasons.get(id)?.find(one => one.pattern.test(text));
+            if (failure) reasons.delete(id);
+            return failure?.message;
         },
-        ended(id) { waiting.delete(id); },
+        ended(id) { waiting.delete(id); reasons.delete(id); },
         isLoading(id) { return now() < (waiting.get(id)?.until ?? 0); },
     };
 }

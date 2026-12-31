@@ -39,6 +39,7 @@
 * **⚡ Quick Actions:** Per-game shortcut buttons *(save world, list players, etc.)* that fire common commands while a server is running.
 * **✏️ In-App Config Editor:** Open and edit a server's config files (`.properties`, `.ini`, `.cfg`) directly in RSM--no digging into the file manager needed.
 * **💾 Backups and Schedules:** Per-server world backups and restore, game updates, a daily restart, start after reboot, and one file that backs up the whole app.
+* **📈 History:** Players, load, crashes, start-up time and disk space for each server over the last 30 days, kept on your PC.
 * **🌐 Control from the Web:** Paste one connection code to see and control your servers from Ronin Citadel (still being tested).
 * **🔌 REST API:** Full HTTP API with `x-api-key` authentication, rate limiting, and IP blocking. Exposes server control, status, config file access, backup restore, firewall rule management, and a Forge install proxy--all the hooks the Ronin Citadel portal needs to manage RSM remotely.
 * **🔄 Live Server List:** RSM watches `servers.json` for external edits. Add a server by dropping it into the file and it appears in the sidebar within a second--no restart needed.
@@ -58,7 +59,7 @@
 | **ARK: Survival Ascended** | PowerShell bridge | `GameUserSettings.ini`, `Game.ini` | ✅ | Game (7777 TCP/UDP), Query (27015 UDP), RCON (27020 TCP) |
 | **Rust** | PowerShell bridge | `server.cfg` | ✅ | Game (28015 UDP), Query (28017 UDP), WebRCON (28016 TCP) |
 | **Valheim** | PowerShell bridge |--|--| Game (2456 UDP), +1 (2457 UDP), +2 (2458 UDP) |
-| **Palworld** | PowerShell bridge | `PalWorldSettings.ini` |--| Game (8211 UDP), REST API (8212 TCP), RCON (25575 TCP, deprecated) |
+| **Palworld** | PowerShell bridge | `PalWorldSettings.ini` | ✅ | Game (8211 UDP), REST API (8212 TCP) |
 | **Conan Exiles** | PowerShell bridge | `Engine.ini`, `Game.ini`, `ServerSettings.ini` | ✅ | Game (7777 TCP/UDP), Peer (7778 TCP/UDP), RCON (25575 TCP) |
 | **V Rising** | PowerShell bridge | `ServerHostSettings.json`, `ServerGameSettings.json` |--| Game (9876 UDP), Query (9877 UDP), RCON (25575 TCP) |
 | **Satisfactory** | PowerShell bridge |--|--| Game/API (7777 TCP+UDP), Beacon (15000 UDP) |

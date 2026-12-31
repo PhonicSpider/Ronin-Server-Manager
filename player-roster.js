@@ -31,7 +31,7 @@ function fill(template, player, inputs = {}) {
         .replace(/<(\w+)>|\{(name|id)\}/g, (match, typed, known) => (typed ? safe(inputs[typed], typed) : safe(player[known], known)));
 }
 
-function createPlayerRoster({ findServer, getSpec, getNobody, countOnline, isRunning, ask, now = Date.now }) {
+function createPlayerRoster({ findServer, getSpec, getNobody, countOnline, isRunning, ask, now = Date.now, getConsoleCount }) {
     const firstSeen = new Map(); // server id -> Map(player id -> time)
 
     async function read(serverId) {
@@ -103,14 +103,26 @@ function createPlayerRoster({ findServer, getSpec, getNobody, countOnline, isRun
     }
 
     // Who is on, for the history. Unknown is null: an empty list alone is not proof.
-    async function sample(serverId) {
+    // quiet: never ask anything that prints into the server's console.
+    async function sample(serverId, { quiet = false } = {}) {
         const server = findServer(serverId);
         const unknown = { players: null, names: [], console: false };
         if (!server || !isRunning(serverId)) return unknown;
         const spec = await getSpec(server);
         const usable = spec && !spec.problem?.(server);
-        const inConsole = usable && spec.via === 'console';
+        // A game whose list needs something that is off may still say how many
+        // are on when asked in its console.
+        const fallback = usable ? null : await getConsoleCount?.(server);
+        const inConsole = Boolean(fallback) || Boolean(usable && spec.via === 'console');
+        if (quiet && inConsole) return { ...unknown, console: true };
         try {
+            if (fallback) {
+                const reply = await ask(server, { via: 'console' }, fallback.command);
+                const count = parseInt(fallback.read(reply), 10);
+                if (Number.isNaN(count)) return { ...unknown, console: true };
+                const names = count && spec ? spec.parse(reply).slice(0, MAX_PLAYERS).map(player => short(player.name)) : [];
+                return { players: count, names, console: true };
+            }
             const reply = usable ? await ask(server, spec, spec.command) : null;
             const names = usable ? spec.parse(reply).slice(0, MAX_PLAYERS).map(player => short(player.name)) : [];
             if (names.length) return { players: names.length, names, console: inConsole };

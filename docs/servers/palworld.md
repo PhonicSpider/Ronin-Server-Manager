@@ -57,7 +57,23 @@ RSM makes the admin password for you and uses it for its own buttons. It is show
 
 ### Commands
 
-No typed commands. RSM shows the player count only.
+!!! info "Needs Server Manager 1.12 or newer (beta)"
+
+There are buttons for **Server Info**, **List Players**, **Server Performance**, **Show Settings**, **Save World**, **Send Message** and **Kick Player**, and you can type these in the command box:
+
+| Command | What it does |
+| :--- | :--- |
+| `info` | The server's name and version |
+| `players` | Who is on, with each player's userid |
+| `metrics` | How well the server is running |
+| `settings` | The settings in use |
+| `save` | Saves the world |
+| `announce <message>` | Shows a message to everyone |
+| `kick <userid> [reason]` | Removes a player |
+| `ban <userid> [reason]` | Bans a player |
+| `unban <userid>` | Lifts a ban |
+| `shutdown <seconds> [message]` | Shuts down after a countdown |
+| `stop` | Stops at once, without saving |
 
 ### Shutting down
 

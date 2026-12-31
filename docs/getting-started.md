@@ -13,19 +13,23 @@ You will need a Windows 10 or 11 computer that can stay on while people play, a 
 !!! tip "Run as Administrator"
     Right-click the RSM shortcut and choose **Run as administrator**. It is needed to open firewall ports, and for some games such as Space Engineers. A green **ADMIN** badge at the top left shows it worked.
 
+!!! info "Versions marked Needs 1.12"
+    Versions 1.12 are test versions (beta). On the Releases page they are marked **Pre-release**. A part of these guides that needs one says so.
+
 ## 2. Look around
 
 ![The RSM home screen](assets/images/app/home.png)
 
 | Where | What it is |
 | :--- | :--- |
-| **Network Home** | How busy your computer is, and a log of what RSM has done |
+| **Network Home** | How busy your computer is, your servers' last backups, a **PC health** check and a log of what RSM has done |
 | **Firewall Manager** | The network ports RSM has opened |
 | **Servers** (left list) | Every server you have added. It is empty at first |
 | **+ Add New Server** | Where you begin |
 | **Start All / Stop All** | Start or stop every server |
 | **App Settings** | Look of the app, backing up everything, [connecting to the web portal](portal.md), and whether RSM starts with Windows |
 | **Help & Docs** | Opens this website |
+| **What's New** | What changed in the latest versions |
 | **Minimize to Tray** | Hides the window and leaves your servers running |
 
 ## 3. Add your first server
@@ -62,15 +66,15 @@ Click the server in the left list.
 | :--- | :--- |
 | **Launch Server** | Starts the server |
 | **Shutdown** | Stops it properly, saving first where the game allows |
-| **Force Kill** | Ends a frozen server at once. Unsaved progress is lost |
-| **Open Folder** | Opens the server's folder |
-| **Edit Config** | Edits the game's settings files. Shown only for games that have them |
-| **Auto-Restart** | Starts this server again if it crashes. Each server has its own tick |
-| **Upkeep** tab | [Backups, game updates, daily restarts](upkeep.md) |
-| **Firewall Ports** | **Apply Rules** opens the ports in Windows Firewall |
-| **Live Console** | What the server is saying. Type commands in the box underneath |
+| **More** | **Open Folder**, and **Force Kill**, which ends a frozen server at once and loses unsaved progress |
+| **Server** tab | The live console with a box for commands, who is on, and quick action buttons |
+| **History** tab | [Players, load, crashes and disk space over 30 days](history.md) |
+| **Upkeep** tab | [Backups, game updates, restarts and schedules](upkeep.md) |
+| **Settings** tab | Launch settings, **Auto-Restart** (starts the server again if it crashes), **Edit Config** for the game's settings files, ports with **Apply rules** for Windows Firewall, and delete |
 
-Open a server and go to its **Settings** tab to change its **Launch settings** and ports, turn on Auto-Restart, open its folder or delete it. Deleting removes it from Server Manager's list; you are asked first, and can keep or delete its files.
+![The Settings tab](assets/images/app/settings.png)
+
+Deleting a server removes it from Server Manager's list; you are asked first, and can keep or delete its files.
 
 In Launch settings, the port and password are what RSM uses to send commands, so they have to match the game's own settings. A warning appears there when a port does not match, or when another server uses the same one. Program files and start-up options are under **Advanced**.
 
@@ -78,7 +82,7 @@ In Launch settings, the port and password are what RSM uses to send commands, so
 
 Two doors are usually in the way.
 
-1. **Windows Firewall** on your computer. On the server's screen, click **Apply Rules** (RSM must be running as Administrator).
+1. **Windows Firewall** on your computer. On the server's **Settings** tab, click **Apply rules** (RSM must be running as Administrator).
 2. **Your router**, only for friends outside your home. Only you, the host, do this. Your friends change nothing on their routers. Sign in to the router (the address and password are often on a sticker on it), find **Port forwarding**, and forward the ports listed on your game's page to your computer's local address. Router menus differ, so your router's manual is the best guide.
 
 Friends on your home network connect to your computer's local address. Friends elsewhere use your public address, which you can find by searching "what is my IP". Share it only with people you trust.
