@@ -27,6 +27,7 @@ nav:
   - 🏠 Home: index.md
   - 🚀 Getting Started: getting-started.md
   - 💾 Backups and Updates: upkeep.md
+  - 📈 History: history.md
   - 🌐 Control from the Web: portal.md
   - 🖥️ Server Setup:
       - 🏗️ Overview: servers/index.md

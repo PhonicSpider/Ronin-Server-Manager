@@ -42,6 +42,7 @@ Click **Disconnect** to stop the link. Your settings are kept, so **Connect** br
 
 - **Overview:** the whole PC's CPU, memory, network and drives, a tile for each server, backups, and recent errors and warnings.
 - **A page for each server:** CPU, RAM, players and how long it has been online.
+- **History:** players, load, crashes and disk space over 30 days, as on the [History tab](history.md). Needs 1.12.35 or newer.
 - **Controls:** Start, Restart, Stop, Force kill, Back up, and **Restart if it crashes**.
 - **Console:** watch it live, send commands, or pick one from **Quick actions**.
 - **Details:** backup and schedule settings, the ports players use, the world name and the player limit. A dash means RSM could not find it for that game. Changing schedules needs a switch on your PC (see below).
@@ -63,7 +64,7 @@ These are off until you tick them in **App Settings** under **Ronin Citadel Port
 | :--- | :--- |
 | **Allow settings editing from Citadel** | View and change a server's settings files. Passwords are hidden, and a backup is made before every save |
 | **Allow adding and removing servers from Citadel** | Install a new server, and remove a stopped one |
-| **Allow restore, updates and schedules from Citadel** | Change schedules, restore a backup to a stopped server, and update a game. A restart countdown and cancelling one work without it |
+| **Allow restore, updates and schedules from Citadel** | Change schedules, restore a backup to a stopped server, update a game, and clear a server's history. A restart countdown and cancelling one work without it |
 | **Show this PC's health checks on Citadel** | See the results of the PC health card: each check's result and one sentence about it. Needs 1.12.13 or newer |
 
 Removing a server keeps its files. Choosing to uninstall it as well deletes the folder, and only if Server Manager downloaded it after this version, no other server uses it, and its world could be backed up first. Mods and other extra files in that folder are not in the backup.

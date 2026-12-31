@@ -122,6 +122,15 @@ RSM uses Electron's IPC to communicate between the **main process** (`main.js`) 
 
 Every `upkeep:` call resolves to `{ success, error?, ... }`.
 
+## History
+
+| Channel | Type | What it does |
+| :--- | :--- | :--- |
+| `usage:get` | invoke | One server's history `{ serverId, range: '24h'\|'7d'\|'30d' }` |
+| `usage:clear` | invoke | Delete one server's history `{ serverId }` |
+
+Both resolve to `{ success, error?, ... }`.
+
 ## Portal connection
 
 | Channel | Type | What it does |
