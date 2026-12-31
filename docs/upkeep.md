@@ -34,6 +34,8 @@ RSM cannot do this for Minecraft or Terraria (download the new server from their
 
 ## Restart or update with a countdown
 
+!!! info "Needs Server Manager 1.12.19 or newer"
+
 Click **Restart server…** or **Update game…** and choose:
 
 - **In 5 minutes**, which is already chosen
@@ -48,6 +50,8 @@ A countdown that ends while the server is still loading waits until it has loade
 Space Engineers can take about a minute to shut down, so its restarts take that much longer. Server Manager says so when you pick one.
 
 ## Schedules
+
+!!! info "Needs Server Manager 1.12.19 or newer"
 
 Long-running servers often slow down, so a daily restart at a quiet hour helps. Click **Add a schedule** for a restart, update or backup, **every day**, on **chosen days** or **once**. A server can have up to 20.
 
