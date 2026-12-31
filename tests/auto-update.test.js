@@ -164,3 +164,31 @@ test('the choice is checked before it is saved', () => {
         assert.throws(() => checkedChoice(...bad), JSON.stringify(bad));
     }
 });
+
+test('an install or another job in between does not restart the 5 minutes', async () => {
+    const { state, tickAt, done } = setup([server('a', 'empty')]);
+    state.empty.add('a');
+    await tickAt(0);
+    state.busy.add('a'); // another game is being installed, or a backup is running
+    await tickAt(2);
+    state.busy.clear();
+    await tickAt(5);
+    assert.deepStrictEqual(done(), ['update a']);
+});
+
+test('a refusal because something else was busy does not use up the version', async () => {
+    let refuse = true;
+    const one = server('a', 'empty');
+    let asked = 0;
+    const { state, tickAt } = setup([one], {
+        update: async () => { asked += 1; if (refuse) throw Object.assign(new Error('busy'), { reason: 'busy' }); },
+    });
+    state.running.clear();
+    await tickAt(0);
+    assert.strictEqual(asked, 1);
+    assert.strictEqual(one.autoUpdate.tried, undefined);
+    refuse = false;
+    await tickAt(1);
+    assert.strictEqual(asked, 2);
+    assert.ok(one.autoUpdate.tried);
+});

@@ -170,3 +170,47 @@ test('asking a game to save waits for it to finish writing', async () => {
     assert.deepStrictEqual(calls, ['say a save-all']);
     assert.strictEqual(waited.length, 1);
 });
+
+test('a server waiting to start after a reboot is not started while it is being updated', async () => {
+    let finish;
+    const { upkeep, calls } = setup([{ id: 'a', name: 'A', root: 'R', upkeep: { startAfterBoot: true } }], {
+        updateGame: () => new Promise(done => setTimeout(() => { calls.push('update R'); done(); }, 30)),
+        pause: () => new Promise(done => setTimeout(done, 5)),
+    });
+    const updating = upkeep.update('a');
+    await new Promise(done => setImmediate(done));
+    await upkeep.startAfterBoot();
+    await updating;
+    assert.deepStrictEqual(calls.filter(call => /^(update|start)/.test(call)), ['update R', 'start a']);
+});
+
+test('nothing is stopped while another game is being installed', async () => {
+    const taken = () => { throw Object.assign(new Error('Another game is being installed.'), { reason: 'busy' }); };
+    const { upkeep, calls, running } = setup([{ id: 'a', name: 'A', root: 'R', running: true }], { claimInstaller: taken });
+    await assert.rejects(upkeep.update('a'), error => error.reason === 'busy');
+    assert.ok(running.has('a'));
+    assert.deepStrictEqual(calls, []);
+});
+
+test('the installer is held for the whole update and given back', async () => {
+    const held = [];
+    const { upkeep, calls } = setup([{ id: 'a', name: 'A', root: 'R', running: true }], {
+        claimInstaller: () => { held.push('claim'); calls.push('claim'); return () => calls.push('release'); },
+        updateGame: async () => { throw new Error('no disk'); },
+    });
+    await assert.rejects(upkeep.update('a'), /no disk/);
+    assert.strictEqual(calls[0], 'claim');
+    assert.strictEqual(calls.at(-1), 'release');
+});
+
+test('a server whose update failed part way is not started after a reboot', async () => {
+    const { upkeep, calls } = setup([{ id: 'a', name: 'A', root: 'R', upkeep: { startAfterBoot: true } }], {
+        updateGame: () => new Promise((done, fail) => setTimeout(() => fail(new Error('disk full')), 30)),
+        pause: () => new Promise(done => setTimeout(done, 5)),
+    });
+    const updating = assert.rejects(upkeep.update('a'), /disk full/);
+    await new Promise(done => setImmediate(done));
+    await upkeep.startAfterBoot();
+    await updating;
+    assert.ok(!calls.includes('start a'));
+});

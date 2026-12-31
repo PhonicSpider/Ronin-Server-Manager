@@ -6,6 +6,7 @@
 const { savedSchedules, nextRun, dueNow } = require('./schedules');
 
 const SAVE_SETTLE_MILLISECONDS = 8000;
+const BOOT_BUSY_MILLISECONDS = 5000;
 
 function upkeepSettings(server) {
     const saved = server.upkeep || {};
@@ -26,10 +27,11 @@ const ASKED_FOR = ['manual', 'before-removal'];
 
 function createUpkeep({
     getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor,
-    updatePlan, updateGame, waitReady, freeMemory, log, record = () => {}, now = () => new Date(),
+    updatePlan, updateGame, claimInstaller = () => () => {}, waitReady, freeMemory, log, record = () => {}, now = () => new Date(),
     pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
 }) {
     const busy = new Map();         // id -> what it is doing
+    const halfUpdated = new Set();  // id of a server whose files an update left unfinished
     const backedUp = new Set();     // 'id schedule time', so each run happens once
     let jobs = Promise.resolve();   // scheduled jobs, one behind another
     const lastTimed = new Map();    // id -> time of the last timed backup, or first sighting
@@ -44,7 +46,7 @@ function createUpkeep({
     // Refuses a second job on any of these servers.
     async function exclusive(servers, doing, work) {
         const taken = servers.find(server => busy.has(server.id));
-        if (taken) throw new Error(`"${taken.name}" is busy ${busy.get(taken.id)}. Try again when that has finished.`);
+        if (taken) throw Object.assign(new Error(`"${taken.name}" is busy ${busy.get(taken.id)}. Try again when that has finished.`), { reason: 'busy' });
         for (const server of servers) busy.set(server.id, doing);
         try {
             return await work();
@@ -131,7 +133,13 @@ function createUpkeep({
                 if (theirs?.root.toLowerCase() === plan.root.toLowerCase()) sharing.push(other);
             }
         }
-        const run = () => exclusive(sharing, 'being updated', async () => {
+        // Only one install or update at a time: taken before anything is stopped.
+        const holding = async (work) => {
+            const release = claimInstaller();
+            try { return await work(); }
+            finally { release(); }
+        };
+        const run = () => exclusive(sharing, 'being updated', () => holding(async () => {
             const wasRunning = sharing.filter(one => isRunning(one.id));
             for (const one of wasRunning) await tell(one, 'The server is going down for an update in a moment.');
             try {
@@ -147,12 +155,18 @@ function createUpkeep({
                 throw error;
             }
             // After a failed download the files may be half new: stay stopped.
-            await updateGame(plan.root, server);
+            try {
+                await updateGame(plan.root, server);
+            } catch (error) {
+                for (const one of sharing) halfUpdated.add(one.id);
+                throw error;
+            }
+            for (const one of sharing) halfUpdated.delete(one.id);
             log(id, 'The game is up to date.');
             record(id, 'update-done', 'updated the game.');
             await startAll(wasRunning);
             return { updated: sharing.map(one => one.name) };
-        });
+        }));
         try {
             return await run();
         } catch (error) {
@@ -215,6 +229,9 @@ function createUpkeep({
     async function startAfterBoot() {
         const queue = getServers().filter(server => upkeepSettings(server).startAfterBoot && !isRunning(server.id));
         for (const [index, server] of queue.entries()) {
+            // An update or restore that began while it waited its turn goes first.
+            while (busy.has(server.id)) await pause(BOOT_BUSY_MILLISECONDS);
+            if (halfUpdated.has(server.id)) continue; // stays stopped, as update() leaves it
             const needed = (server.lastMemoryMB || 0) * 1024 * 1024;
             if (needed > freeMemory()) {
                 const waiting = queue.slice(index).map(one => one.name);

@@ -39,7 +39,7 @@ async function until(done, timeout, message) {
 function createUpkeepApp(deps) {
     const {
         app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
-        replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall,
+        replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall, claimInstaller,
         trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record, askSteam, fetchJson,
         isLoading, raise, nobodyOn, isInstalling,
     } = deps;
@@ -162,7 +162,7 @@ function createUpkeepApp(deps) {
     const backups = createBackupService({ archive: zipStore, locate, destinationRoot: backupFolder });
     const upkeep = createUpkeep({
         getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor, waitReady, log,
-        updatePlan,
+        updatePlan, claimInstaller,
         updateGame: async (root, server) => {
             const { appId, release } = await updatePlan(server);
             trustDirectory(root);
@@ -176,7 +176,7 @@ function createUpkeepApp(deps) {
     const countdownFile = path.join(app.getPath('userData'), 'countdowns.json');
     const countdowns = createCountdowns({
         getServers, isRunning, isLoading, persist, log, raise,
-        busy: id => upkeep.busy(id),
+        busy: (id, what) => upkeep.busy(id) || (what === 'update' && isInstalling() ? 'installing' : null),
         needsAdmin: async server => {
             const running = processInfo(server.id);
             return running ? !(await canStop(running.pid)) : false;

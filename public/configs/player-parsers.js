@@ -167,7 +167,10 @@ const says = (reply, pattern) => pattern.test(String(reply ?? ''));
 export const sevenDaysNobody = reply => says(reply, /^Total of 0 in the game/m);
 export const arkNobody = reply => says(reply, /^No Players Connected\s*$/m);
 export const sourceNobody = reply => says(reply, /^players\s*:\s*0 humans\b/m);
-export const zomboidNobody = reply => says(reply, /^Players connected \(0\)/m) && !says(reply, /^Players connected \([1-9]/m);
+// The dedicated server prints its answer behind its own log prefix.
+const ZOMBOID_ANSWER = String.raw`^(?:LOG\s*:\s*General\b[^>\n]*> )?Players connected `;
+export const zomboidNobody = reply => says(reply, new RegExp(ZOMBOID_ANSWER + String.raw`\(0\)`, 'm'))
+    && !says(reply, new RegExp(ZOMBOID_ANSWER + String.raw`\([1-9]`, 'm'));
 export const terrariaNobody = reply => says(reply, /^(?::\s*)?No players connected\.\s*$/im);
 // The column headings, and no numbered row under them.
 export const conanNobody = reply => says(reply, /^\s*Idx\s*\|\s*Char name/m) && !says(reply, /^\s*\d+\s*\|/m);

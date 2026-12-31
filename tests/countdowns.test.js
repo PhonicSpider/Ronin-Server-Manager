@@ -184,3 +184,19 @@ test('jobs due at the same time run one behind another', async () => {
     await countdowns.settled();
     assert.deepStrictEqual(started, ['a', 'b']);
 });
+
+test('an update countdown waits while another game is being installed, a restart does not', async () => {
+    let installing = true;
+    const { countdowns, calls, tickAt } = setup([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], {
+        busy: (id, what) => (what === 'update' && installing ? 'installing' : null),
+    });
+    await countdowns.start('a', { what: 'update', minutes: 1 });
+    await countdowns.start('b', { what: 'restart', minutes: 1 });
+    await tickAt('04:01');
+    await countdowns.settled();
+    assert.deepStrictEqual(calls.filter(call => !call.startsWith('say')), ['restart b']);
+    installing = false;
+    await tickAt('04:02');
+    await countdowns.settled();
+    assert.ok(calls.includes('update a'));
+});

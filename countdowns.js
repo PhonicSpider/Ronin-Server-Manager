@@ -94,7 +94,7 @@ function createCountdowns({
         if (running.has(id)) throw refuse(`"${server.name}" already has a countdown. Cancel or delay that one.`, 'busy');
         if (what === 'restart' && !isRunning(id)) throw refuse(`"${server.name}" is not running.`, 'server_not_running');
         if (blocked) throw refuse(`"${server.name}" runs with Administrator rights RSM does not have. Restart RSM as Administrator.`, 'needs_admin');
-        if (ends <= now().getTime() && busy(id)) throw refuse(`"${server.name}" is busy ${busy(id)}. Try again when that has finished.`, 'busy');
+        if (ends <= now().getTime() && busy(id, what)) throw refuse(`"${server.name}" is busy ${busy(id, what)}. Try again when that has finished.`, 'busy');
         await begin(server, what, ends, times, startedBy, false);
         return current(id);
     }
@@ -179,10 +179,10 @@ function createCountdowns({
             }
             one.waitingSince ??= time.getTime();
             if (isLoading(id)) { one.busySince = undefined; continue; }
-            if (busy(id)) {
+            if (busy(id, one.what)) {
                 one.busySince ??= time.getTime();
                 if (time.getTime() - one.busySince >= BUSY_WAIT_MILLISECONDS) {
-                    log(id, `The ${NOUN[one.what]} was given up: the server was busy ${busy(id)} for 30 minutes.`);
+                    log(id, `The ${NOUN[one.what]} was given up: the server was busy ${busy(id, one.what)} for 30 minutes.`);
                     end(id, 'countdown-failed');
                 }
                 continue;

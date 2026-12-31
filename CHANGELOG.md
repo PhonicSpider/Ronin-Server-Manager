@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### 1.12.34-beta
+- Fixed: a server whose update failed part way could still be started by the start-after-reboot queue.
+
+### 1.12.33-beta
+- Fixed: if one settings file could not be put back after an update, the others were not put back either.
+
+### 1.12.32-beta
+- Fixed: an update that ran into another game being installed left its server stopped. Nothing is stopped now, and a countdown waits for the install to finish.
+
+### 1.12.31-beta
+- Fixed: a server still waiting to start after a reboot could be updated and then started while the download was running.
+
+### 1.12.30-beta
+- Fixed: "Update when no one is on" never saw a Project Zomboid server as empty, so it never updated.
+
+### 1.12.29-beta
+- Fixed: updating a server could replace your settings file with the one that comes with the download (seen with tModLoader). Your settings files are now put back after every update.
+
+### 1.12.28-beta
+- Fixed: installing or updating another server restarted the wait for an empty server, so an update could keep being put off.
+
 ### 1.12.27-beta
 - Game updates can now happen on their own. On a server's Upkeep tab, choose Tell me (as before), Update when no one is on, or Update after a countdown.
 

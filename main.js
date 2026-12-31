@@ -38,6 +38,7 @@ const { createPortalServers } = require('./portal-servers');
 const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
 const { createModsService } = require('./mods-service');
+const { keepSettings } = require('./keep-settings');
 const { installWithRetry } = require('./steamcmd-retry');
 const { createLoadingTracker, confirmStopQuestion } = require('./server-loading');
 const { createPlayerChannel } = require('./player-channel');
@@ -1918,19 +1919,22 @@ ipcMain.handle('config-backup-folder', (event, folder) => {
     return settingsBackupFolder();
 });
 
+// Every settings file of a saved server, as the editor and Citadel see them.
+async function serverSettingsFiles(server) {
+    const { settingsFiles } = await import('./public/configs/settings-files.js');
+    maskRegistry = await loadRegistry();
+    return settingsFiles(server, {
+        read: (filePath) => {
+            try { return fs.readFileSync(configFileGuard.authorizeConfigFile(filePath), 'utf8'); }
+            catch { return ''; } // not there, or not a file RSM may open
+        },
+    });
+}
+
 const remoteSettings = createRemoteSettings({
     isAllowed:  async () => (await loadCitadelConfig()).allowSettingsEdit === true,
     findServer: id => managedServers.find(server => server.id === id),
-    listFiles:  async (server) => {
-        const { settingsFiles } = await import('./public/configs/settings-files.js');
-        maskRegistry = await loadRegistry();
-        return settingsFiles(server, {
-            read: (filePath) => {
-                try { return fs.readFileSync(configFileGuard.authorizeConfigFile(filePath), 'utf8'); }
-                catch { return ''; } // not there, or not a file RSM may open
-            },
-        });
-    },
+    listFiles:  serverSettingsFiles,
     authorize:  filePath => configFileGuard.authorizeConfigFile(filePath),
     backup:     (filePath, server) => backupSettingsFile(filePath, settingsBackupFolder(), server.type, server.name),
     isRunning:  id => Boolean(activeProcesses[id]),
@@ -3230,20 +3234,29 @@ upkeepApp = createUpkeepApp({
     trustDirectory: (folder) => configFileGuard.trustDirectory(folder),
     askSteam:       steamcmdAppInfo,
     fetchJson,
-    updateInstall:  async ({ root, appId, release, onLog }) => {
-        // Shares SteamCMD with installs, from the window or Citadel.
-        if (installBusy) throw new Error('Another game is being installed or updated. Try again when it has finished.');
+    // Shares SteamCMD with installs, from the window or Citadel. An update takes
+    // it before stopping anything and gives it back when it is over.
+    claimInstaller: () => {
+        if (installBusy) throw Object.assign(new Error('Another game is being installed or updated. Try again when it has finished.'), { reason: 'busy' });
         installBusy = true;
-        try {
-            if (release) {
-                await installRelease({ ...release, installDir: root, fetchJson, download: downloadFile, extract: unzip, onLog });
-                return;
-            }
-            const { exePath } = await steamcmdEnsure(path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD'));
-            await steamcmdInstallApp({ exePath, appId, installDir: root, onLog, validate: false });
-        } finally {
-            installBusy = false;
-        }
+        return () => { installBusy = false; };
+    },
+    updateInstall:  async ({ root, appId, release, onLog }) => {
+        // Every server in this folder keeps its own settings through the update.
+        const listed = await Promise.all(managedServers.map(serverSettingsFiles));
+        const kept = await keepSettings({
+            root,
+            files: listed.flat().map(entry => path.resolve(entry.path)),
+            run: async () => {
+                if (release) {
+                    await installRelease({ ...release, installDir: root, fetchJson, download: downloadFile, extract: unzip, onLog });
+                    return;
+                }
+                const { exePath } = await steamcmdEnsure(path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD'));
+                await steamcmdInstallApp({ exePath, appId, installDir: root, onLog, validate: false });
+            },
+        });
+        if (kept.length) onLog(`[RSM] Kept your settings: ${kept.join(', ')}.`);
     },
     addServers: (added) => {
         if (!added.length) return;

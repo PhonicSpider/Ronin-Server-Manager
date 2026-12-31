@@ -80,3 +80,12 @@ test('the roster only says nobody when it can be sure', async () => {
     running = false;
     assert.strictEqual(await roster.nobody('text'), false);
 });
+
+test('Project Zomboid answers behind its log prefix', async () => {
+    const { zomboidNobody } = await import('../public/configs/player-parsers.js');
+    const typed = 'LOG  : General      f:0 st:281,829,615> command entered via server console (System.in): "players"\r\n';
+    assert.strictEqual(zomboidNobody(`${typed}LOG  : General      f:0 st:281,829,645> Players connected (0): \n\r\n`), true);
+    assert.strictEqual(zomboidNobody(`${typed}LOG  : General      f:0 st:281,829,645> Players connected (1): \n-Ada\r\n`), false);
+    // Something a player wrote is not the server's answer.
+    assert.strictEqual(zomboidNobody('LOG  : Chat         f:0> Ada said > Players connected (0): '), false);
+});

@@ -45,8 +45,15 @@ function createAutoUpdate({
     async function updateNow(pending, updates) {
         noteTried(pending, updates);
         const [server] = pending;
-        try { await update(server.id); }
-        catch (error) { log(server.id, `The automatic update did not happen: ${error.message}`); }
+        try {
+            await update(server.id);
+        } catch (error) {
+            log(server.id, `The automatic update did not happen: ${error.message}`);
+            if (error.reason !== 'busy') return;
+            // Nothing was touched, so this version still has its try.
+            for (const one of pending) delete one.autoUpdate.tried;
+            persist();
+        }
     }
 
     async function allEmpty(servers) {
@@ -93,10 +100,7 @@ function createAutoUpdate({
                 waits.delete(key);
                 continue;
             }
-            if (servers.some(server => busy(server.id) || isLoading(server.id) || countdowns.current(server.id))) {
-                waits.delete(key);
-                continue;
-            }
+            if (servers.some(server => busy(server.id) || isLoading(server.id) || countdowns.current(server.id))) continue; // not the end of an empty spell
             const running = servers.filter(server => isRunning(server.id));
             if (!running.length) await updateNow(pending, updates);
             // One server waiting for an empty game makes them all wait.
