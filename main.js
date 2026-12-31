@@ -874,6 +874,7 @@ ipcMain.on('save-servers', (event, updatedList) => {
             // Kept by the main process; the window's copy may be older.
             upkeep: existing?.upkeep,
             schedules: existing?.schedules,
+            autoUpdate: existing?.autoUpdate,
             backupPaths: existing?.backupPaths,
             lastMemoryMB: existing?.lastMemoryMB,
             autoRestart: existing ? existing.autoRestart : newServer(newSrv).autoRestart,
@@ -1947,7 +1948,7 @@ const portalUpkeep = createPortalUpkeep({
     isAllowed:  async () => (await loadCitadelConfig()).allowUpkeepChanges === true,
     findServer: id => managedServers.find(server => server.id === id),
     describe:   id => upkeepApp.api.describe(id),
-    save:       (id, settings, schedules) => upkeepApp.api.save(id, settings, schedules),
+    save:       (id, settings, schedules, choice) => upkeepApp.api.save(id, settings, schedules, choice),
     countdowns: {
         start:   (id, options) => upkeepApp.countdowns.start(id, options),
         delay:   (id, minutes) => upkeepApp.countdowns.delay(id, minutes),
@@ -2977,7 +2978,7 @@ function rememberCitadelSwitches(config) {
 // The Windows version Citadel's staff need when something goes wrong.
 function announceFacts() {
     // `features` tells Citadel what to offer without comparing versions.
-    const facts = { switches: citadelSwitches, features: ['schedules'] };
+    const facts = { switches: citadelSwitches, features: ['schedules', 'auto-update'] };
     try {
         const key = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
         facts.windows = { build: Number(registryText(key, 'CurrentBuildNumber')), release: registryText(key, 'DisplayVersion') };
@@ -3151,6 +3152,8 @@ ipcMain.handle('citadel-download-version', async (event, { game, versionId, dest
 const playerRoster = createPlayerRoster({
     findServer: id => managedServers.find(server => server.id === id),
     getSpec:    async server => (await loadRegistry())[server.type]?.players,
+    getNobody:  async server => (await loadRegistry())[server.type]?.nobodyOn,
+    countOnline: serverProtocols.playersOnline,
     isRunning:  id => Boolean(activeProcesses[id]),
     ask:        createPlayerChannel({
         protocols: serverProtocols,
@@ -3210,6 +3213,8 @@ upkeepApp = createUpkeepApp({
         for (const [id, { latest }] of Object.entries(updates)) serverEvents.once(`game:${id}`, latest, id, 'update-available');
     },
     app, ipcMain, dialog, replyToWindow, loadRegistry, runExecutable,
+    nobodyOn:       id => playerRoster.nobody(id),
+    isInstalling:   () => installBusy,
     record:         serverHistory.record,
     raise:          (id, code, ends) => serverEvents.record(id, code, { ends }),
     isLoading:      id => loading.isLoading(id),

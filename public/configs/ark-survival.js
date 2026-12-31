@@ -1,4 +1,4 @@
-import { arkList } from './player-parsers.js';
+import { arkList, arkNobody } from './player-parsers.js';
 import { arkQuickSetup, arkSaveLocations, arkConnection, arkPortSettings } from './ark-quick-setup.js';
 
 export const ark = {
@@ -13,6 +13,7 @@ export const ark = {
         announce: text => `ServerChat ${text}`,
     },
 
+    nobodyOn: arkNobody,
     meta: {
         displayName: 'ARK: Survival Evolved',
         icon: 'logos/arksLogo.png',

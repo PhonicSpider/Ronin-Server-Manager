@@ -159,3 +159,23 @@ export function dstList(reply) {
     return lines(reply).map(line => line.match(/\[\d+\]\s+\((KU_[\w-]+)\)\s+(.+?)(?:\s+<(\w+)>)?$/)).filter(Boolean)
         .map(([, id, name, character]) => player(id, name, [['Character', character], ['User ID', id]]));
 }
+
+// The reply that states nobody is on. An empty player list is not enough: a
+// reply that could not be read gives one too.
+const says = (reply, pattern) => pattern.test(String(reply ?? ''));
+
+export const sevenDaysNobody = reply => says(reply, /^Total of 0 in the game/m);
+export const arkNobody = reply => says(reply, /^No Players Connected\s*$/m);
+export const sourceNobody = reply => says(reply, /^players\s*:\s*0 humans\b/m);
+export const zomboidNobody = reply => says(reply, /^Players connected \(0\)/m) && !says(reply, /^Players connected \([1-9]/m);
+export const terrariaNobody = reply => says(reply, /^(?::\s*)?No players connected\.\s*$/im);
+// The column headings, and no numbered row under them.
+export const conanNobody = reply => says(reply, /^\s*Idx\s*\|\s*Char name/m) && !says(reply, /^\s*\d+\s*\|/m);
+
+// Both headings, so the reply is whole, and no player between them.
+export function squadNobody(reply) {
+    const all = lines(reply);
+    const start = all.indexOf('----- Active Players -----');
+    const gone = all.findIndex(line => line.startsWith('----- Recently Disconnected'));
+    return start >= 0 && gone > start && !all.slice(start + 1, gone).some(line => line.startsWith('ID:'));
+}

@@ -5,6 +5,7 @@
 // what the Restart button could already do: a restart countdown, and cancelling.
 
 const { checkedSchedules } = require('./schedules');
+const { checkedChoice } = require('./auto-update');
 
 const OFF_MESSAGE = 'Restoring, updating and changing schedules from Citadel is turned off on this computer.';
 const LISTED_BACKUPS = 50;
@@ -18,6 +19,11 @@ function checkedSettings(given) {
     if (typeof startAfterBoot !== 'boolean') throw new Error('Start after reboot must be on or off.');
     return { backupEveryHours, keep, restartAt, startAfterBoot };
 }
+
+// Beside the settings, never inside them: Citadel reads the settings strictly.
+const automaticFields = ({ autoUpdate, autoUpdateChoices }) => (autoUpdate
+    ? { autoUpdate: autoUpdate.mode, autoUpdateMinutes: autoUpdate.minutes, ...(autoUpdateChoices && { autoUpdateChoices }) }
+    : {});
 
 // clean(serverId, text) removes passwords and paths.
 function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, update, clean, countdowns, clock }) {
@@ -37,14 +43,17 @@ function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, up
                 countdown: found.countdown,
                 clock: clock?.(),
                 canMessage: found.canMessage,
+                ...automaticFields(found),
             };
         },
 
-        // Both are checked before either is saved. No schedules means leave them.
-        'upkeep-save': async (server, { settings, schedules }) => {
+        // All are checked before any is saved. What is left out stays as it was.
+        'upkeep-save': async (server, { settings, schedules, autoUpdate, autoUpdateMinutes }) => {
             const checked = checkedSettings(settings);
-            const saved = await save(server.id, checked, schedules === undefined ? undefined : checkedSchedules(schedules));
-            return { settings: saved.settings, ...(saved.schedules && { schedules: saved.schedules }) };
+            const saved = await save(server.id, checked,
+                schedules === undefined ? undefined : checkedSchedules(schedules),
+                autoUpdate === undefined ? undefined : checkedChoice(autoUpdate, autoUpdateMinutes));
+            return { settings: saved.settings, ...(saved.schedules && { schedules: saved.schedules }), ...automaticFields(saved) };
         },
 
         'countdown-start': async (server, { what, minutes, at, warnings }) => {

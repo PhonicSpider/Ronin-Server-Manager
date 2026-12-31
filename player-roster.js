@@ -31,7 +31,7 @@ function fill(template, player, inputs = {}) {
         .replace(/<(\w+)>|\{(name|id)\}/g, (match, typed, known) => (typed ? safe(inputs[typed], typed) : safe(player[known], known)));
 }
 
-function createPlayerRoster({ findServer, getSpec, isRunning, ask, now = Date.now }) {
+function createPlayerRoster({ findServer, getSpec, getNobody, countOnline, isRunning, ask, now = Date.now }) {
     const firstSeen = new Map(); // server id -> Map(player id -> time)
 
     async function read(serverId) {
@@ -102,6 +102,22 @@ function createPlayerRoster({ findServer, getSpec, isRunning, ask, now = Date.no
         return { done: true, command, output: String(output ?? '').slice(0, 2000) };
     }
 
+    // True only when the game states that no one is on.
+    async function nobody(serverId) {
+        try {
+            const server = findServer(serverId);
+            if (!server || !isRunning(serverId)) return false;
+            const says = await getNobody(server);
+            if (says === 'count') return await countOnline(server) === 0;
+            if (typeof says !== 'function') return false;
+            const spec = await getSpec(server);
+            if (!spec || spec.problem?.(server)) return false;
+            return says(await ask(server, spec, spec.command)) === true;
+        } catch {
+            return false; // no answer is not the same as no one
+        }
+    }
+
     // The portal's messages.
     async function handle(type, message = {}) {
         const need = key => {
@@ -118,7 +134,7 @@ function createPlayerRoster({ findServer, getSpec, isRunning, ask, now = Date.no
         throw new Error('Unknown player message');
     }
 
-    return { list, detail, act, handle };
+    return { list, detail, act, handle, nobody };
 }
 
 module.exports = { createPlayerRoster };

@@ -21,6 +21,7 @@ export const rust = {
         ownBackups: 'Rust keeps its own save backups (server.savebackupcount).',
     },
 
+    nobodyOn: 'count',
     meta: {
         displayName: 'Rust',
         icon: 'logos/rustLogo.png',

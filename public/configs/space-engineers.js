@@ -79,6 +79,7 @@ export const spaceEngineers = {
         ownBackups: 'Space Engineers keeps its own backups (MaxBackupSaves in the world settings).',
     },
 
+    nobodyOn: 'count',
     meta: {
         displayName: 'Space Engineers',
         icon: 'logos/seLogo.png',

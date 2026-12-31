@@ -2294,6 +2294,8 @@ textarea:focus {
 .upkeep-hint { color: var(--dim); font-size: 13px; margin: 4px 0 10px; }
 .upkeep-note { font-size: 13px; margin: 6px 0 0; min-height: 1em; }
 .upkeep-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0; }
+.upkeep-line[hidden] { display: none; }
+#upkeep-auto { background: var(--input-bg); color: var(--input-color); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; color-scheme: dark; }
 .upkeep-line input[type="number"], .upkeep-line input[type="time"] { width: 90px; background: var(--input-bg); color: var(--input-color); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; color-scheme: dark; }
 .upkeep-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .upkeep-list { max-height: 220px; overflow-y: auto; margin-bottom: 10px; }

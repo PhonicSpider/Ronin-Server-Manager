@@ -1,4 +1,4 @@
-import { squadList } from './player-parsers.js';
+import { squadList, squadNobody } from './player-parsers.js';
 import { win } from './server-files.js';
 import { setLine, readLine } from './config-writers.js';
 
@@ -26,6 +26,7 @@ export const squad = {
     },
     upkeep: { announce: text => `AdminBroadcast ${text}` },
 
+    nobodyOn: squadNobody,
     meta: { displayName: 'Squad', icon: 'logos/squadLogo.png' },
     forge: { appId: '403240', relExe: 'SquadGame\\Binaries\\Win64\\SquadGameServer.exe' },
     backend: {

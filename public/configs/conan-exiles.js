@@ -1,4 +1,4 @@
-import { conanList } from './player-parsers.js';
+import { conanList, conanNobody } from './player-parsers.js';
 import { win } from './server-files.js';
 import { setLine, readIni, setIni } from './config-writers.js';
 
@@ -12,6 +12,7 @@ export const conanExiles = {
         ownBackups: "Conan Exiles copies its database on a timer. The setting is in the game's settings files.",
     },
 
+    nobodyOn: conanNobody,
     meta: {
         displayName: 'Conan Exiles',
         icon: 'logos/conanLogo.png',

@@ -49,6 +49,24 @@ A countdown that ends while the server is still loading waits until it has loade
 
 Space Engineers can take about a minute to shut down, so its restarts take that much longer. Server Manager says so when you pick one.
 
+## Updating a game on its own
+
+!!! info "Needs Server Manager 1.12.27 or newer"
+
+Server Manager looks for new game versions when it opens and every 6 hours. On a server's **Upkeep** tab, **When a game update is out** says what happens then:
+
+- **Tell me**, which is already chosen. The server is marked and gets an **Update game** button.
+- **Update when no one is on**. The update starts once no one has been on for 5 minutes. A stopped server is updated right away.
+- **Update after a countdown**. Players are warned and the countdown runs, 15 minutes unless you change it. You can delay or cancel it. A stopped server is updated right away.
+
+A backup is made before every update. Each new version is tried once: if the update fails, or you cancel its countdown, press **Update game** yourself or wait for the next version.
+
+Servers that share one install are updated together, and only if none of them is set to **Tell me**.
+
+**Update when no one is on** is offered only for games that say for certain that nobody is on: 7 Days to Die, ARK (both), Conan Exiles, Counter-Strike 2, Garry's Mod, Left 4 Dead 2, Palworld, Project Zomboid, Rust, Satisfactory, Space Engineers, Squad, Team Fortress 2 and tModLoader. The server needs its player list set up (RCON or the remote API, where the game uses one). If the answer cannot be read, Server Manager waits.
+
+Minecraft, Terraria and copies installed through Steam are not updated by Server Manager, so they do not show this choice.
+
 ## Schedules
 
 !!! info "Needs Server Manager 1.12.19 or newer"

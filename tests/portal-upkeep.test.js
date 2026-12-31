@@ -141,3 +141,30 @@ test('an update that cannot run is refused when the countdown starts, not at the
     await assert.rejects(ask('countdown-start', { what: 'update', minutes: 5 }), /belongs to Steam/);
     assert.deepStrictEqual(made, []);
 });
+
+test('the automatic update choice travels beside the settings', async () => {
+    const saved = [];
+    const found = { settings: good, backups: [], updateProblem: '', schedules: [], autoUpdate: { mode: 'countdown', minutes: 30 }, autoUpdateChoices: ['off', 'countdown'] };
+    const { ask } = setup({
+        describe: async () => found,
+        save: async (id, settings, schedules, choice) => { saved.push(choice); return { settings, autoUpdate: choice || found.autoUpdate }; },
+    });
+    const got = await ask('upkeep-get');
+    assert.strictEqual(got.autoUpdate, 'countdown');
+    assert.strictEqual(got.autoUpdateMinutes, 30);
+    assert.deepStrictEqual(got.autoUpdateChoices, ['off', 'countdown']);
+    assert.ok(!('autoUpdate' in got.settings));
+
+    const answer = await ask('upkeep-save', { settings: good, autoUpdate: 'off' });
+    assert.strictEqual(answer.autoUpdate, 'off');
+    assert.ok(!('autoUpdate' in answer.settings));
+    await ask('upkeep-save', { settings: good }); // today's portal
+    assert.deepStrictEqual(saved, [{ mode: 'off', minutes: 15 }, undefined]);
+    await assert.rejects(ask('upkeep-save', { settings: good, autoUpdate: 'sometimes' }));
+});
+
+test('a game Server Manager cannot update says nothing about automatic updates', async () => {
+    const { ask } = setup();
+    const got = await ask('upkeep-get');
+    assert.ok(!('autoUpdate' in got) && !('autoUpdateMinutes' in got) && !('autoUpdateChoices' in got));
+});

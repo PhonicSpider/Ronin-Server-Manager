@@ -1,4 +1,4 @@
-import { zomboidList } from './player-parsers.js';
+import { zomboidList, zomboidNobody } from './player-parsers.js';
 import { win, line } from './server-files.js';
 // Project Zomboid stores its config in %USERPROFILE%\Zomboid\Server\ after first run.
 // All essential settings are passed as launch arguments.
@@ -51,6 +51,7 @@ export const projectZomboid = {
         ownBackups: 'Project Zomboid makes its own backups (BackupsCount in the server settings).',
     },
 
+    nobodyOn: zomboidNobody,
     meta: {
         displayName: 'Project Zomboid',
         icon: 'logos/pzLogo.png',

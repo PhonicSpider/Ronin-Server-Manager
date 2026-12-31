@@ -1,4 +1,4 @@
-import { sourceList } from './player-parsers.js';
+import { sourceList, sourceNobody } from './player-parsers.js';
 import { win } from './server-files.js';
 // Counter-Strike 2 dedicated server. Steam app 730 ships the server inside the game files.
 import { sourceQuickSetup, sourceConnection, sourcePortSettings } from './source-quick-setup.js';
@@ -14,6 +14,7 @@ export const counterStrike2 = {
         announce: text => `say ${text}`,
     },
 
+    nobodyOn: sourceNobody,
     meta: {
         displayName: 'Counter-Strike 2',
         icon: 'logos/cs2Logo.png',

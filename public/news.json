@@ -1,6 +1,11 @@
 {
   "updates": [
     {
+      "id": "auto-update-11227",
+      "title": "Games can update themselves",
+      "text": "Open a server, then Upkeep. Choose to be told, to update when no one is on, or after a countdown that warns players."
+    },
+    {
       "id": "slow-shutdown-11225",
       "title": "A note on slow shutdowns",
       "text": "Space Engineers can take about a minute to shut down. Server Manager now says so at Shutdown and when you restart."
@@ -19,11 +24,6 @@
       "id": "alerts-11218",
       "title": "Ready for Discord alerts",
       "text": "Server Manager now tells Citadel about crashes, stops and updates, for the Discord alerts Citadel is adding."
-    },
-    {
-      "id": "refusals-11217",
-      "title": "Honest stop buttons",
-      "text": "Citadel now says why a server could not be stopped or started, and will not close one that is still loading."
     }
   ]
 }

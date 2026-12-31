@@ -41,6 +41,27 @@
         return answer;
     }
 
+    const AUTO_NOTES = {
+        off: 'The server is marked and gets an Update game button.',
+        empty: 'Updates once no one has been on for 5 minutes. A backup is made first.',
+        countdown: 'Players are warned 10, 5 and 1 minutes before. You can delay or cancel it. A backup is made first.',
+    };
+    const NO_COUNT = 'This game does not report who is on, so it cannot wait for an empty server.';
+
+    // Hidden for a game RSM cannot update.
+    function showAutomatic({ autoUpdate, autoUpdateChoices = [] }) {
+        byId('upkeep-auto-line').hidden = !autoUpdate;
+        byId('upkeep-auto-note').hidden = !autoUpdate;
+        byId('upkeep-auto-minutes-line').hidden = autoUpdate?.mode !== 'countdown';
+        if (!autoUpdate) return;
+        const counts = autoUpdateChoices.includes('empty');
+        const waiting = byId('upkeep-auto').querySelector('[value="empty"]');
+        waiting.hidden = waiting.disabled = !counts;
+        byId('upkeep-auto').value = autoUpdate.mode;
+        byId('upkeep-auto-minutes').value = autoUpdate.minutes;
+        byId('upkeep-auto-note').textContent = !counts && autoUpdate.mode === 'off' ? NO_COUNT : AUTO_NOTES[autoUpdate.mode];
+    }
+
     // ---- Home ----
     async function refreshHome() {
         const list = byId('upkeep-home-list');
@@ -75,6 +96,7 @@
         byId('upkeep-destination').textContent = `Saved in ${answer.backupFolder}`;
         byId('upkeep-update').disabled = Boolean(answer.updateProblem);
         byId('upkeep-update-note').textContent = answer.updateProblem || 'An update stops the server, backs it up, updates it and starts it again.';
+        showAutomatic(answer);
 
         byId('upkeep-places').replaceChildren(...answer.places.map(place =>
             element('li', { textContent: `${place.label}: ${place.path}${place.exists ? '' : ' (not there yet)'}` })));
@@ -97,7 +119,7 @@
     }
 
     // `changes` and `schedules` come from the schedule list; the rest from the boxes.
-    async function write(changes = {}, schedules) {
+    async function write(changes = {}, schedules, automatic = {}) {
         const settings = {
             backupEveryHours: Number(byId('upkeep-every').value) || 0,
             keep: Number(byId('upkeep-keep').value) || 10,
@@ -105,7 +127,7 @@
             startAfterBoot: byId('upkeep-boot').checked,
             ...changes,
         };
-        const answer = await ask('upkeep-note', 'upkeep:save', { id: shownId, settings, schedules });
+        const answer = await ask('upkeep-note', 'upkeep:save', { id: shownId, settings, schedules, ...automatic });
         if (answer.success) await refreshServer();
         return answer;
     }
@@ -144,6 +166,19 @@
 
     for (const name of ['console', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).onclick = () => showTab(name);
     for (const id of ['upkeep-every', 'upkeep-keep', 'upkeep-boot']) byId(id).onchange = saveSettings;
+
+    for (const id of ['upkeep-auto', 'upkeep-auto-minutes']) byId(id).onchange = async () => {
+        const answer = await write({}, undefined, {
+            autoUpdate: byId('upkeep-auto').value,
+            autoUpdateMinutes: Number(byId('upkeep-auto-minutes').value) || 15,
+        });
+        if (answer.success) say('upkeep-note', 'Saved.');
+        else {
+            const why = byId('upkeep-note').textContent;
+            await refreshServer(); // put the boxes back to what is saved
+            say('upkeep-note', why, true);
+        }
+    };
 
     byId('upkeep-now').onclick = async () => {
         const answer = await ask('upkeep-note', 'upkeep:backup', { id: shownId }, 'Backing up...');

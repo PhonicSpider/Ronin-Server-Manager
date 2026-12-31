@@ -1,4 +1,4 @@
-import { arkList } from './player-parsers.js';
+import { arkList, arkNobody } from './player-parsers.js';
 import { arkQuickSetup, arkSaveLocations, arkConnection, arkPortSettings } from './ark-quick-setup.js';
 
 // Printed when the map has loaded. "has successfully started!" comes long before.
@@ -18,6 +18,7 @@ export const arkSurvivalAscended = {
         announce: text => `ServerChat ${text}`,
     },
 
+    nobodyOn: arkNobody,
     meta: {
         displayName: 'ARK: Survival Ascended',
         icon: 'logos/arkAscendedLogo.png',

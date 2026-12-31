@@ -10,6 +10,7 @@ export const satisfactory = {
         return [['Saves', win.join(saved, 'SaveGames')]];
     },
 
+    nobodyOn: 'count',
     meta: {
         displayName: 'Satisfactory',
         icon: 'logos/satisfactoryLogo.png',

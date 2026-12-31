@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 1.12.27-beta
+- Game updates can now happen on their own. On a server's Upkeep tab, choose Tell me (as before), Update when no one is on, or Update after a countdown.
+
 ### 1.12.26-beta
 - Updated a part the app updater uses (js-yaml) to close a security issue.
 

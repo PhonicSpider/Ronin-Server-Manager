@@ -1,3 +1,4 @@
+import { terrariaNobody } from './player-parsers.js';
 import { win, line, baseName } from './server-files.js';
 import { setLine, readLine } from './config-writers.js';
 import { terraria } from './terraria.js';
@@ -35,6 +36,7 @@ export const tmodloader = {
     },
     upkeep: terraria.upkeep,
 
+    nobodyOn: terrariaNobody,
     meta: { displayName: 'tModLoader', icon: 'logos/tmodloaderLogo.png' },
     forge: {
         appId: null,

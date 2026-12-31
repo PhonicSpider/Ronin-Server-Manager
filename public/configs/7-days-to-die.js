@@ -1,4 +1,4 @@
-import { sevenDaysList, sevenDaysInventory } from './player-parsers.js';
+import { sevenDaysList, sevenDaysInventory, sevenDaysNobody } from './player-parsers.js';
 import { win, xml } from './server-files.js';
 import { setXmlProperty, readXmlProperty } from './config-writers.js';
 
@@ -37,6 +37,7 @@ export const sevenDaysToDie = {
         announce: text => `say "${text}"`,
     },
 
+    nobodyOn: sevenDaysNobody,
     meta: {
         displayName: '7 Days to Die',
         icon: 'logos/sevenDaysLogo.png',

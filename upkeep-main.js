@@ -10,6 +10,7 @@ const path = require('path');
 const zipStore = require('./zip-store');
 const { createBackupService, holds } = require('./backup-service');
 const { createGameUpdates } = require('./game-updates');
+const { createAutoUpdate, checkedChoice, modeOf, DEFAULT_MINUTES } = require('./auto-update');
 const { SIX_HOURS } = require('./update-schedule');
 const { installedRelease } = require('./release-download');
 const { createUpkeep, upkeepSettings } = require('./upkeep-service');
@@ -40,7 +41,7 @@ function createUpkeepApp(deps) {
         app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
         replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall,
         trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record, askSteam, fetchJson,
-        isLoading, raise,
+        isLoading, raise, nobodyOn, isInstalling,
     } = deps;
 
     const settingsFile = path.join(app.getPath('userData'), 'upkeep-settings.json');
@@ -166,6 +167,7 @@ function createUpkeepApp(deps) {
             const { appId, release } = await updatePlan(server);
             trustDirectory(root);
             await updateInstall({ root, appId, release, onLog: line => writeConsole(server.id, `${line}\n`) });
+            gameUpdates.check(); // not awaited: the update itself is done
         },
         freeMemory: () => os.freemem(),
         record,
@@ -183,7 +185,6 @@ function createUpkeepApp(deps) {
         run: async (server, what, scheduled) => {
             if (what === 'restart') return upkeep.restart(server.id, { scheduled });
             await upkeep.update(server.id);
-            gameUpdates.check(); // not awaited: the update itself is done
         },
         store: {
             read: () => {
@@ -214,6 +215,9 @@ function createUpkeepApp(deps) {
         if (changed) persist();
     }
 
+    // Whether this game's replies can state that no one is on.
+    const canTellEmpty = async server => Boolean((await loadRegistry())[server.type]?.nobodyOn);
+
     // ---- what the window and the local API can ask for ----
     const lastBackup = server => backups.list(server).find(entry => entry.reason !== 'before-restore') || null;
 
@@ -236,7 +240,13 @@ function createUpkeepApp(deps) {
         const server = find(id);
         let updateProblem = '';
         try { await updatePlan(server); } catch (error) { updateProblem = error.message; }
+        // Left out for a game RSM cannot update.
+        const automatic = !updateProblem && {
+            autoUpdate: { mode: modeOf(server), minutes: server.autoUpdate?.minutes || DEFAULT_MINUTES },
+            autoUpdateChoices: await canTellEmpty(server) ? ['off', 'empty', 'countdown'] : ['off', 'countdown'],
+        };
         return {
+            ...automatic,
             settings: upkeepSettings(server),
             backups: backups.list(server),
             places: (await locate(server)).map(entry => ({ label: entry.label, path: entry.path, exists: fs.existsSync(entry.path) })),
@@ -252,13 +262,30 @@ function createUpkeepApp(deps) {
         };
     }
 
-    // No schedules means leave the saved ones alone.
-    async function save(id, settings, schedules) {
+    // Checked before anything is saved, so a refusal changes nothing.
+    async function automaticChoice(server, given) {
+        const choice = checkedChoice(given.mode, given.minutes ?? server.autoUpdate?.minutes);
+        if (choice.mode === 'off') return choice;
+        await updatePlan(server);
+        if (choice.mode === 'empty' && !await canTellEmpty(server)) {
+            throw new Error('This game does not report who is on, so it cannot wait for an empty server.');
+        }
+        // Choosing something else lets the waiting version be tried again.
+        return modeOf(server) === choice.mode ? { ...choice, tried: server.autoUpdate?.tried } : choice;
+    }
+
+    // No schedules or choice means leave the saved ones alone.
+    async function save(id, settings, schedules, choice) {
         const server = find(id);
+        const automatic = choice !== undefined && await automaticChoice(server, choice);
         if (schedules !== undefined) server.schedules = checkedSchedules(schedules);
+        if (automatic) server.autoUpdate = automatic;
         server.upkeep = upkeepSettings({ upkeep: settings });
         persist();
-        return { settings: server.upkeep, schedules: savedSchedules(server) };
+        return {
+            settings: server.upkeep, schedules: savedSchedules(server),
+            ...(server.autoUpdate && { autoUpdate: { mode: modeOf(server), minutes: server.autoUpdate.minutes } }),
+        };
     }
 
     async function pickFolder(title) {
@@ -345,7 +372,8 @@ function createUpkeepApp(deps) {
     const actions = {
         overview: async () => ({ servers: overview() }),
         get: ({ id }) => describe(id),
-        save: ({ id, settings, schedules }) => save(id, settings, schedules),
+        save: ({ id, settings, schedules, autoUpdate, autoUpdateMinutes }) => save(id, settings, schedules,
+            autoUpdate === undefined ? undefined : { mode: autoUpdate, minutes: autoUpdateMinutes }),
         countdown: async ({ id }) => {
             const server = find(id);
             return {
@@ -396,6 +424,15 @@ function createUpkeepApp(deps) {
         },
     });
 
+    const autoUpdate = createAutoUpdate({
+        getServers, isRunning, isLoading, canTellEmpty, nobodyOn, countdowns, persist, record, log,
+        getUpdates: () => gameUpdates.state().updates,
+        rootOf: async server => (await updatePlan(server)).root,
+        // One SteamCMD run at a time, so an update waits for an install.
+        busy: id => upkeep.busy(id) || (isInstalling() ? 'installing' : null),
+        update: id => upkeep.update(id),
+    });
+
     let timer = null;
 
     let countdownTimer = null;
@@ -412,6 +449,7 @@ function createUpkeepApp(deps) {
             timer = setInterval(() => {
                 noteMemory();
                 upkeep.tick().catch(error => console.error('[RSM] upkeep:', error.message));
+                autoUpdate.tick().catch(error => console.error('[RSM] automatic updates:', error.message));
             }, TICK_MILLISECONDS);
             countdownTimer = setInterval(() => {
                 countdowns.tick().catch(error => console.error('[RSM] countdowns:', error.message));

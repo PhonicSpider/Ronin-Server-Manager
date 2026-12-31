@@ -1,4 +1,4 @@
-import { sourceList } from './player-parsers.js';
+import { sourceList, sourceNobody } from './player-parsers.js';
 import { win } from './server-files.js';
 // Garry's Mod dedicated server (Source engine).
 // Launch arguments: https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server
@@ -24,6 +24,7 @@ export const garrysMod = {
         announce: text => `say ${text}`,
     },
 
+    nobodyOn: sourceNobody,
     meta: {
         displayName: "Garry's Mod",
         icon: 'logos/gmodLogo.png',

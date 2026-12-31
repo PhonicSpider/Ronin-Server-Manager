@@ -353,6 +353,38 @@ async function queryPlayerCount(server) {
     return null;
 }
 
+// The number on a server, read only from a reply that really holds one. Null is
+// "not known", which updating an empty server must never take for none.
+function readOnline(gameType, reply) {
+    const count = value => (Number.isInteger(value) && value >= 0 ? value : null);
+    if (gameType === 'space-engineers') return count(reply?.Players);
+    if (gameType === 'satisfactory') return count(reply?.numConnectedPlayers);
+    if (gameType === 'palworld') return Array.isArray(reply?.players) ? reply.players.length : null;
+    if (gameType === 'rust') {
+        try {
+            const list = JSON.parse(reply);
+            return Array.isArray(list) ? list.length : null;
+        } catch {
+            return null; // not the player list
+        }
+    }
+    return null;
+}
+
+async function playersOnline(server) {
+    const gameType = String(server.type || '').toLowerCase();
+    let reply = null;
+    if (gameType === 'space-engineers') reply = await vrageRemote.getServerStatus(resolveSpaceEngineersRemoteSettings(server));
+    else if (gameType === 'satisfactory') reply = await queryClientAccessSatisfactory(server);
+    else if (gameType === 'palworld') reply = (await palworldRequest(server, 'get', '/players')).data;
+    else if (gameType === 'rust') {
+        const port = requirePort(server.apiPort, 'WebRCON');
+        if (!server.apiPass) return null;
+        reply = await sendRustWebRconCommand(port, server.apiPass, 'playerlist');
+    }
+    return readOnline(gameType, reply);
+}
+
 // ── Commands ──────────────────────────────────────────────────────────────────
 
 // Space Engineers has no console-command endpoint (its Remote API publishes 32
@@ -600,6 +632,8 @@ async function requestGracefulStop(server, plan, { standardInput = null, pid = n
 
 module.exports = {
     queryPlayerCount,
+    readOnline,
+    playersOnline,
     sendNetworkCommand,
     runPalworldCommand,
     sendSourceRconCommand,

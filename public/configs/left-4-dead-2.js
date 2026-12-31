@@ -1,4 +1,4 @@
-import { sourceList } from './player-parsers.js';
+import { sourceList, sourceNobody } from './player-parsers.js';
 import { win } from './server-files.js';
 // Left 4 Dead 2 dedicated server (Source engine).
 import { sourceQuickSetup, sourceConnection, sourcePortSettings } from './source-quick-setup.js';
@@ -14,6 +14,7 @@ export const left4Dead2 = {
         announce: text => `say ${text}`,
     },
 
+    nobodyOn: sourceNobody,
     meta: {
         displayName: 'Left 4 Dead 2',
         icon: 'logos/l4d2Logo.png',

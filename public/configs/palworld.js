@@ -28,6 +28,7 @@ export const palworld = {
         ownBackups: 'Palworld keeps its own rolling backups (bIsUseBackupSaveData in its settings).',
     },
 
+    nobodyOn: 'count',
     meta: {
         displayName: 'Palworld',
         icon: 'logos/palworldLogo.png',

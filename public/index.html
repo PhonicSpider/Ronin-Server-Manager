@@ -411,6 +411,19 @@
                     <button id="upkeep-restart-now" class="btn btn-stop">Restart server…</button>
                     <button id="upkeep-update" class="btn btn-outline">Update game…</button>
                 </div>
+                <div class="upkeep-line" id="upkeep-auto-line" hidden>
+                    <label>When a game update is out
+                        <select id="upkeep-auto">
+                            <option value="off">Tell me</option>
+                            <option value="empty">Update when no one is on</option>
+                            <option value="countdown">Update after a countdown</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="upkeep-line" id="upkeep-auto-minutes-line" hidden>
+                    <label>Count down <input type="number" id="upkeep-auto-minutes" min="1" max="1440"> minutes</label>
+                </div>
+                <p id="upkeep-auto-note" class="upkeep-hint" hidden></p>
             </div>
             </div>
             <div class="card">

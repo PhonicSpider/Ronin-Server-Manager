@@ -1,4 +1,4 @@
-import { sourceList } from './player-parsers.js';
+import { sourceList, sourceNobody } from './player-parsers.js';
 import { win } from './server-files.js';
 // Team Fortress 2 dedicated server (Source engine).
 // Launch arguments: https://wiki.teamfortress.com/wiki/Windows_dedicated_server
@@ -15,6 +15,7 @@ export const teamFortress2 = {
         announce: text => `say ${text}`,
     },
 
+    nobodyOn: sourceNobody,
     meta: {
         displayName: 'Team Fortress 2',
         icon: 'logos/tf2Logo.png',
