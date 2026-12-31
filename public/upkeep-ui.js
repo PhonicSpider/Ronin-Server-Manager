@@ -5,6 +5,7 @@
     const byId = id => document.getElementById(id);
     const WINDOW_SETTINGS = /^(preferred-|auto-restart$|launch-on-startup$|cfg-backup-dir$)/;
     let shownId = null;
+    let current = null; // the settings last read, for what has no box of its own
 
     function element(tag, properties = {}, ...children) {
         const node = document.createElement(tag);
@@ -67,13 +68,13 @@
 
         byId('upkeep-every').value = answer.settings.backupEveryHours || '';
         byId('upkeep-keep').value = answer.settings.keep;
-        byId('upkeep-restart').checked = Boolean(answer.settings.restartAt);
-        byId('upkeep-restart-at').value = answer.settings.restartAt || '05:00';
+        current = answer.settings;
+        window.scheduleUi.shown(answer);
         byId('upkeep-boot').checked = answer.settings.startAfterBoot;
         byId('upkeep-own').textContent = answer.ownBackups ? `${answer.ownBackups} RSM's timer is extra, so you can leave it empty.` : '';
         byId('upkeep-destination').textContent = `Saved in ${answer.backupFolder}`;
         byId('upkeep-update').disabled = Boolean(answer.updateProblem);
-        byId('upkeep-update-note').textContent = answer.updateProblem || 'Players are warned, the server stops, is backed up, updated and started again.';
+        byId('upkeep-update-note').textContent = answer.updateProblem || 'An update stops the server, backs it up, updates it and starts it again.';
 
         byId('upkeep-places').replaceChildren(...answer.places.map(place =>
             element('li', { textContent: `${place.label}: ${place.path}${place.exists ? '' : ' (not there yet)'}` })));
@@ -95,17 +96,26 @@
         refreshServer();
     }
 
-    async function saveSettings() {
+    // `changes` and `schedules` come from the schedule list; the rest from the boxes.
+    async function write(changes = {}, schedules) {
         const settings = {
             backupEveryHours: Number(byId('upkeep-every').value) || 0,
             keep: Number(byId('upkeep-keep').value) || 10,
-            restartAt: byId('upkeep-restart').checked ? byId('upkeep-restart-at').value : '',
+            restartAt: current?.restartAt || '',
             startAfterBoot: byId('upkeep-boot').checked,
+            ...changes,
         };
-        const answer = await ask('upkeep-note', 'upkeep:save', { id: shownId, settings });
+        const answer = await ask('upkeep-note', 'upkeep:save', { id: shownId, settings, schedules });
+        if (answer.success) await refreshServer();
+        return answer;
+    }
+
+    async function saveSettings() {
+        const answer = await write();
         if (!answer.success) return;
+        const { settings } = answer;
         const needsStartup = settings.startAfterBoot && !byId('launch-startup-chk')?.checked;
-        say('upkeep-note', needsStartup ? 'Saved. Also turn on "Launch Manager on Windows Startup" in Settings, or this cannot happen.' : 'Saved.', needsStartup);
+        say('upkeep-note', needsStartup ? 'Saved. Also turn on App Settings > System Behavior > "Launch Manager on Windows Startup", or this server cannot start after a restart.' : 'Saved.', needsStartup);
     }
 
     function showTab(tab) {
@@ -114,6 +124,7 @@
         byId('manager-ui').classList.toggle('show-mods', tab === 'mods');
         for (const name of ['console', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).classList.toggle('active', tab === name);
         if (tab === 'upkeep') refreshServer();
+        if (tab === 'settings') window.showLaunchSettings?.();
         if (tab === 'mods') window.modsUi?.shown();
     }
 
@@ -125,22 +136,18 @@
                 showTab('console');
             }
             shownId = id;
+            window.scheduleUi.serverSelected(id);
         },
+        save: write,
         homeShown: refreshHome,
     };
 
     for (const name of ['console', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).onclick = () => showTab(name);
-    for (const id of ['upkeep-every', 'upkeep-keep', 'upkeep-restart', 'upkeep-restart-at', 'upkeep-boot']) byId(id).onchange = saveSettings;
+    for (const id of ['upkeep-every', 'upkeep-keep', 'upkeep-boot']) byId(id).onchange = saveSettings;
 
     byId('upkeep-now').onclick = async () => {
         const answer = await ask('upkeep-note', 'upkeep:backup', { id: shownId }, 'Backing up...');
         if (answer.success) say('upkeep-note', 'Backup made.');
-        refreshServer();
-    };
-    byId('upkeep-update').onclick = async () => {
-        if (!window.confirm('Update this game now? The server stops while it updates.')) return;
-        const answer = await ask('upkeep-note', 'upkeep:update', { id: shownId }, 'Updating. This can take a long time; progress shows in the console.');
-        if (answer.success) say('upkeep-note', `Up to date: ${answer.updated.join(', ')}.`);
         refreshServer();
     };
     byId('upkeep-choose-folder').onclick = async () => { await ask('upkeep-note', 'upkeep:save-folder', { id: shownId }); refreshServer(); };

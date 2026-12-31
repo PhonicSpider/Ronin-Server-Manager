@@ -305,3 +305,138 @@ test('health-get, the two announce facts and a short code on each refusal', asyn
     assert.strictEqual((await ask({ type: 'system', msgId: 'c4', system: { op: 'nonsense' } })).code, 'failed');
     close(socketServer);
 });
+
+test('support-logs sends a page of one server or of Server Manager itself', async () => {
+    const asked = [];
+    let lines = [{ at: '2026-12-30T10:00:00.000-05:00', text: 'hello' }];
+    agent.init({
+        getManagedServers: () => servers, getServerListState: () => 'ok', getActiveProcesses: () => ({ a: {} }), getServerStats: () => ({}),
+        getMainWindow: () => null, ipcMain: { emit: () => {} }, getAppVersion: () => 'test',
+        supportLog: { page: (source, before) => { asked.push([source, before]); return { version: 1, lines, next: null, from: null }; } },
+    });
+    let socket;
+    const socketServer = await gateway((ws) => { socket = ws; });
+    connect(socketServer);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const ask = async (message) => {
+        const reply = nextMessage(socket, m => m.type === 'response' && m.msgId === message.msgId);
+        socket.send(JSON.stringify(message));
+        return (await reply).message;
+    };
+
+    const one = await ask({ type: 'support-logs', msgId: 's1', serverId: 'a', before: '123' });
+    assert.deepStrictEqual(one.data, { version: 1, lines, next: null, from: null });
+    await ask({ type: 'support-logs', msgId: 's2', serverId: null });
+    assert.deepStrictEqual(asked, [['a', '123'], [null, undefined]]);
+
+    assert.strictEqual((await ask({ type: 'support-logs', msgId: 's3', serverId: 'nope' })).code, 'not_found');
+    assert.strictEqual((await ask({ type: 'support-logs', msgId: 's4' })).code, 'not_found');
+    assert.strictEqual((await ask({ type: 'support-logs', msgId: 's5', serverId: 'a', before: { n: 1 } })).code, 'failed');
+
+    lines = [];
+    const empty = await ask({ type: 'support-logs', msgId: 's6', serverId: 'a' });
+    assert.match(empty.data.note, /restart it/);
+    assert.ok(empty.data.note.length <= 200);
+    close(socketServer);
+});
+
+test('server-checks follows the PC health switch and knows which servers exist', async () => {
+    let allowed = false;
+    const report = { version: 1, checkedAt: '2026-12-30T00:00:00.000Z', checks: [] };
+    agent.init({
+        getManagedServers: () => servers, getServerListState: () => 'ok', getActiveProcesses: () => running, getServerStats: () => ({}),
+        getMainWindow: () => null, ipcMain: { emit: () => {} }, getAppVersion: () => 'test',
+        health: { isAllowed: async () => allowed, report: () => ({}) },
+        serverChecks: { run: async id => (id === 'a' ? report : null) },
+    });
+    let socket;
+    const socketServer = await gateway((ws) => { socket = ws; });
+    connect(socketServer);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const ask = async (message) => {
+        const reply = nextMessage(socket, m => m.type === 'response' && m.msgId === message.msgId);
+        socket.send(JSON.stringify(message));
+        return (await reply).message;
+    };
+    assert.strictEqual((await ask({ type: 'server-checks', msgId: 'k1', serverId: 'a' })).code, 'switch_off');
+    allowed = true;
+    assert.deepStrictEqual((await ask({ type: 'server-checks', msgId: 'k2', serverId: 'a' })).data, report);
+    assert.strictEqual((await ask({ type: 'server-checks', msgId: 'k3', serverId: 'nope' })).code, 'not_found');
+    close(socketServer);
+});
+
+test('passes on why a start, stop or restart cannot happen, and does not send it', async () => {
+    let socket;
+    let dashboard;
+    const connected = new Promise((resolve) => { gateway((ws) => { socket = ws; resolve(); }).then((s) => { dashboard = s; connect(s); }); });
+    const sent = [];
+    const asked = [];
+    withWindow({
+        ipcMain: { emit: (name) => sent.push(name) },
+        commandBlocked: async (op, id, options) => {
+            asked.push([op, id, options.force]);
+            return options.force ? null : { reason: 'needs_admin', message: 'Needs Administrator' };
+        },
+    });
+    try {
+        await connected;
+        const ask = async (message) => {
+            const reply = nextMessage(socket, (m) => m.type === 'response' && m.msgId === message.msgId);
+            socket.send(JSON.stringify(message));
+            return (await reply).message;
+        };
+        for (const [msgId, type] of [['1', 'stop'], ['2', 'restart']]) {
+            const refused = await ask({ type, msgId, serverId: 'a' });
+            assert.deepStrictEqual([refused.success, refused.code, refused.error], [false, 'needs_admin', 'Needs Administrator']);
+        }
+        assert.deepStrictEqual(sent, []);
+        assert.strictEqual((await ask({ type: 'stop', msgId: '3', serverId: 'a', force: true })).success, true);
+        assert.deepStrictEqual(sent, ['stop-server']);
+        assert.deepStrictEqual(asked, [['stop', 'a', false], ['restart', 'a', false], ['stop', 'a', true]]);
+    } finally {
+        close(dashboard);
+    }
+});
+
+test('answers events-since, then pushes what happens next', async () => {
+    const { createServerEvents } = require('../server-events');
+    const fs = require('fs');
+    const events = createServerEvents({ file: require('path').join(fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'rsm-agent-')), 'e.json') });
+    let socket;
+    let dashboard;
+    withWindow({ serverEvents: events });
+    const connected = new Promise((resolve) => { gateway((ws) => { socket = ws; resolve(); }).then((s) => { dashboard = s; connect(s); }); });
+    try {
+        await connected;
+        const reply = nextMessage(socket, (m) => m.type === 'response' && m.msgId === '1');
+        socket.send(JSON.stringify({ type: 'events-since', msgId: '1' }));
+        const { success, data } = (await reply).message;
+        assert.deepStrictEqual([success, data.events, data.more], [true, [], false]);
+        const pushed = nextMessage(socket, (m) => m.type === 'server_event');
+        events.record('a', 'server-crashed');
+        const { message } = await pushed;
+        assert.deepStrictEqual([message.stream, message.serverId, message.code, message.seq], [data.stream, 'a', 'server-crashed', 1]);
+    } finally {
+        close(dashboard);
+    }
+});
+
+test('passes the countdown requests to upkeep', async () => {
+    let socket;
+    let dashboard;
+    const asked = [];
+    withWindow({ portalUpkeep: { handle: async (type) => { asked.push(type); return { done: true }; } } });
+    const connected = new Promise((resolve) => { gateway((ws) => { socket = ws; resolve(); }).then((s) => { dashboard = s; connect(s); }); });
+    try {
+        await connected;
+        const types = ['countdown-start', 'countdown-delay', 'countdown-cancel'];
+        for (const [index, type] of types.entries()) {
+            const reply = nextMessage(socket, (m) => m.type === 'response' && m.msgId === String(index));
+            socket.send(JSON.stringify({ type, msgId: String(index), serverId: 'a' }));
+            assert.strictEqual((await reply).message.success, true);
+        }
+        assert.deepStrictEqual(asked, types);
+    } finally {
+        close(dashboard);
+    }
+});

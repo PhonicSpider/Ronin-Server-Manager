@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+### 1.12.25-beta
+- Space Engineers now says it can take about a minute to shut down: under Shutdown, and when you restart or schedule a restart.
+
+### 1.12.24-beta
+- Long console lines are no longer cut in the logs kept for Citadel. Passwords and addresses are still hidden first.
+
+### 1.12.23-beta
+- Fixed: the test builds 1.12.17 to 1.12.22 stopped while opening.
+
+### 1.12.22-beta
+- The port boxes no longer run into their TCP tick boxes.
+
+### 1.12.21-beta
+- A server's launch settings are now a card on its Settings tab, beside its ports, folder and Delete button. The cog in the server list is gone.
+
+### 1.12.20-beta
+- The box for adding a warning time no longer adds a number on every press of its arrows. Set the minutes, then press Add or Enter.
+- The titles in the schedule windows are readable.
+- The Upkeep tab puts its cards in two columns on a wide window.
+- The reminder about starting after a restart now says where the setting is: App Settings, System Behavior.
+
+### 1.12.19-beta
+- Restart and update now ask when: in 5 minutes (the default), now, after a number of minutes, or at a date and time. Players are warned at the times you pick, and a running countdown can be delayed or cancelled.
+- Schedules: restart, update or back up once, every day or on chosen days. The daily restart you already had is the first row. Scheduled restarts are free.
+- Server Manager is ready for the same controls on Citadel, which needs a newer Citadel.
+
+### 1.12.18-beta
+- Server Manager tells Citadel when a server starts, stops, crashes or is closed without saving, when a restart, update or backup fails, and when a game or Server Manager update is found. Citadel uses this for Discord alerts, which need a newer Citadel and are off until you turn them on there.
+- Server Manager keeps looking for its own updates after it has found one.
+
+### 1.12.17-beta
+- Citadel now says why it could not start, stop or restart a server (needs Administrator, being updated, still loading) instead of saying the signal was sent.
+- Citadel can no longer close a server that is still loading and cannot save. Force Kill still can.
+
+### 1.12.16-beta
+- Citadel can check why a server will not load: missing files, Java, ports already in use, ports nothing is listening on, and Windows Firewall rules. It follows the PC health switch, and Citadel needs to be newer to show it.
+- The PC health card now checks the network connection.
+
+### 1.12.15-beta
+- Server Manager keeps the last 24 hours of each server's console, and of its own warnings, on this PC. Passwords are hidden and other people's IP addresses become "Player A", "Player B" and so on. Showing it on Citadel needs a newer Citadel.
+- The health report sent to Citadel now includes this PC's home network address.
+
 ### 1.12.14-beta
 - The Windows support health check now gives an answer on Windows Server 2016, 2019, 2022 and 2025.
 

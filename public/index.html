@@ -28,6 +28,60 @@
     </div>
 </dialog>
 
+<dialog id="countdown-dialog" class="schedule-dialog" aria-labelledby="countdown-title">
+    <h3 id="countdown-title">Restart</h3>
+    <p id="countdown-silent" class="schedule-warn" hidden></p>
+    <p id="countdown-slow" class="schedule-warn" hidden></p>
+    <label class="upkeep-line"><input type="radio" name="when" value="five" checked> In <strong>5 minutes</strong></label>
+    <label class="upkeep-line"><input type="radio" name="when" value="now"> Now (players get no warning)</label>
+    <div class="upkeep-line"><label><input type="radio" name="when" value="minutes"> In</label> <input type="number" id="when-minutes" min="1" max="1440" value="15" aria-label="Minutes"> minutes</div>
+    <div class="upkeep-line"><label><input type="radio" name="when" value="at"> At</label> <input type="date" id="when-date" aria-label="Date"> <input type="time" id="when-time" value="06:00" aria-label="Time"></div>
+    <div id="countdown-warnings">
+        <p class="upkeep-hint">Warn players this many minutes before:</p>
+        <div id="countdown-chips" class="upkeep-line"></div>
+    </div>
+    <p id="countdown-preview" class="upkeep-hint"></p>
+    <p id="countdown-error" class="schedule-error" aria-live="polite"></p>
+    <div class="schedule-buttons">
+        <button type="button" id="countdown-close" class="btn btn-outline">Cancel</button>
+        <button type="button" id="countdown-start" class="btn btn-primary">Start countdown</button>
+    </div>
+</dialog>
+
+<dialog id="delay-dialog" class="schedule-dialog" aria-labelledby="delay-title">
+    <h3 id="delay-title">Delay</h3>
+    <div class="upkeep-line"><label>Delay by <input type="number" id="delay-minutes" min="1" max="1440" value="30"> minutes</label></div>
+    <p id="delay-error" class="schedule-error" aria-live="polite"></p>
+    <div class="schedule-buttons">
+        <button type="button" id="delay-close" class="btn btn-outline">Cancel</button>
+        <button type="button" id="delay-save" class="btn btn-primary">Delay</button>
+    </div>
+</dialog>
+
+<dialog id="schedule-dialog" class="schedule-dialog" aria-labelledby="schedule-title">
+    <h3 id="schedule-title">Add a schedule</h3>
+    <p id="schedule-slow" class="schedule-warn" hidden></p>
+    <div class="upkeep-line">
+        <label>What <select id="schedule-what"><option value="restart">Restart</option><option value="update">Update</option><option value="backup">Backup</option></select></label>
+        <label>How often <select id="schedule-repeat"><option value="daily">Every day</option><option value="weekdays">Chosen days</option><option value="once">Once</option></select></label>
+    </div>
+    <div id="schedule-days" class="upkeep-line"></div>
+    <div class="upkeep-line">
+        <label id="schedule-date-label">Date <input type="date" id="schedule-date"></label>
+        <label>Time <input type="time" id="schedule-time"></label>
+    </div>
+    <p id="schedule-silent" class="schedule-warn" hidden>Players cannot be warned in this game. Tell them another way. Discord is still told if alerts are on.</p>
+    <div id="schedule-warnings">
+        <p class="upkeep-hint">Warn players this many minutes before:</p>
+        <div id="schedule-chips" class="upkeep-line"></div>
+    </div>
+    <p id="schedule-error" class="schedule-error" aria-live="polite"></p>
+    <div class="schedule-buttons">
+        <button type="button" id="schedule-close" class="btn btn-outline">Cancel</button>
+        <button type="button" id="schedule-save" class="btn btn-primary">Save</button>
+    </div>
+</dialog>
+
 <dialog id="news-dialog" aria-labelledby="news-title">
     <div class="news-main">
         <h3 id="news-title">What's new</h3>
@@ -203,6 +257,7 @@
                     <span id="active-status" class="status-text">Offline</span>
                 </div>
             </div>
+            <div>
             <div class="server-head-actions">
                 <button class="btn update-notice" id="game-update-btn" hidden title="A newer version of this game is available">⬇ Update game</button>
                 <button class="btn btn-launch" onclick="startServer()" title="Launch Server">Launch Server</button>
@@ -214,6 +269,8 @@
                         <button class="btn btn-kill" onclick="killServer()" title="Force Terminate Process">Force Kill</button>
                     </div>
                 </details>
+            </div>
+                <p id="shutdown-hint" class="upkeep-hint" style="text-align: right; margin: 8px 0 0;" hidden></p>
             </div>
         </header>
 
@@ -272,6 +329,18 @@
             </div>
         </div>
 
+        <div id="countdown-banner" class="card countdown-banner" hidden>
+            <div>
+                <div id="countdown-clock" class="countdown-clock" role="timer"></div>
+                <div id="countdown-detail" class="upkeep-hint"></div>
+            </div>
+            <div class="upkeep-line">
+                <button id="countdown-delay-ten" class="btn btn-outline">Delay 10 min</button>
+                <button id="countdown-delay-other" class="btn btn-outline">Delay…</button>
+                <button id="countdown-cancel" class="btn btn-kill">Cancel restart</button>
+            </div>
+        </div>
+
         <div class="server-tabs" role="tablist">
             <button id="tab-console" class="server-tab active" role="tab">Server</button>
             <button id="tab-upkeep" class="server-tab" role="tab">Upkeep</button>
@@ -312,6 +381,7 @@
 
         <div id="upkeep-panel">
             <p id="upkeep-note" class="upkeep-note" aria-live="polite"></p>
+            <div class="upkeep-column">
             <div class="card">
                 <h3>Backups</h3>
                 <p class="upkeep-hint">A copy of the world and settings, so a mistake or a bad update can be undone.</p>
@@ -334,17 +404,22 @@
                 </details>
             </div>
             <div class="card">
-                <h3>Game updates</h3>
+                <h3>Restart or update</h3>
+                <p class="upkeep-hint">Choose now, a countdown or a date.</p>
                 <p id="upkeep-update-note" class="upkeep-hint"></p>
-                <button id="upkeep-update" class="btn btn-outline">Update game</button>
+                <div class="upkeep-line">
+                    <button id="upkeep-restart-now" class="btn btn-stop">Restart server…</button>
+                    <button id="upkeep-update" class="btn btn-outline">Update game…</button>
+                </div>
+            </div>
             </div>
             <div class="card">
                 <h3>Schedule</h3>
+                <div id="schedule-list"></div>
                 <div class="upkeep-line">
-                    <label><input type="checkbox" id="upkeep-restart"> Restart every day at</label>
-                    <input type="time" id="upkeep-restart-at">
+                    <button id="schedule-add" class="btn btn-launch">Add a schedule</button>
                 </div>
-                <p class="upkeep-hint">Players are warned first, and the world is backed up while the server is stopped.</p>
+                <p class="upkeep-hint">Uses this PC's clock. A time missed while the PC was off is skipped.</p>
                 <div class="upkeep-line">
                     <label><input type="checkbox" id="upkeep-boot"> Start this server after the PC restarts</label>
                 </div>
@@ -379,31 +454,47 @@
         </div>
 
         <div id="settings-panel">
-            <div class="card">
-                <h3>Server</h3>
-                <div class="upkeep-line">
-                    <div class="toggle-group">
-                        <input type="checkbox" id="auto-restart-chk">
-                        <label for="auto-restart-chk">Auto-Restart</label>
-                    </div>
-                    <button id="btn-edit-config" class="btn btn-config" onclick="openConfigEditor()" title="Edit Config Files" style="display:none;">Edit Config</button>
+            <div class="settings-column">
+                <div class="card" id="launch-card">
+                    <h3>Launch settings</h3>
                 </div>
             </div>
 
-            <!-- Firewall port management (shown only if the game config defines firewallPorts) -->
-            <div id="firewall-ports-card" class="card firewall-ports-card" style="display:none;">
-                <div class="fw-card-layout">
-                    <div class="fw-card-left">
-                        <div class="fw-card-header">
-                            <span class="stat-label">FIREWALL PORTS</span>
-                            <span id="fw-status" class="fw-status fw-status-unknown"></span>
+            <div class="settings-column">
+                <div class="card">
+                    <h3>Server</h3>
+                    <div class="upkeep-line">
+                        <div class="toggle-group">
+                            <input type="checkbox" id="auto-restart-chk">
+                            <label for="auto-restart-chk">Auto-Restart</label>
                         </div>
-                        <div id="firewall-ports-rows" class="firewall-ports-rows"></div>
                     </div>
-                    <div class="fw-btn-stack">
-                        <button class="btn btn-outline firewall-save-btn" onclick="saveFirewallPortOverrides()">Save Changes</button>
-                        <button class="btn btn-outline fw-apply-btn" onclick="applyFirewallRules()">Apply Rules</button>
-                        <button class="btn btn-outline fw-remove-btn" onclick="removeFirewallRules()">Remove Rules</button>
+                    <div class="upkeep-line">
+                        <button id="btn-edit-config" class="btn btn-config" onclick="openConfigEditor()" title="Edit Config Files" style="display:none;">Edit Config</button>
+                        <button class="btn btn-outline" onclick="openActiveFolder()">📂 Open server folder</button>
+                    </div>
+                </div>
+
+                <!-- Firewall port management (shown only if the game config defines firewallPorts) -->
+                <div id="firewall-ports-card" class="card firewall-ports-card" style="display:none;">
+                    <div class="fw-card-header">
+                        <h3>Ports players connect through</h3>
+                        <span id="fw-status" class="fw-status fw-status-unknown"></span>
+                    </div>
+                    <p class="field-help">Server Manager opens these in Windows Firewall. Changing a number here does not change the game by itself.</p>
+                    <div id="firewall-ports-rows" class="firewall-ports-rows"></div>
+                    <div class="upkeep-line">
+                        <button class="btn btn-outline" onclick="saveFirewallPortOverrides()">Save ports</button>
+                        <button class="btn btn-outline fw-apply-btn" onclick="applyFirewallRules()">Apply rules</button>
+                        <button class="btn btn-outline fw-remove-btn" onclick="removeFirewallRules()">Remove rules</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Delete server</h3>
+                    <p class="field-help">Removes it from Server Manager. You are asked first, and can keep or delete its files.</p>
+                    <div class="upkeep-line">
+                        <button class="btn btn-kill" onclick="deleteActiveServer()">🗑️ Delete server…</button>
                     </div>
                 </div>
             </div>
@@ -1008,14 +1099,16 @@
                 <h3 id="wizard-title" style="margin: 0;">Launch Settings</h3>
             </div>
 
+            <div id="launch-form">
+            <div id="launch-port-warnings" class="wizard-fw-conflict" role="alert" style="display:none;"></div>
+            <div class="launch-fields">
             <div class="input-block">
                 <label class="tiny-label">DISPLAY NAME</label>
                 <input type="text" id="newName">
                 <p class="field-help" id="name-help">The name shown in Server Manager. It does not change the name players see.</p>
             </div>
 
-            <div id="launch-port-warnings" class="wizard-fw-conflict" role="alert" style="display:none;"></div>
-
+            
             <div id="port-block" class="input-block platform-specific">
                 <label class="tiny-label" id="port-label">PORT</label>
                 <div class="path-group">
@@ -1030,6 +1123,8 @@
                     <input type="text" id="portPass" placeholder="Server Remote API Password"/>
                 </div>
                 <p class="field-help" id="portpass-help">The password that goes with that port. It has to match the game's own settings.</p>
+            </div>
+
             </div>
 
             <!-- Firewall ports--shown for games that define firewallPorts defaults -->
@@ -1079,7 +1174,9 @@
 
             <div class="modal-footer" style="display: flex; gap: 10px; margin-top: 20px;">
                 <button id="wizard-save-btn" class="btn btn-primary" style="flex: 2;" onclick="saveNewServer()">Save Configuration</button>
-                <button class="btn btn-outline" style="flex: 1;" onclick="closeModal()">Cancel</button>
+                <button id="wizard-cancel-btn" class="btn btn-outline" style="flex: 1;" onclick="cancelLaunchForm()">Cancel</button>
+            </div>
+            <p id="launch-note" class="upkeep-note" aria-live="polite"></p>
             </div>
         </div>
 
@@ -1098,16 +1195,6 @@
             <button class="btn btn-outline full-width" onclick="closeElevationModal()">Got it</button>
         </div>
     </div>
-</div>
-
-<!-- ================================================================
-      GEAR MENU DROPDOWN -- Per-server context menu (edit/folder/delete)
-     ================================================================ -->
-<div id="options-dropdown" class="dropdown-content">
-    <a id="menu-edit-btn">⚙️ Edit Launch Settings</a>
-    <a id="menu-folder-btn">📂 Open Server Folder</a>
-    <div class="dropdown-divider"></div>
-    <a id="menu-delete-btn" class="text-danger">🗑️ Delete Server</a>
 </div>
 
 <!-- ================================================================
@@ -1200,6 +1287,7 @@
     </div>
 
 <script type="module" src="renderer.js"></script>
+<script type="module" src="schedule-ui.js"></script>
 <script type="module" src="upkeep-ui.js"></script>
 <script type="module" src="players-ui.js"></script>
 <script type="module" src="mods-ui.js"></script>

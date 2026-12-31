@@ -11,6 +11,7 @@ process.on('uncaughtException', (err) => {
     dialog.showErrorBox('A JavaScript error occurred in the main process', `${err.message}\n${err.stack}`);
 });
 const path = require('path');
+const util = require('util');
 const fs = require('fs');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
@@ -18,6 +19,10 @@ const { parseProcessId, escapePowerShellLiteral, runPowerShellScript } = require
 const { createNetworkSpeed } = require('./network-speed');
 const { establishedConnections, registryText } = require('./windows-native');
 const { createHealthChecks } = require('./health-checks');
+const { createSupportLog } = require('./support-log');
+const { createServerChecks } = require('./server-checks');
+const { createCommandGuard } = require('./command-guard');
+const { createServerEvents } = require('./server-events');
 const healthChecks = createHealthChecks();
 const networkSpeed = createNetworkSpeed();
 const os = require('os');
@@ -104,6 +109,7 @@ apiServer.init({
         const combined = (managedServers[idx].logs || '') + msg;
         const lines = combined.split('\n');
         managedServers[idx].logs = lines.slice(-MAX_LOG_LINES).join('\n');
+        supportLog.add(id, msg);
     },
     // Server CRUD
     addServer:          _apiAddServer,
@@ -145,6 +151,31 @@ const getServerSecrets = createSecretSource({
     },
 });
 
+let serversRead = false;
+// The last 24 hours of console text and of RSM's own warnings and errors.
+const supportLog = createSupportLog({
+    folder: path.join(app.getPath('userData'), 'support-logs'),
+    secretsFor: (serverId) => {
+        // A warning while the server list is still being read has no passwords to hide.
+        if (!serversRead) return [];
+        const wanted = serverId === null ? managedServers : managedServers.filter(server => server.id === serverId);
+        return wanted.flatMap(server => getServerSecrets(server).secrets).sort((a, b) => b.length - a.length);
+    },
+});
+for (const level of ['warn', 'error']) {
+    const print = console[level].bind(console);
+    let recording = false;
+    console[level] = (...parts) => {
+        print(...parts);
+        // The log's own problems are only printed.
+        if (recording) return;
+        recording = true;
+        try { supportLog.add(null, `${level.toUpperCase()} ${util.format(...parts)}\n`); }
+        catch (error) { print('[RSM] support log -- a warning was not kept:', error.message); }
+        finally { recording = false; }
+    };
+}
+
 // A line for the SYSTEM & BOOT LOGS box.
 const tellWindow = message => {
     console.log(message);
@@ -152,8 +183,13 @@ const tellWindow = message => {
 };
 
 // Machine figures, warnings and activity for the portal's dashboard.
+// Short codes Citadel raises Discord alerts from.
+const serverEvents = createServerEvents({ file: path.join(app.getPath('userData'), 'alert-events.json') });
+serverEvents.noteVersion(app.getVersion());
+
 // What Server Manager did by itself, for Citadel's activity log.
 const serverHistory = createServerHistory({
+    onRecord: serverEvents.recordHistory,
     file: path.join(app.getPath('userData'), 'server-history.json'),
     secretsFor: (serverId) => {
         const server = managedServers.find(candidate => candidate.id === serverId);
@@ -185,7 +221,16 @@ const portalOverview = createPortalOverview({
 
 roninAgent.init({
     getOverview:        () => portalOverview.read(),
-    health:             { isAllowed: async () => (await loadCitadelConfig()).allowHealthReport === true, report: () => healthChecks.report() },
+    health:             {
+        isAllowed: async () => (await loadCitadelConfig()).allowHealthReport === true,
+        // The address people on the same network use. Citadel sees the public one itself.
+        report: () => ({ ...healthChecks.report(), lanAddress: quickSetup.lanAddress(os.networkInterfaces()) }),
+    },
+    supportLog,
+    // Made further down, beside the start and stop handlers it guards.
+    commandBlocked:     (...args) => commandBlocked(...args),
+    serverEvents,
+    serverChecks:       { run: id => serverChecks.run(id) },
     getAnnounceFacts:   () => announceFacts(),
     startBackup:        id => {
         if (!upkeepApp) throw new Error('Server Manager is still starting.');
@@ -230,6 +275,7 @@ roninAgent.init({
 
 let mainWindow;
 let upkeepApp = null; // backups, updates and schedules, set up near the end of this file
+let updateChecks = null;
 let tray = null;
 const activeProcesses  = {};
 const serverStats      = {}; // { [srvId]: { cpu, ramMB } } -- updated each heartbeat tick
@@ -283,6 +329,7 @@ function persistServers() {
 }
 
 let managedServers = loadServers(); // hoisted from DATA section below
+serversRead = true;
 
 // Decides which files the config editor / REST API / Citadel relay may touch.
 // Trusted folders: managed servers' directories, RSM's own Desktop\RSM-Files
@@ -456,6 +503,7 @@ function relinkServer(srv, pid, serviceName = null) {
         delete pendingRestarts[srv.id];
         delete activeProcesses[srv.id];
         delete serverStats[srv.id];
+        upkeepApp?.serverExited(srv.id);
         const offlineIdx = managedServers.findIndex(managedServer => managedServer.id === srv.id);
         if (offlineIdx !== -1) {
             managedServers[offlineIdx].status = 'Offline';
@@ -463,6 +511,7 @@ function relinkServer(srv, pid, serviceName = null) {
         }
 
         if (!wasExpected && !restartSrv) noteCrash(srv.id);
+        else serverEvents.record(srv.id, 'server-stopped');
         if (mainWindow && !mainWindow.isDestroyed()) {
             const crash = (!wasExpected && !restartSrv) ? { time: new Date().toLocaleTimeString() } : undefined;
             mainWindow.webContents.send('status-change', { id: srv.id, status: 'Offline', crash, asked: wasExpected || Boolean(restartSrv) });
@@ -613,7 +662,7 @@ app.whenReady().then(async () => {
         console.error('[RSM] Startup update check failed:', err.message);
         _sendUpdateStatus('error', { message: err.message });
     });
-    scheduleUpdateChecks(autoUpdater);
+    updateChecks = scheduleUpdateChecks(autoUpdater);
 
     // Boot the REST API if the user has it enabled
     const apiCfg = await loadApiConfig();
@@ -645,6 +694,7 @@ app.on('will-quit', () => {
     upkeepApp?.end();
     apiServer.stop();
     roninAgent.stop();
+    supportLog.flush();
 });
 
 
@@ -823,6 +873,7 @@ ipcMain.on('save-servers', (event, updatedList) => {
             ...newSrv,
             // Kept by the main process; the window's copy may be older.
             upkeep: existing?.upkeep,
+            schedules: existing?.schedules,
             backupPaths: existing?.backupPaths,
             lastMemoryMB: existing?.lastMemoryMB,
             autoRestart: existing ? existing.autoRestart : newServer(newSrv).autoRestart,
@@ -850,6 +901,7 @@ function sendConsoleOut(event, id, msg) {
     // Forward to the Citadel portal SSE stream (no-op if the agent is offline).
     roninAgent.notifyConsoleOutput(id, msg);
     upkeepApp?.consoleLine(id, msg);
+    supportLog.add(id, msg);
     const idx = managedServers.findIndex(managedServer => managedServer.id === id);
     if (idx === -1) return;
     const current = managedServers[idx].logs || '';
@@ -1030,6 +1082,7 @@ ipcMain.on('start-server', (event, requested) => {
     function failStart(reason) {
         if (isFinished) return;
         event.reply('system-info', `[RSM-ERR] "${srv.name}" did not start: ${reason}`);
+        serverEvents.record(srv.id, expectedExits.has(srv.id) ? 'server-stopped' : 'start-failed');
         goOffline();
     }
 
@@ -1040,6 +1093,7 @@ ipcMain.on('start-server', (event, requested) => {
         delete pendingRestarts[srv.id];
         delete activeProcesses[srv.id];
         delete serverStats[srv.id];
+        upkeepApp?.serverExited(srv.id);
 
         const uptime = Date.now() - onlineAt;
         const failedExit = !wasExpected && !restartSrv && exitCode !== 0;
@@ -1047,6 +1101,8 @@ ipcMain.on('start-server', (event, requested) => {
             event.reply('system-info', `[RSM-ERR] "${srv.name}" exited during startup${exitCode === null ? '' : ` (code ${exitCode})`}. Check its console output and launch settings.`);
         }
         const crashed = failedExit && uptime >= CRASH_MINIMUM_UPTIME_MILLISECONDS;
+        // A crash is raised where it goes into the history.
+        if (!crashed) serverEvents.record(srv.id, failedExit ? 'start-failed' : 'server-stopped');
         goOffline(crashed ? { time: new Date().toLocaleTimeString() } : undefined, wasExpected || Boolean(restartSrv));
         event.reply('system-info', `[RSM] ${srv.name} is now Offline.`);
 
@@ -1104,6 +1160,7 @@ ipcMain.on('start-server', (event, requested) => {
         event.reply('system-info', `[RSM] ${srv.name} is now Online with PID ${pid}.`);
         event.reply('status-change', { id: srv.id, status: 'Online', pid, startedAt: onlineAt });
         roninAgent.notifyStatusChange(srv.id, 'Online', pid);
+        serverEvents.record(srv.id, 'server-started');
 
         startHeartbeat(pid, pid);
         timers.push(setTimeout(() => followWrappedProcess(pid), WRAPPER_CHECK_DELAY_MILLISECONDS));
@@ -1306,7 +1363,9 @@ ipcMain.on('stop-server', async (event, srvId) => {
     const resolvedServerId = Object.keys(activeProcesses).find(key => activeProcesses[key] === processInfo);
     const srv = managedServers.find(managedServer => managedServer.id === resolvedServerId);
     const srvName = srv ? srv.name : srvId;
-    if (loading.isLoading(resolvedServerId)) {
+    let unsaved = loading.isLoading(resolvedServerId);
+    const noteUnsaved = () => { if (unsaved && resolvedServerId) serverEvents.record(resolvedServerId, 'stopped-without-save'); };
+    if (unsaved) {
         event.reply('system-info', `[RSM-WARN] "${srvName}" is still loading and cannot save yet. Shutting it down closes it without saving.`);
     }
 
@@ -1350,12 +1409,15 @@ ipcMain.on('stop-server', async (event, srvId) => {
             const releasePause = processInfo.isBatch ? () => { if (shell?.stdin?.writable) shell.stdin.write('\r\n'); } : null;
             if (await waitForProcessExit(pid, gracePeriodSeconds * 1000, releasePause)) {
                 event.reply('system-info', `[RSM] PID ${pid} exited cleanly.`);
+                noteUnsaved();
                 if (typeof cleanup === 'function') cleanup();
                 return;
             }
             event.reply('system-info', `[RSM-WARN] "${srvName}" did not exit within ${gracePeriodSeconds}s -- closing it now.`);
+            unsaved = true;
         } catch (error) {
             event.reply('system-info', `[RSM-WARN] Graceful stop request failed (${error.message}) -- closing the server now. The world may not have been saved, so check the last autosave.`);
+            unsaved = true;
         }
     }
 
@@ -1367,6 +1429,7 @@ ipcMain.on('stop-server', async (event, srvId) => {
     const confirmAndCleanup = async (waitSeconds) => {
         if (await waitForProcessExit(pid, waitSeconds * 1000)) {
             event.reply('system-info', `[RSM] PID ${pid} confirmed stopped.`);
+            noteUnsaved();
             if (typeof cleanup === 'function') cleanup();
         } else {
             event.reply('system-info', `[RSM-WARN] PID ${pid} is still running after the stop request -- it may still be shutting down, or Force Kill may be needed.`);
@@ -1787,6 +1850,23 @@ function settingsBackupFolder() {
     return path.join(app.getPath('desktop'), 'RSM-Files', 'Backups');
 }
 
+// Why one server will not load, for Citadel.
+const serverChecks = createServerChecks({
+    getServer: id => managedServers.find(server => server.id === id),
+    portsFor:  async (server) => (await import('./public/configs/port-check.js')).serverPorts(server, portFiles()),
+    isRunning: id => Boolean(activeProcesses[id]),
+    isLoading: id => loading.isLoading(id),
+    startedAt: id => activeProcesses[id]?.startedAt || null,
+});
+
+// Why a start, stop or restart from Citadel cannot happen.
+const commandBlocked = createCommandGuard({
+    pidFor:       id => activeProcesses[id]?.pid,
+    canStop:      async pid => (await _canTerminateProcess(pid)) || _isElevated(),
+    isLoading:    id => loading.isLoading(id),
+    startBlocked: id => upkeepApp?.startBlocked(id) || null,
+});
+
 // Port warnings for Launch Settings, for the server as typed and not yet saved.
 const portFiles = () => ({
     dirs: knownFolders(app),
@@ -1867,7 +1947,14 @@ const portalUpkeep = createPortalUpkeep({
     isAllowed:  async () => (await loadCitadelConfig()).allowUpkeepChanges === true,
     findServer: id => managedServers.find(server => server.id === id),
     describe:   id => upkeepApp.api.describe(id),
-    save:       (id, settings) => upkeepApp.api.save(id, settings),
+    save:       (id, settings, schedules) => upkeepApp.api.save(id, settings, schedules),
+    countdowns: {
+        start:   (id, options) => upkeepApp.countdowns.start(id, options),
+        delay:   (id, minutes) => upkeepApp.countdowns.delay(id, minutes),
+        cancel:  id => upkeepApp.countdowns.cancel(id),
+        current: id => upkeepApp.countdowns.current(id),
+    },
+    clock: () => ({ offsetMinutes: -new Date().getTimezoneOffset(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     restore:    (id, name) => {
         tellWindow('[RSM] Citadel is restoring a backup.');
         return upkeepApp.api.restore(id, name);
@@ -2029,6 +2116,7 @@ ipcMain.on('window-hide-to-tray', () => {
 
 // --- APP UPDATER ---
 function _sendUpdateStatus(status, extra = {}) {
+    if (updateChecks?.isQuiet()) return;
     if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('update-status', { status, ...extra });
     }
@@ -2040,6 +2128,7 @@ autoUpdater.on('checking-for-update', () => {
 });
 autoUpdater.on('update-available', (info) => {
     console.log(`[RSM] Update available: v${info.version}`);
+    serverEvents.once('manager', info.version, null, 'manager-update-available', { version: info.version });
     _sendUpdateStatus('available', { version: info.version });
 });
 autoUpdater.on('update-not-available', () => {
@@ -2887,7 +2976,8 @@ function rememberCitadelSwitches(config) {
 
 // The Windows version Citadel's staff need when something goes wrong.
 function announceFacts() {
-    const facts = { switches: citadelSwitches };
+    // `features` tells Citadel what to offer without comparing versions.
+    const facts = { switches: citadelSwitches, features: ['schedules'] };
     try {
         const key = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
         facts.windows = { build: Number(registryText(key, 'CurrentBuildNumber')), release: registryText(key, 'DisplayVersion') };
@@ -3116,8 +3206,13 @@ ipcMain.handle('mods:change', (event, request) => modsService.change(request));
 ipcMain.handle('players:action', (event, { serverId, playerId, actionId, inputs } = {}) => playerAnswer(() => playerRoster.act(serverId, playerId, actionId, inputs)));
 
 upkeepApp = createUpkeepApp({
+    onGameUpdates: (updates) => {
+        for (const [id, { latest }] of Object.entries(updates)) serverEvents.once(`game:${id}`, latest, id, 'update-available');
+    },
     app, ipcMain, dialog, replyToWindow, loadRegistry, runExecutable,
     record:         serverHistory.record,
+    raise:          (id, code, ends) => serverEvents.record(id, code, { ends }),
+    isLoading:      id => loading.isLoading(id),
     getServers:     () => managedServers,
     getStats:       () => serverStats,
     getMainWindow:  () => mainWindow,

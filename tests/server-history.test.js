@@ -72,8 +72,8 @@ test('updates, their backups and failures are recorded', async () => {
 });
 
 test('scheduled restarts and starts after a reboot are recorded', async () => {
-    const restart = upkeep([{ id: 'a', name: 'A', running: true, upkeep: { restartAt: '05:00' } }], { now: () => new Date(2026, 11, 25, 5, 0) });
-    await restart.service.tick();
+    const restart = upkeep([{ id: 'a', name: 'A', running: true }]);
+    await restart.service.restart('a', { scheduled: true });
     assert.deepStrictEqual(restart.events, ['backup-automatic', 'scheduled-restart']);
     const boot = upkeep([{ id: 'a', name: 'A', upkeep: { startAfterBoot: true } }]);
     await boot.service.startAfterBoot();

@@ -21,7 +21,7 @@ function localTime(date) {
         + `${offset < 0 ? '-' : '+'}${pad(offset / 60)}:${pad(offset % 60)}`;
 }
 
-function createServerHistory({ file, secretsFor = () => [], now = () => new Date() }) {
+function createServerHistory({ file, secretsFor = () => [], now = () => new Date(), onRecord = () => {} }) {
     let all = {};
     try { all = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; }
     catch (error) {
@@ -43,6 +43,7 @@ function createServerHistory({ file, secretsFor = () => [], now = () => new Date
     function record(serverId, kind, message) {
         all[serverId] = [...(all[serverId] || []), { at: localTime(now()), kind, message: clean(serverId, message).slice(0, MAX_MESSAGE) }].slice(-KEPT_PER_SERVER);
         save();
+        onRecord(serverId, kind);
     }
 
     function forget(serverId) {

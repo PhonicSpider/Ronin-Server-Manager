@@ -48,6 +48,8 @@ const worldMods = fileMods({
 });
 
 export const spaceEngineers = {
+    // Saves, then often stays open until RSM closes it at the end of the wait below.
+    slowShutdown: true,
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
     worldFiles: /^Worlds\//i,

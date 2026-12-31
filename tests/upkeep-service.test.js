@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createUpkeep, restartDue, upkeepSettings } = require('../upkeep-service');
+const { createUpkeep, upkeepSettings } = require('../upkeep-service');
 
 const at = (clock, day = 25) => new Date(2026, 11, day, ...clock.split(':').map(Number));
 
@@ -38,14 +38,6 @@ test('settings are limited to sensible values', () => {
     assert.deepStrictEqual(upkeepSettings({ upkeep: { backupEveryHours: -3, keep: 9999, restartAt: '25:00', startAfterBoot: 'yes' } }),
         { backupEveryHours: 0, keep: 100, restartAt: '', startAfterBoot: false });
     assert.deepStrictEqual(upkeepSettings({}), { backupEveryHours: 0, keep: 10, restartAt: '', startAfterBoot: false });
-});
-
-test('a restart is due only in its own minutes, once a day', () => {
-    assert.strictEqual(restartDue('05:00', at('05:00'), null), true);
-    assert.strictEqual(restartDue('05:00', at('05:01'), null), true);
-    assert.strictEqual(restartDue('05:00', at('04:59'), null), false);
-    assert.strictEqual(restartDue('05:00', at('07:00'), null), false, 'a missed restart is skipped');
-    assert.strictEqual(restartDue('05:00', at('05:01'), at('05:00').toDateString()), false);
 });
 
 test('a running server is asked to save before its backup', async () => {
@@ -89,14 +81,21 @@ test('a backup that fails stops an update before anything changes', async () => 
     assert.ok(!calls.includes('update R'));
 });
 
-test('the daily restart warns, stops, backs up and starts', async () => {
-    const { upkeep, calls, setClock } = setup([{ id: 'a', name: 'A', running: true, upkeep: { restartAt: '05:00' } }]);
-    for (const clock of ['04:50', '04:50', '04:59', '05:00', '05:01']) { setClock(at(clock)); await upkeep.tick(); }
-    assert.deepStrictEqual(calls, [
-        'say a say The server restarts in 10 minutes.',
-        'say a say The server restarts in 1 minute.',
-        'stop a', 'backup a before-restart', 'start a', 'ready a',
-    ]);
+test('a restart stops, backs up and starts, and only a scheduled one is recorded', async () => {
+    const recorded = [];
+    const { upkeep, calls } = setup([{ id: 'a', name: 'A', running: true }], { record: (id, kind) => recorded.push(kind) });
+    await upkeep.restart('a');
+    assert.deepStrictEqual(calls, ['stop a', 'backup a before-restart', 'start a', 'ready a']);
+    assert.ok(!recorded.includes('scheduled-restart'));
+    await upkeep.restart('a', { scheduled: true });
+    assert.ok(recorded.includes('scheduled-restart'));
+});
+
+test('a scheduled backup runs once at its time, on a stopped server too', async () => {
+    const schedules = [{ id: 's', what: 'backup', repeat: 'daily', time: '05:00' }];
+    const { upkeep, calls, setClock } = setup([{ id: 'a', name: 'A', schedules }]);
+    for (const clock of ['04:59', '05:00', '05:01', '08:00']) { setClock(at(clock)); await upkeep.tick(); }
+    assert.deepStrictEqual(calls, ['backup a scheduled']);
 });
 
 test('a schedule never starts a server the owner stopped', async () => {
@@ -127,26 +126,20 @@ test('the queue stops when memory is short and says who is waiting', async () =>
     assert.deepStrictEqual(result.waiting, ['A', 'C']);
 });
 
-test('servers due at the same time restart one behind another', async () => {
-    const daily = { running: true, upkeep: { restartAt: '05:00' } };
-    const { upkeep, calls, setClock } = setup([{ id: 'a', name: 'A', ...daily }, { id: 'b', name: 'B', ...daily }]);
-    setClock(at('05:00'));
-    await upkeep.tick();
-    assert.deepStrictEqual(calls.filter(call => !call.startsWith('say')),
-        ['stop a', 'backup a before-restart', 'start a', 'ready a', 'stop b', 'backup b before-restart', 'start b', 'ready b']);
-});
-
 test('the next scheduled backup is the soonest of the timers and daily restarts', async () => {
     const { upkeep, setClock } = setup([
         { id: 'a', name: 'A', running: true, upkeep: { restartAt: '05:00' } },
         { id: 'b', name: 'B', running: true, upkeep: { backupEveryHours: 6 } },
         { id: 'c', name: 'C', upkeep: { backupEveryHours: 1, restartAt: '04:30' } },
+        { id: 'd', name: 'D', schedules: [{ id: 's', what: 'backup', repeat: 'once', date: '2026-12-25', time: '12:00' }] },
     ]);
     setClock(at('04:00'));
     await upkeep.tick();
     assert.deepStrictEqual(upkeep.nextBackup(), { id: 'a', at: at('05:00').toISOString() });
     setClock(at('05:30'));
     assert.deepStrictEqual(upkeep.nextBackup(), { id: 'b', at: at('10:00').toISOString() }, 'today\'s restart has passed');
+    setClock(at('11:00'));
+    assert.deepStrictEqual(upkeep.nextBackup(), { id: 'b', at: at('10:00').toISOString() }, 'the overdue timer is still first');
 });
 
 test('nothing is scheduled when no running server has a schedule', () => {
@@ -168,25 +161,6 @@ test('one server failing to start after an update does not keep the others down'
     });
     await assert.rejects(upkeep.update('a'), /"A".*port taken/);
     assert.deepStrictEqual(started, ['b']);
-});
-
-test('a later tick waits for the restart already under way', async () => {
-    let release;
-    const { upkeep, calls, setClock } = setup([
-        { id: 'a', name: 'A', running: true, upkeep: { restartAt: '05:00' } },
-        { id: 'b', name: 'B', running: true, upkeep: { restartAt: '05:01' } },
-    ], { waitReady: server => (server.id === 'a' ? new Promise(done => { release = done; }) : Promise.resolve()) });
-    const settle = () => new Promise(done => setImmediate(done));
-    setClock(at('05:00'));
-    const first = upkeep.tick();
-    await settle();
-    setClock(at('05:01'));
-    const second = upkeep.tick();
-    await settle();
-    assert.ok(!calls.includes('stop b'), 'b must wait for a');
-    release();
-    await Promise.all([first, second]);
-    assert.ok(calls.includes('start b'));
 });
 
 test('asking a game to save waits for it to finish writing', async () => {

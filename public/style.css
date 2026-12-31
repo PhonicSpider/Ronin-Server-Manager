@@ -214,68 +214,6 @@ body {
 }
 
 /* --- Options Gear Icon --- */
-.item-options-gear {
-    opacity: 0;
-    font-size: 14px;
-    padding: 5px;
-    cursor: pointer;
-    transition: opacity 0.2s, transform 0.2s;
-    user-select: none;
-}
-
-.nav-item:hover .item-options-gear {
-    opacity: 0.6;
-}
-
-.item-options-gear:hover {
-    opacity: 1 !important;
-    transform: rotate(45deg);
-    color: var(--accent);
-}
-
-/* --- Gear Dropdown Menu --- */
-#options-dropdown {
-    display: none !important;
-    position: fixed;
-    background-color: #1a1a1a;
-    min-width: 180px;
-    border: 1px solid #333;
-    border-radius: 8px;
-    box-shadow: 0 8px 16px rgba(0,0,0,0.5);
-    z-index: 10000;
-    overflow: hidden;
-}
-
-#options-dropdown a {
-    color: #ddd;
-    padding: 12px 16px;
-    text-decoration: none;
-    display: flex;
-    align-items: center;
-    font-size: 13px;
-    transition: background 0.2s, color 0.2s;
-    cursor: pointer;
-}
-
-#options-dropdown a:hover {
-    background-color: var(--accent);
-    color: white;
-}
-
-.dropdown-divider {
-    height: 1px;
-    background-color: #333;
-    margin: 4px 0;
-}
-
-.text-danger:hover {
-    background-color: #cf6679 !important;
-}
-
-#options-dropdown.show {
-    display: block !important;
-}
-
 /* --- Delete Button (legacy inline use) --- */
 .delete-btn {
     position: absolute;
@@ -1276,20 +1214,7 @@ textarea:focus {
    ══════════════════════════════════════════════════════════════════ */
 
 .firewall-ports-card {
-    padding: 14px 18px 10px;
-}
-
-.fw-card-layout {
-    display: flex;
-    gap: 14px;
-    align-items: stretch;
-}
-
-.fw-card-left {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    padding: 14px 18px 14px;
 }
 
 .fw-card-header {
@@ -1308,32 +1233,30 @@ textarea:focus {
 .fw-status-inactive { color: var(--dim); }
 .fw-status-unknown  { color: var(--dim); opacity: 0.5; }
 
-.fw-btn-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.fw-btn-stack .btn {
-    flex: 1;
-    font-size: 11px;
-    padding: 0 12px;
-    white-space: nowrap;
-}
-
 .firewall-ports-rows {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px 14px;
+    margin: 10px 0;
 }
 
+/* One port: its name, the number with TCP and UDP, then what it is for. */
 .fw-port-row {
     display: grid;
-    grid-template-columns: 90px 90px auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-content: start;
     align-items: center;
-    column-gap: 16px;
-    row-gap: 6px;
+    column-gap: 8px;
+    row-gap: 4px;
+}
+
+.fw-port-row .fw-port-label,
+.fw-port-row .fw-port-desc {
+    grid-column: 1 / -1;
+}
+
+.fw-port-row .fw-port-desc {
+    white-space: normal;
 }
 
 .fw-port-label {
@@ -1347,6 +1270,8 @@ textarea:focus {
 
 .fw-port-input {
     width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     background: rgba(255,255,255,0.06);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -1369,7 +1294,6 @@ textarea:focus {
     display: flex;
     align-items: center;
     gap: 5px;
-    margin-left: 12px;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -1395,10 +1319,6 @@ textarea:focus {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.firewall-save-btn {
-    flex-shrink: 0;
 }
 
 /* Wizard firewall ports section */
@@ -2366,8 +2286,10 @@ textarea:focus {
 .server-tab.active { color: inherit; border-bottom-color: var(--accent); }
 #upkeep-panel { display: none; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; flex: 1; }
 #manager-ui.show-upkeep > .server-split, #manager-ui.show-settings > .server-split { display: none; }
-#manager-ui.show-upkeep > #upkeep-panel { display: flex; }
-#upkeep-panel > .card { flex-shrink: 0; margin: 0; }
+#manager-ui.show-upkeep > #upkeep-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); align-items: start; }
+#upkeep-note { grid-column: 1 / -1; }
+.upkeep-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#upkeep-panel .card { flex-shrink: 0; margin: 0; min-width: 0; }
 #upkeep-panel h3 { margin: 0 0 6px; }
 .upkeep-hint { color: var(--dim); font-size: 13px; margin: 4px 0 10px; }
 .upkeep-note { font-size: 13px; margin: 6px 0 0; min-height: 1em; }
@@ -2408,10 +2330,20 @@ textarea:focus {
 .player-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 4px; background: none; border: none; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .player-row:hover { background: rgba(255, 255, 255, 0.05); }
 .player-initial { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; }
-#settings-panel { display: none; flex-direction: column; gap: 14px; flex-shrink: 0; }
-#manager-ui.show-settings > #settings-panel { display: flex; }
-#settings-panel > .card { margin: 0; }
+#settings-panel { display: none; gap: 14px; flex-shrink: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); align-items: start; }
+.settings-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#manager-ui.show-settings > #settings-panel { display: grid; }
+#settings-panel .card { margin: 0; min-width: 0; }
 #settings-panel h3 { margin: 0 0 6px; }
+#launch-form { display: flex; flex-direction: column; gap: 12px; }
+#launch-form .input-block { margin: 0; }
+#launch-card .launch-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+#launch-card #port-block { grid-column-start: 1; }
+#launch-card .launch-advanced .input-block { margin-bottom: 12px; }
+#launch-card input[type="text"] { width: 100%; box-sizing: border-box; min-width: 0; padding: 8px 10px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); }
+#launch-card textarea { background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+#launch-card .modal-footer { margin-top: 0 !important; justify-content: flex-start; }
+#launch-card .modal-footer .btn { flex: 0 0 auto !important; }
 #manager-ui > #upkeep-panel { flex: 0 0 auto; overflow: visible; }
 
 .player-window { width: min(760px, 94vw); padding: 24px; background: rgb(var(--bg-color)); }
@@ -2485,3 +2417,26 @@ textarea:focus {
 .health-warn { color: #fbbf24; }
 .health-problem { color: #f87171; }
 .health-unknown { color: var(--dim); }
+
+/* Countdowns and schedules */
+.countdown-banner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0; padding: 14px 18px; border-color: rgba(245, 158, 11, 0.6); }
+.countdown-banner[hidden] { display: none; }
+.countdown-clock { font-size: 24px; font-weight: 600; color: #f59e0b; font-variant-numeric: tabular-nums; }
+.countdown-banner .upkeep-hint { margin: 2px 0 0; }
+.schedule-dialog { color: var(--text); width: min(480px, 90vw); max-height: 88vh; overflow-y: auto; box-sizing: border-box; padding: 24px; background: #181b27; border: 1px solid var(--border); border-radius: 12px; }
+.schedule-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.schedule-dialog h3 { margin: 0 0 10px; }
+.schedule-dialog [hidden] { display: none; }
+.schedule-dialog input[type="number"], .schedule-dialog input[type="date"], .schedule-dialog input[type="time"], .schedule-dialog select { background: var(--input-bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; color-scheme: dark; }
+.schedule-dialog input[type="number"] { width: 80px; }
+.schedule-dialog input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; }
+.chip { border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 13px; background: transparent; cursor: pointer; }
+.chip-on, .chip-day:has(input:checked) { border-color: var(--accent); background: rgba(0, 123, 255, 0.18); }
+.chip-new { display: inline-flex; align-items: center; gap: 6px; }
+.chip-day input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip-day:has(input:focus-visible) { outline: 2px solid var(--accent); }
+.schedule-dialog label, .schedule-dialog .upkeep-line { color: var(--text); margin-bottom: 0; }
+.schedule-dialog input.chip-add { width: 80px; border-radius: 999px; cursor: text; background: transparent; }
+.schedule-warn { border: 1px solid rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.schedule-error { color: var(--danger); font-size: 13px; min-height: 1em; margin: 6px 0; }
+.schedule-buttons { display: flex; justify-content: flex-end; gap: 10px; }

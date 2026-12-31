@@ -70,9 +70,9 @@ Click the server in the left list.
 | **Firewall Ports** | **Apply Rules** opens the ports in Windows Firewall |
 | **Live Console** | What the server is saying. Type commands in the box underneath |
 
-The gear next to a server in the list lets you **Edit Launch Settings**, **Open Server Folder** or **Delete Server**. Deleting removes it from RSM's list; the files stay on your disk.
+Open a server and go to its **Settings** tab to change its **Launch settings** and ports, turn on Auto-Restart, open its folder or delete it. Deleting removes it from Server Manager's list; you are asked first, and can keep or delete its files.
 
-In Launch Settings, the port and password are what RSM uses to send commands, so they have to match the game's own settings. A warning appears there when a port does not match, or when another server uses the same one. Program files and start-up options are under **Advanced**.
+In Launch settings, the port and password are what RSM uses to send commands, so they have to match the game's own settings. A warning appears there when a port does not match, or when another server uses the same one. Program files and start-up options are under **Advanced**.
 
 ## Letting friends connect
 

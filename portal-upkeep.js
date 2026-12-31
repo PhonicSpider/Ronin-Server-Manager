@@ -1,7 +1,10 @@
 'use strict';
 
-// Citadel's Upkeep controls: schedules, backups, restore and update. Reading is
-// always allowed; changing anything needs the switch on this PC.
+// Citadel's Upkeep controls: schedules, countdowns, backups, restore and update.
+// Reading is always allowed. Changing anything needs the switch on this PC, except
+// what the Restart button could already do: a restart countdown, and cancelling.
+
+const { checkedSchedules } = require('./schedules');
 
 const OFF_MESSAGE = 'Restoring, updating and changing schedules from Citadel is turned off on this computer.';
 const LISTED_BACKUPS = 50;
@@ -17,7 +20,7 @@ function checkedSettings(given) {
 }
 
 // clean(serverId, text) removes passwords and paths.
-function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, update, clean }) {
+function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, update, clean, countdowns, clock }) {
     const actions = {
         'upkeep-get': async (server) => {
             const found = await describe(server.id);
@@ -30,10 +33,34 @@ function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, up
                 updateProblem: text(found.updateProblem) || '',
                 busy: found.busy || null,
                 failure: text(found.failure),
+                schedules: found.schedules,
+                countdown: found.countdown,
+                clock: clock?.(),
+                canMessage: found.canMessage,
             };
         },
 
-        'upkeep-save': async (server, { settings }) => ({ settings: (await save(server.id, checkedSettings(settings))).settings }),
+        // Both are checked before either is saved. No schedules means leave them.
+        'upkeep-save': async (server, { settings, schedules }) => {
+            const checked = checkedSettings(settings);
+            const saved = await save(server.id, checked, schedules === undefined ? undefined : checkedSchedules(schedules));
+            return { settings: saved.settings, ...(saved.schedules && { schedules: saved.schedules }) };
+        },
+
+        'countdown-start': async (server, { what, minutes, at, warnings }) => {
+            if (what === 'update') {
+                const { updateProblem } = await describe(server.id);
+                if (updateProblem) throw new Error(updateProblem);
+            }
+            return { countdown: await countdowns.start(server.id, { what, minutes, at, warnings, startedBy: 'citadel' }) };
+        },
+
+        'countdown-delay': async (server, { minutes }) => ({ countdown: await countdowns.delay(server.id, minutes) }),
+
+        'countdown-cancel': async (server) => {
+            await countdowns.cancel(server.id);
+            return { cancelled: true };
+        },
 
         'upkeep-restore': async (server, { backup }) => {
             const { backups } = await describe(server.id);
@@ -53,13 +80,20 @@ function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, up
         },
     };
 
+    function needsSwitch(type, message) {
+        if (type === 'upkeep-get' || type === 'countdown-cancel') return false;
+        if (type === 'countdown-start') return message.what !== 'restart';
+        if (type === 'countdown-delay') return countdowns.current(message.serverId)?.what === 'update';
+        return true;
+    }
+
     async function handle(type, message) {
         if (!Object.hasOwn(actions, type)) throw new Error('Unknown request.');
-        if (type !== 'upkeep-get' && !await isAllowed()) throw Object.assign(new Error(OFF_MESSAGE), { reason: 'switch_off' });
+        if (needsSwitch(type, message) && !await isAllowed()) throw Object.assign(new Error(OFF_MESSAGE), { reason: 'switch_off' });
         const server = findServer(message.serverId);
         if (!server) throw new Error('Server not found');
         try { return await actions[type](server, message); }
-        catch (error) { throw new Error(clean(server.id, error.message)); }
+        catch (error) { throw Object.assign(new Error(clean(server.id, error.message)), { reason: error.reason }); }
     }
 
     return { handle };

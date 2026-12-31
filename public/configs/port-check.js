@@ -32,6 +32,24 @@ function usedPorts(server, stated) {
     return used;
 }
 
+// The ports one server uses, for server-checks.js. A port kept closed is not for players.
+export function serverPorts(server, io) {
+    const open = new Set((ServerTypeRegistry[server.type]?.firewallPorts || []).filter(each => each.tcp || each.udp).map(each => each.id));
+    const stated = statedPorts(server, io);
+    const ports = new Map(); // port -> { protocols, players }
+    for (const definition of ServerTypeRegistry[server.type]?.firewallPorts || []) {
+        const isAdmin = definition.id === ServerTypeRegistry[server.type].adminPort;
+        const port = stated[definition.id] ?? validPort((isAdmin && server.apiPort) || server.firewallPorts?.[definition.id]?.port);
+        if (!port) continue;
+        const entry = ports.get(port) || { protocols: new Set(), players: false };
+        const protocols = [definition.tcp && 'TCP', definition.udp && 'UDP'].filter(Boolean);
+        for (const protocol of protocols.length ? protocols : ['TCP']) entry.protocols.add(protocol);
+        entry.players ||= open.has(definition.id);
+        ports.set(port, entry);
+    }
+    return [...ports].map(([port, { protocols, players }]) => ({ port, protocols: [...protocols].sort(), players }));
+}
+
 // Ports typed in Launch Settings that the game's own settings disagree with.
 export function portMismatches(server, stated) {
     const game = ServerTypeRegistry[server.type];

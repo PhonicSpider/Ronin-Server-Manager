@@ -19,11 +19,15 @@ let _remoteSettings = null;
 let _getHistory = null;
 let _portalServers = null;
 let _health          = null;
+let _supportLog      = null;
+let _serverChecks    = null;
 let _getAnnounceFacts = () => ({});
 let _portalUpkeep = null;
 let _players = null;
 let _startBackup = null;
 let _killServer = null;
+let _commandBlocked = null;
+let _serverEvents = null;
 let _setAutoRestart = null;
 let _getMainWindow;
 let _ipcMain;
@@ -71,6 +75,8 @@ const PERMANENT_CLOSE_CODES = {
 const REPLACED_CLOSE_CODE = 4000;
 // Short names for the settings screen.
 const HEALTH_OFF_MESSAGE = 'PC health for Citadel is turned off on this computer. Turn it on in Server Manager, in the Ronin Citadel Portal settings.';
+const NOTHING_PRINTED = 'Nothing was printed in the last 24 hours.';
+const NOTHING_WHILE_RUNNING = 'Nothing recorded. If this server was already running when Server Manager started, restart it to record its console.';
 const REFUSAL_CODES = {
     'Server not found': 'not_found',
     'Server is not running': 'server_not_running',
@@ -95,10 +101,14 @@ function init(deps) {
     _portalServers      = deps.portalServers || null;
     _portalUpkeep       = deps.portalUpkeep || null;
     _health             = deps.health || null;
+    _supportLog         = deps.supportLog || null;
+    _serverChecks       = deps.serverChecks || null;
     _getAnnounceFacts   = deps.getAnnounceFacts || (() => ({}));
     _players            = deps.players || null;
     _startBackup        = deps.startBackup || null;
     _killServer         = deps.killServer || null;
+    _commandBlocked     = deps.commandBlocked || null;
+    _serverEvents       = deps.serverEvents || null;
     _setAutoRestart     = deps.setAutoRestart || null;
     _getMainWindow      = deps.getMainWindow;
     _ipcMain            = deps.ipcMain;
@@ -301,6 +311,11 @@ function _connect() {
 
     ws.on('open', () => {
         console.log('[Citadel] Connected to portal');
+        _serverEvents?.connect((alert) => {
+            if (ws !== _ws || ws.readyState !== ws.OPEN) return false;
+            _send({ type: 'server_event', ...alert });
+            return true;
+        });
         _setStatus('connected');
 
         // Announce ourselves with the current server list
@@ -332,6 +347,7 @@ function _connect() {
         // Ignore the close of a socket we already replaced or stopped.
         if (ws !== _ws) return;
         _clearTimers();
+        _serverEvents?.disconnect();
         _ws = null;
         if (!_stopping) {
             const permanentReason = PERMANENT_CLOSE_CODES[code];
@@ -383,6 +399,12 @@ function _handleMessage(msg) {
     const answer = work => work.then(data => respond(data), error => respond(null, error.message, error.reason));
 
     const event = _makeReplyEvent();
+    // Runs `send` unless Server Manager knows the command would be dropped.
+    const unlessBlocked = send => answer((async () => {
+        const blocked = await _commandBlocked?.(type, serverId, { force: msg.force === true });
+        if (blocked) throw Object.assign(new Error(blocked.message), { reason: blocked.reason });
+        return send();
+    })());
 
     switch (type) {
         // Sent by the gateway once the token is accepted. The backoff resets here,
@@ -390,6 +412,14 @@ function _handleMessage(msg) {
         case 'welcome':
             _retryDelay = 1000;
             break;
+
+        case 'events-since': {
+            if (!_serverEvents) { respond(null, 'Alerts are not available', 'unavailable'); break; }
+            const missed = _serverEvents.since({ stream: msg.stream, after: msg.after });
+            respond(missed);
+            if (!missed.more) _serverEvents.live(missed.next);
+            break;
+        }
 
         case 'status': {
             respond({ servers: _getManagedServers().map(_formatServer) });
@@ -402,8 +432,10 @@ function _handleMessage(msg) {
             if (srv.status === 'Online' || srv.status === 'Starting') {
                 respond(null, `Server is already ${srv.status}`); break;
             }
-            _ipcMain.emit('start-server', event, { ...srv });
-            respond({ message: `Start signal sent to ${srv.name}` });
+            unlessBlocked(() => {
+                _ipcMain.emit('start-server', event, { ...srv });
+                return { message: `Start signal sent to ${srv.name}` };
+            });
             break;
         }
 
@@ -412,8 +444,10 @@ function _handleMessage(msg) {
             if (!srv) { respond(null, 'Server not found'); break; }
             if (srv.status === 'Offline') { respond(null, 'Server is already Offline'); break; }
             if (!_getActiveProcesses()[serverId]) { respond(null, 'Server is not running yet'); break; }
-            _ipcMain.emit('stop-server', event, serverId);
-            respond({ message: `Stop signal sent to ${srv.name}` });
+            unlessBlocked(() => {
+                _ipcMain.emit('stop-server', event, serverId);
+                return { message: `Stop signal sent to ${srv.name}` };
+            });
             break;
         }
 
@@ -423,8 +457,10 @@ function _handleMessage(msg) {
             if (srv.status !== 'Offline' && !_getActiveProcesses()[serverId]) {
                 respond(null, 'Server is not running yet'); break;
             }
-            _ipcMain.emit('restart-server', event, serverId);
-            respond({ message: `Restart signal sent to ${srv.name}` });
+            unlessBlocked(() => {
+                _ipcMain.emit('restart-server', event, serverId);
+                return { message: `Restart signal sent to ${srv.name}` };
+            });
             break;
         }
 
@@ -481,6 +517,24 @@ function _handleMessage(msg) {
             break;
         }
 
+        // The last 24 hours of one server's console, or (serverId null) of Server Manager itself.
+        case 'support-logs': {
+            if (!_supportLog) { respond(null, 'Logs are not available', 'unavailable'); break; }
+            const srv = serverId === null ? null : _getManagedServers().find(managedServer => managedServer.id === serverId);
+            if (serverId !== null && !srv) { respond(null, 'Server not found'); break; }
+            const { before } = msg;
+            if (before !== undefined && !(typeof before === 'string' && /^\d{1,20}$/.test(before))) { respond(null, 'before is not a cursor'); break; }
+            try {
+                const page = _supportLog.page(serverId, before);
+                if (srv && !before && !page.lines.length) page.note = _getActiveProcesses()[serverId] ? NOTHING_WHILE_RUNNING : NOTHING_PRINTED;
+                respond(page);
+            } catch (error) {
+                _report(`[Citadel] The log could not be read: ${error.message}`);
+                respond(null, 'The log could not be read');
+            }
+            break;
+        }
+
         case 'firewall': {
             // Async — respond is called from inside the handler.
             _handleFirewall(msg.firewall || {}, respond);
@@ -513,7 +567,10 @@ function _handleMessage(msg) {
         case 'upkeep-get':
         case 'upkeep-save':
         case 'upkeep-restore':
-        case 'upkeep-update': {
+        case 'upkeep-update':
+        case 'countdown-start':
+        case 'countdown-delay':
+        case 'countdown-cancel': {
             if (!_portalUpkeep) { respond(null, 'Upkeep is not available'); break; }
             answer(_portalUpkeep.handle(type, msg));
             break;
@@ -532,6 +589,18 @@ function _handleMessage(msg) {
             answer(_health.isAllowed().then(allowed => {
                 if (!allowed) throw Object.assign(new Error(HEALTH_OFF_MESSAGE), { reason: 'switch_off' });
                 return _health.report();
+            }));
+            break;
+        }
+
+        // Why one server will not load. Behind the same switch as the PC health report.
+        case 'server-checks': {
+            if (!_health || !_serverChecks) { respond(null, 'Server checks are not available', 'unavailable'); break; }
+            answer(_health.isAllowed().then(async (allowed) => {
+                if (!allowed) throw Object.assign(new Error(HEALTH_OFF_MESSAGE), { reason: 'switch_off' });
+                const report = await _serverChecks.run(serverId);
+                if (!report) throw Object.assign(new Error('Server not found'), { reason: 'not_found' });
+                return report;
             }));
             break;
         }

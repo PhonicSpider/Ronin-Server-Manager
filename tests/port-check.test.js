@@ -63,3 +63,10 @@ test('each game that takes a remote console port names which of its ports that i
     assert.strictEqual(stated('satisfactory', {}, '-Port=7800').api, 7800);
     assert.strictEqual(stated('counter-strike-2', {}, '-port 27030').rcon, 27030);
 });
+
+test('server checks get each port once, with whether players use it', async () => {
+    const { serverPorts } = await import('../public/configs/port-check.js');
+    const io = { dirs: {}, readText: () => '', exists: () => false };
+    const ports = serverPorts({ type: 'minecraft', path: 'D:\\mc\\server.jar', firewallPorts: { game: { port: 25565 }, rcon: { port: 25590 } } }, io);
+    assert.deepStrictEqual(ports, [{ port: 25565, protocols: ['TCP'], players: true }, { port: 25590, protocols: ['TCP'], players: false }]);
+});

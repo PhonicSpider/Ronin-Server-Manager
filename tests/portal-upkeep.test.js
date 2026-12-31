@@ -75,3 +75,69 @@ test('an update answers once accepted and refuses when it cannot run', async () 
     await assert.rejects(setup({ describe: describe({ busy: 'being backed up' }) }).ask('upkeep-update'), /busy being backed up/);
     await assert.rejects(setup().ask('upkeep-get', { serverId: 'nope' }), /not found/);
 });
+
+const daily = { what: 'restart', repeat: 'daily', time: '05:00', warnings: [10] };
+
+function scheduling(extra = {}) {
+    const made = [];
+    const found = {
+        settings: good, backups: [], updateProblem: '', busy: null, failure: null,
+        schedules: [{ id: 's', ...daily }], countdown: { what: 'restart', ends: '2026-12-30T12:05:00.000Z', startedBy: 'pc' },
+        canMessage: true,
+    };
+    const set = setup({
+        describe: async () => found,
+        clock: () => ({ offsetMinutes: -360, timeZone: 'America/Chicago' }),
+        save: async (id, settings, schedules) => { made.push(['save', schedules]); return { settings, schedules: schedules || [] }; },
+        countdowns: {
+            start: async (id, options) => { made.push(['start', options]); return found.countdown; },
+            delay: async (id, minutes) => { made.push(['delay', minutes]); return found.countdown; },
+            cancel: async () => { made.push(['cancel']); },
+            current: () => found.countdown,
+        },
+        ...extra,
+    });
+    return { ...set, made, found };
+}
+
+test('upkeep-get adds schedules, countdown, clock and canMessage beside the settings', async () => {
+    const { ask, found } = scheduling();
+    const got = await ask('upkeep-get');
+    assert.deepStrictEqual(Object.keys(got.settings).sort(), ['backupEveryHours', 'keep', 'restartAt', 'startAfterBoot']);
+    assert.deepStrictEqual([got.schedules, got.countdown, got.canMessage], [found.schedules, found.countdown, true]);
+    assert.deepStrictEqual(got.clock, { offsetMinutes: -360, timeZone: 'America/Chicago' });
+});
+
+test('upkeep-save without schedules leaves them alone, and one bad entry changes nothing', async () => {
+    const { ask, made } = scheduling();
+    await ask('upkeep-save', { settings: good });
+    assert.deepStrictEqual(made, [['save', undefined]]);
+    await assert.rejects(ask('upkeep-save', { settings: good, schedules: [daily, { what: 'x' }] }));
+    assert.strictEqual(made.length, 1);
+    await ask('upkeep-save', { settings: good, schedules: [daily] });
+    assert.strictEqual(made[1][1][0].time, '05:00');
+});
+
+test('a restart countdown needs no switch, an update does, and cancel is never refused', async () => {
+    const { ask, made, deny, found } = scheduling();
+    deny();
+    await ask('countdown-start', { what: 'restart', minutes: 5, warnings: [5] });
+    await ask('countdown-delay', { minutes: 10 });
+    assert.deepStrictEqual(made[0], ['start', { what: 'restart', minutes: 5, at: undefined, warnings: [5], startedBy: 'citadel' }]);
+    await assert.rejects(ask('countdown-start', { what: 'update', minutes: 5 }), { reason: 'switch_off' });
+    found.countdown = { ...found.countdown, what: 'update' };
+    await assert.rejects(ask('countdown-delay', { minutes: 10 }), { reason: 'switch_off' });
+    assert.deepStrictEqual(await ask('countdown-cancel'), { cancelled: true });
+});
+
+test('a refused countdown keeps its reason', async () => {
+    const { ask } = scheduling({ countdowns: { start: async () => { throw Object.assign(new Error('not running'), { reason: 'server_not_running' }); }, current: () => null } });
+    await assert.rejects(ask('countdown-start', { what: 'restart', minutes: 5 }), { reason: 'server_not_running' });
+});
+
+test('an update that cannot run is refused when the countdown starts, not at the end', async () => {
+    const { ask, made, found } = scheduling();
+    found.updateProblem = 'This copy belongs to Steam, which updates it itself.';
+    await assert.rejects(ask('countdown-start', { what: 'update', minutes: 5 }), /belongs to Steam/);
+    assert.deepStrictEqual(made, []);
+});

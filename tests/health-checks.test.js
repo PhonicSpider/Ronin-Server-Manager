@@ -20,6 +20,7 @@ function healthy(overrides = {}) {
         registryText: (key, name) => ({ CurrentBuildNumber: '26200', EditionID: 'Professional' })[name],
         powerTimeouts: () => ({ sleepSeconds: 0, hibernateSeconds: 0 }),
         powerLossEvents: () => [],
+        adapters: () => [{ up: true, linkBits: 1e9 }],
         ...overrides,
     };
 }
@@ -29,17 +30,17 @@ const check = (id, overrides, today) => run(overrides, today).checks.find(entry 
 const state = (id, overrides, today) => check(id, overrides, today).state;
 const fail = () => { throw new Error('C:\\Users\\someone denied'); };
 
-test('a healthy PC reports seven checks, all ok, in the shape Citadel expects', () => {
+test('a healthy PC reports eight checks, all ok, in the shape Citadel expects', () => {
     const report = run();
     assert.strictEqual(report.version, 1);
     assert.strictEqual(report.checkedAt, '2026-12-30T00:00:00.000Z');
-    assert.deepStrictEqual(report.checks.map(entry => entry.id), ['disk-space', 'memory', 'restart', 'sleep', 'firewall', 'unexpected-shutdown', 'windows-support']);
+    assert.deepStrictEqual(report.checks.map(entry => entry.id), ['disk-space', 'memory', 'restart', 'sleep', 'firewall', 'unexpected-shutdown', 'windows-support', 'network-link']);
     assert.ok(report.checks.every(entry => entry.state === 'ok' && entry.summary.length <= 200), JSON.stringify(report.checks));
 });
 
 test('a check that cannot be read is unknown, says nothing of the error, and does not stop the others', () => {
-    const report = run({ fixedDrives: fail, memoryStatus: fail, registryKeyExists: fail, powerTimeouts: fail, registryNumber: fail, powerLossEvents: fail, registryText: fail });
-    assert.deepStrictEqual(report.checks.map(entry => entry.state), Array(7).fill('unknown'));
+    const report = run({ fixedDrives: fail, memoryStatus: fail, registryKeyExists: fail, powerTimeouts: fail, registryNumber: fail, powerLossEvents: fail, registryText: fail, adapters: fail });
+    assert.deepStrictEqual(report.checks.map(entry => entry.state), Array(8).fill('unknown'));
     assert.ok(!JSON.stringify(report).includes('someone'));
 });
 
@@ -128,4 +129,16 @@ test('on this PC every check answers without starting any program', { skip: proc
     } finally {
         Object.assign(childProcess, originals);
     }
+});
+
+test('network: no connected adapter is a problem and a slow link warns', () => {
+    const link = (...adapters) => state('network-link', { adapters: () => adapters });
+    assert.strictEqual(link({ up: true, linkBits: 1e9 }, { up: false, linkBits: 0 }), 'ok');
+    assert.strictEqual(link({ up: false, linkBits: 1e9 }), 'problem');
+    assert.strictEqual(link(), 'problem');
+    assert.strictEqual(link({ up: true, linkBits: 54e6 }), 'warn');
+    assert.strictEqual(link({ up: true, linkBits: 54e6 }, { up: true, linkBits: 1e9 }), 'ok');
+    // An adapter that does not say its speed is not called slow.
+    assert.strictEqual(link({ up: true, linkBits: 0 }), 'ok');
+    assert.strictEqual(state('network-link', { adapters: fail }), 'unknown');
 });

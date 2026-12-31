@@ -2,6 +2,7 @@ import { updateNotice } from './update-notice.js';
 import { ServerTypeRegistry } from './configs/index.js';
 import { settingsFilePath } from './configs/settings-files.js';
 import { syncRcon } from './configs/rcon-args.js';
+import { shutdownWarning } from './shutdown-warning.js';
 import { openQuickSetup, runQuickSetup, quickSetupBack, quickSetupMoreSettings, renderReadyPanel, renderAdminPassword } from './quick-setup.js';
 
 //      ___ __  __ ____   ___  ____ _____ ____      __  ____  _____  _  _____ _____
@@ -53,7 +54,6 @@ function setInitStatus(text) {
 let servers = [];             // Stores all server objects (name, path, status, etc.)
 let activeId = null;          // The ID of the server currently being viewed in the Dashboard
 const serverFirewallStatus = {}; // { [srvId]: true | false }--cached per-server firewall rule state
-let targetId = null;          // The ID of the server targeted by the Gear icon menu
 let draggedItemIndex = null;  // Used for reordering the sidebar list
 const GAUGE_MAX = 173;        // SVG stroke-dasharray value for a full semicircle gauge (π × r55)
 const DEFAULT_ACCENT = '#007bff';
@@ -323,10 +323,7 @@ document.getElementById('game-update-btn').addEventListener('click', () => {
 
 function renderSidebar() {
     const nav = document.getElementById('server-list');
-    const menu = document.getElementById("options-dropdown");
     nav.innerHTML = "";
-
-    if (menu) menu.classList.remove('show');
 
     if (servers.length === 0) {
         nav.innerHTML = '<div class="dim-text" style="padding:10px; font-size:12px;">No servers added...</div>';
@@ -359,9 +356,6 @@ function renderSidebar() {
                 ${gameUpdates[server.id] ? '<span class="update-badge" title="A newer version of this game is available" aria-label="Update available">⬆</span>' : ''}
             </div>
             ${fwBadgeHtml}
-            <div class="item-options-gear" data-server-id="${escapeHtml(server.id)}" onclick="toggleSidebarMenu(event, this.dataset.serverId)" style="position:absolute; right:0;">
-                ⚙️
-            </div>
         `;
 
         item.addEventListener('dragstart', () => { draggedItemIndex = index; item.style.opacity = '0.4'; });
@@ -371,9 +365,7 @@ function renderSidebar() {
             event.preventDefault();
             handleSort(draggedItemIndex, index);
         });
-        item.onclick = (event) => {
-            if (!event.target.closest('.item-options-gear')) selectServer(server.id);
-        };
+        item.onclick = () => selectServer(server.id);
         nav.appendChild(item);
     });
 }
@@ -420,6 +412,12 @@ function selectServer(id) {
     const statusEl = document.getElementById('active-status');
     statusEl.innerText = srv.status || 'Offline';
     statusEl.style.color = srv.status === 'Online' ? 'var(--success)' : 'var(--danger)';
+
+    const slow = shutdownWarning(ServerTypeRegistry[srv.type]);
+    const hint = document.getElementById('shutdown-hint');
+    hint.textContent = slow?.line || '';
+    hint.hidden = !slow || srv.status !== 'Online';
+    window.scheduleUi?.slowShutdown(slow?.box || '');
 
     const pidEl = document.getElementById('stat-pid');
     if (pidEl) pidEl.innerText = srv.pid || '--';
@@ -486,6 +484,7 @@ function selectServer(id) {
     }
 
     renderFirewallPorts(srv, config);
+    showLaunchSettings();
 }
 
 function renderFirewallPorts(srv, config) {
@@ -544,9 +543,9 @@ window.saveFirewallPortOverrides = async function () {
     const overrides = {};
 
     portDefs.forEach(def => {
-        const portInput = document.querySelector(`.fw-port-input[data-id="${def.id}"]`);
-        const tcpInput  = document.querySelector(`input[data-id="${def.id}"][data-proto="tcp"]`);
-        const udpInput  = document.querySelector(`input[data-id="${def.id}"][data-proto="udp"]`);
+        const portInput = document.querySelector(`#firewall-ports-rows .fw-port-input[data-id="${def.id}"]`);
+        const tcpInput  = document.querySelector(`#firewall-ports-rows input[data-id="${def.id}"][data-proto="tcp"]`);
+        const udpInput  = document.querySelector(`#firewall-ports-rows input[data-id="${def.id}"][data-proto="udp"]`);
         if (!portInput) return;
         overrides[def.id] = {
             port: parseInt(portInput.value, 10) || def.default,
@@ -588,6 +587,7 @@ window.saveFirewallPortOverrides = async function () {
 
     srv.firewallPorts = overrides;
     window.api.send('save-servers', servers);
+    checkPorts();
     window.updateSystemLog(`[RSM] Firewall port config saved for ${srv.name}.`);
 };
 
@@ -905,27 +905,8 @@ window.removePortierRule = async function (displayName) {
 //      \____||_____/_/   \_|_| \_\ |_|  |_|_____|_| \_|\___/
 //
 
-window.toggleSidebarMenu = (event, srvId) => {
-    event.stopPropagation();
-
-    targetId = srvId;
-
-    const menu = document.getElementById("options-dropdown");
-    const links = menu.querySelectorAll('a');
-
-    if (links[0]) links[0].onclick = () => window.openEditModal(srvId);
-    if (links[1]) links[1].onclick = () => window.openServerFolder(srvId);
-    if (links[2]) links[2].onclick = () => window.deleteServer(srvId);
-
-    menu.style.top = `${event.clientY}px`;
-    menu.style.left = `${event.clientX + 10}px`;
-    menu.classList.add("show");
-
-    DebugLog(`Menu opened for server: ${srvId}`);
-};
-
 window.deleteServer = async (id) => {
-    const idToRemove = String(id || targetId || '');
+    const idToRemove = String(id || '');
     // The main process knows which folders Server Manager downloaded itself.
     const server = (await window.api.invoke('get-servers')).find(one => one.id.toString() === idToRemove);
     if (!server) return;
@@ -957,94 +938,61 @@ window.deleteServer = async (id) => {
     dialog.showModal();
 };
 
-window.openEditModal = (serverId) => {
-    DebugLog(`openEditModal triggered with ID: ${serverId}`);
+window.deleteActiveServer = () => window.deleteServer(activeId);
 
-    if (!serverId) {
-        console.error("[RSM-ERROR] No serverId passed to the function!");
-        return;
-    }
+// The Launch Settings form is one piece of the page. It sits on the server's
+// Settings tab, and moves into the pop-up while a custom server is being added.
+const launchInCard = () => !!document.getElementById('launch-form').closest('#launch-card');
+let launchDirty = false;
+let launchFor = null;
 
-    const srv = servers.find(server => server.id.toString() === serverId.toString());
+function placeLaunchForm(inCard) {
+    const home = document.getElementById(inCard ? 'launch-card' : 'wizard-step-2');
+    home.appendChild(document.getElementById('launch-form'));
+    document.getElementById('wizard-cancel-btn').textContent = inCard ? 'Undo changes' : 'Cancel';
+    document.getElementById('launch-note').textContent = '';
+    resetWizardSaveBtn();
+}
 
-    if (!srv) {
-        console.error("[RSM-ERROR] Could not find server in the list. Available IDs:", servers.map(server => server.id));
-        return;
-    }
-    DebugLog(`Server found: ${srv.name} | Type: ${srv.type}`);
+// Fills the card for the open server. Typed changes not yet saved are kept.
+window.showLaunchSettings = ({ force = false } = {}) => {
+    const srv = servers.find(server => server.id === activeId);
+    if (!srv || document.getElementById('modal').style.display === 'flex') return;
+    if (!force && launchDirty && launchFor === srv.id && launchInCard()) return;
 
+    placeLaunchForm(true);
     window.editingServerId = srv.id;
-    const type = srv.type || 'other';
-    window.selectedType = type;
-    DebugLog(`State set--editingServerId: ${window.editingServerId} | type: ${type}`);
+    window.selectServerType(srv.type || 'other');
 
-    DebugLog(`Calling selectServerType...`);
-    if (typeof window.selectServerType === 'function') {
-        window.selectServerType(type);
-    } else {
-        console.warn("[RSM-WARN] window.selectServerType is not defined!");
-    }
+    const saved = {
+        newName: srv.name, exePath: srv.path, customArgs: srv.args, workingDir: srv.workingDir,
+        logPath: srv.logPath, portId: srv.apiPort, portPass: srv.apiPass,
+    };
+    for (const [id, value] of Object.entries(saved)) document.getElementById(id).value = value || '';
+    document.getElementById('launch-advanced').open = false;
+    launchDirty = false;
+    launchFor = srv.id;
+    checkPorts();
+};
 
-    try {
-        document.getElementById('newName').value = srv.name || "";
-        document.getElementById('exePath').value = srv.path || "";
-
-        const extraFields = ['customArgs', 'workingDir', 'logPath', 'mcRam', 'seInstance', 'portId', 'portPass'];
-        extraFields.forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                const dataKey = (id === 'customArgs') ? 'args' : (id === 'portId') ? 'apiPort' : (id === 'portPass') ? 'apiPass' : id;
-                el.value = srv[dataKey] || "";
-            } else {
-                DebugLog(`Field '${id}' not found in DOM (normal if not shown for this server type)`);
-            }
-        });
-        // Pre-fill wizard fw port inputs with server's saved overrides (if any)
-        if (srv.firewallPorts) {
-            const fwRows = document.getElementById('wizard-fw-ports-rows');
-            if (fwRows) {
-                Object.entries(srv.firewallPorts).forEach(([id, ov]) => {
-                    const input = fwRows.querySelector(`.wizard-fw-input[data-id="${id}"]`);
-                    if (input && ov.port) input.value = ov.port;
-                });
-            }
-        }
-
-        checkPorts();
-        DebugLog(`All form fields populated.`);
-    } catch (err) {
-        console.error("[RSM-ERROR] Failed to fill form fields:", err);
-    }
-
-    const modalEl = document.getElementById('modal');
-    if (modalEl) {
-        DebugLog(`Modal element found, setting display to flex...`);
-        modalEl.style.display = 'flex';
-
-        if (typeof window.showWizardStep === 'function') {
-            DebugLog(`Switching to Wizard Step 2...`);
-            window.showWizardStep(2);
-        } else {
-            console.error("[RSM-ERROR] window.showWizardStep is not a function!");
-        }
-    } else {
-        console.error("[RSM-ERROR] CRITICAL: Element with ID 'modal' was not found in the HTML!");
-    }
+window.cancelLaunchForm = () => {
+    if (launchInCard()) window.showLaunchSettings({ force: true });
+    else window.closeModal();
 };
 
 window.browse = async () => {
     const filePath = await window.api.invoke('open-dialog');
-    if (filePath) { document.getElementById('exePath').value = filePath; checkPorts(); }
+    if (filePath) { document.getElementById('exePath').value = filePath; launchDirty = true; checkPorts(); }
 };
 
 window.browseLogFolder = async () => {
     const folderPath = await window.api.invoke('select-folder');
-    if (folderPath) document.getElementById('logPath').value = folderPath;
+    if (folderPath) { document.getElementById('logPath').value = folderPath; launchDirty = true; }
 };
 
 window.browseWorkingFolder = async () => {
     const folderPath = await window.api.invoke('select-folder');
-    if (folderPath) { document.getElementById('workingDir').value = folderPath; checkPorts(); }
+    if (folderPath) { document.getElementById('workingDir').value = folderPath; launchDirty = true; checkPorts(); }
 };
 
 window.openServerFolder = (targetId) => {
@@ -1061,15 +1009,6 @@ window.openServerFolder = (targetId) => {
         window.updateSystemLog(`No valid folder path found for server "${srv.name}".`);
     }
 };
-
-// Close gear menu when clicking anywhere outside it
-window.addEventListener('mousedown', (event) => {
-    const menu = document.getElementById("options-dropdown");
-    if (menu && !event.target.closest('.item-options-gear') && !event.target.closest('#options-dropdown')) {
-        menu.classList.remove('show');
-    }
-});
-
 
 //      ____  _____ ______     _______ ____     ___ ___  _   _ _____ ____   ___  _     ____
 //     / ___|| ____|  _ \ \   / / ____|  _ \   / __/ _ \| \ | |_   _| __ ) / _ \| |   / ___|
@@ -1782,7 +1721,7 @@ function updateGauge(type, percent, label) {
 
 function resetWizardSaveBtn() {
     const btn = document.getElementById('wizard-save-btn');
-    if (btn) { btn.textContent = 'Save Configuration'; btn.onclick = () => saveNewServer(); }
+    if (btn) { btn.textContent = launchInCard() ? 'Save' : 'Save Configuration'; btn.onclick = () => saveNewServer(); }
 }
 
 window.openModal = () => {
@@ -1790,6 +1729,7 @@ window.openModal = () => {
 };
 
 window.openAddModal = () => {
+    placeLaunchForm(false);
     window.editingServerId = null;
     window.selectedType = null;
 
@@ -1810,6 +1750,7 @@ window.closeModal = () => {
     if (fwBanner) fwBanner.style.display = 'none';
     resetWizardSaveBtn();
     window.showWizardStep(0);
+    window.showLaunchSettings({ force: true });
 };
 
 // showWizardStep and selectAddMethod are defined in the WIZARD section below
@@ -1833,6 +1774,8 @@ window.selectServerType = (type) => {
 
         document.getElementById('customArgs').placeholder = "-flag1 -flag2 -config 'path/to/file'";
         document.getElementById('launch-advanced').open = true;
+        document.getElementById('wizard-fw-ports-rows').innerHTML = '';
+        document.getElementById('wizard-fw-ports-block').style.display = 'none';
         showPortWarnings([]);
         window.showWizardStep(2);
         return;
@@ -1885,9 +1828,10 @@ window.selectServerType = (type) => {
     const fwRows  = document.getElementById('wizard-fw-ports-rows');
     const fwBanner = document.getElementById('wizard-fw-conflict-banner');
     if (fwBlock && fwRows) {
-        const portDefs = config.firewallPorts;
+        // On the Settings tab the ports have their own card.
+        const portDefs = launchInCard() ? [] : config.firewallPorts;
+        fwRows.innerHTML = '';
         if (portDefs?.length) {
-            fwRows.innerHTML = '';
             // A remote console port is set by its own box above and stays closed.
             portDefs.filter(def => def.tcp || def.udp).forEach(def => {
                 const protos = [def.tcp && 'TCP', def.udp && 'UDP'].filter(Boolean).join(' / ');
@@ -1984,7 +1928,7 @@ function checkPorts() {
     clearTimeout(portCheckTimer);
     portCheckTimer = setTimeout(() => refreshPorts(), 300);
 }
-document.getElementById('wizard-step-2')?.addEventListener('input', checkPorts);
+document.getElementById('launch-form').addEventListener('input', () => { launchDirty = true; checkPorts(); });
 
 // Adds a new server or updates an existing one in the servers list
 window.saveNewServer = async () => {
@@ -2028,7 +1972,7 @@ window.saveNewServer = async () => {
     }
 
     // Port conflict check--skip if user has already acknowledged the warning
-    if (!window._fwConflictsAcknowledged && firewallPorts) {
+    if (!window._fwConflictsAcknowledged && firewallPorts && !launchInCard()) {
         const portsToCheck = Object.values(firewallPorts).map(firewallPort => firewallPort.port);
         // When editing an existing server, exclude its own rules (they'll be replaced on apply)
         const existingName = window.editingServerId
@@ -2082,6 +2026,15 @@ window.saveNewServer = async () => {
     window.api.send('save-servers', servers);
     console.log(`[RSM] saveNewServer--server saved: "${name}"`);
     renderSidebar();
+
+    if (launchInCard()) {
+        launchDirty = false;
+        window.showLaunchSettings({ force: true });
+        document.getElementById('active-name').innerText = `${name} [${type}]`;
+        document.getElementById('launch-note').textContent = 'Saved.';
+        window.updateSystemLog(`Saving server ${name} successful as ${category}`);
+        return;
+    }
 
     const fieldsToClear = ['newName', 'exePath', 'portId', 'portPass', 'workingDir', 'customArgs', 'logPath', 'mcRam', 'seInstance'];
     fieldsToClear.forEach(id => {

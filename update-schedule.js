@@ -4,14 +4,20 @@
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 
 function scheduleUpdateChecks(updater, every = SIX_HOURS) {
-    let found = false; // another check would reset what the update button shows
+    // Once an update is found, later checks are quiet: they must not reset what
+    // the update button shows, but a newer release is still announced.
+    let found = false;
+    let quiet = false;
     updater.on('update-available', () => { found = true; });
     updater.on('update-downloaded', () => { found = true; });
-    updater.on('error', () => { found = false; });
-    return setInterval(() => {
-        if (found) return;
-        updater.checkForUpdates().catch(error => console.warn(`[RSM] Update check failed: ${error.message}`));
+    updater.on('error', () => { if (!quiet) found = false; });
+    const timer = setInterval(() => {
+        quiet = found;
+        updater.checkForUpdates()
+            .catch(error => console.warn(`[RSM] Update check failed: ${error.message}`))
+            .finally(() => { quiet = false; });
     }, every);
+    return { timer, isQuiet: () => quiet };
 }
 
 // Quiet install (no wizard to click through), then start again. Windows still

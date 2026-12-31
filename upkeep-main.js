@@ -13,10 +13,13 @@ const { createGameUpdates } = require('./game-updates');
 const { SIX_HOURS } = require('./update-schedule');
 const { installedRelease } = require('./release-download');
 const { createUpkeep, upkeepSettings } = require('./upkeep-service');
+const { createCountdowns } = require('./countdowns');
+const { checkedSchedules, savedSchedules } = require('./schedules');
 const { readText } = require('./quick-setup-service');
 const { exportApp, importApp } = require('./app-backup');
 
 const TICK_MILLISECONDS = 30_000;
+const COUNTDOWN_TICK_MILLISECONDS = 5_000;
 const START_TIMEOUT = 5 * 60_000;
 const STOP_TIMEOUT = 6 * 60_000;
 const READY_TIMEOUT = 10 * 60_000;
@@ -37,6 +40,7 @@ function createUpkeepApp(deps) {
         app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
         replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall,
         trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record, askSteam, fetchJson,
+        isLoading, raise,
     } = deps;
 
     const settingsFile = path.join(app.getPath('userData'), 'upkeep-settings.json');
@@ -167,6 +171,36 @@ function createUpkeepApp(deps) {
         record,
     });
 
+    const countdownFile = path.join(app.getPath('userData'), 'countdowns.json');
+    const countdowns = createCountdowns({
+        getServers, isRunning, isLoading, persist, log, raise,
+        busy: id => upkeep.busy(id),
+        needsAdmin: async server => {
+            const running = processInfo(server.id);
+            return running ? !(await canStop(running.pid)) : false;
+        },
+        tell: (server, text) => upkeep.tell(server, text),
+        run: async (server, what, scheduled) => {
+            if (what === 'restart') return upkeep.restart(server.id, { scheduled });
+            await upkeep.update(server.id);
+            gameUpdates.check(); // not awaited: the update itself is done
+        },
+        store: {
+            read: () => {
+                try { return JSON.parse(fs.readFileSync(countdownFile, 'utf8')); }
+                catch { return {}; } // None yet, or unreadable: nothing to report.
+            },
+            write: running => {
+                try { fs.writeFileSync(countdownFile, JSON.stringify(running)); }
+                catch (error) { console.warn(`[RSM] Countdowns could not be saved: ${error.message}`); }
+            },
+        },
+        changed: (id, countdown) => {
+            const window = getMainWindow();
+            if (window && !window.isDestroyed()) window.webContents.send('countdown-changed', { id, countdown });
+        },
+    });
+
     // Remembered for the after-reboot queue, which must not overfill the PC.
     function noteMemory() {
         let changed = false;
@@ -212,14 +246,19 @@ function createUpkeepApp(deps) {
             backupFolder: backupFolder(),
             busy: upkeep.busy(id),
             failure: upkeep.failure(id),
+            schedules: savedSchedules(server),
+            countdown: countdowns.current(id),
+            canMessage: await upkeep.canMessage(server),
         };
     }
 
-    async function save(id, settings) {
+    // No schedules means leave the saved ones alone.
+    async function save(id, settings, schedules) {
         const server = find(id);
+        if (schedules !== undefined) server.schedules = checkedSchedules(schedules);
         server.upkeep = upkeepSettings({ upkeep: settings });
         persist();
-        return { settings: server.upkeep };
+        return { settings: server.upkeep, schedules: savedSchedules(server) };
     }
 
     async function pickFolder(title) {
@@ -306,7 +345,19 @@ function createUpkeepApp(deps) {
     const actions = {
         overview: async () => ({ servers: overview() }),
         get: ({ id }) => describe(id),
-        save: ({ id, settings }) => save(id, settings),
+        save: ({ id, settings, schedules }) => save(id, settings, schedules),
+        countdown: async ({ id }) => {
+            const server = find(id);
+            return {
+                countdown: countdowns.current(id), canMessage: await upkeep.canMessage(server),
+                name: server.name, gameName: (await loadRegistry())[server.type]?.name || 'this game',
+            };
+        },
+        'countdown-start': async ({ id, what, minutes, at, warnings }) => ({
+            countdown: await countdowns.start(id, { what, minutes, at, warnings, startedBy: 'pc' }),
+        }),
+        'countdown-delay': async ({ id, minutes }) => ({ countdown: await countdowns.delay(id, minutes) }),
+        'countdown-cancel': async ({ id }) => { await countdowns.cancel(id); return {}; },
         backup: async ({ id }) => ({ backup: (await upkeep.backup(id)).name }),
         'backup-all': async () => {
             const failed = [];
@@ -316,11 +367,6 @@ function createUpkeepApp(deps) {
             return { failed };
         },
         restore: ({ id, name }) => upkeep.restore(id, name),
-        update: async ({ id }) => {
-            const result = await upkeep.update(id);
-            gameUpdates.check(); // not awaited: the update itself is done
-            return result;
-        },
         'game-versions': async () => gameUpdates.state(),
         'save-folder': chooseSaveFolder,
         'backup-folder': chooseBackupFolder,
@@ -344,10 +390,15 @@ function createUpkeepApp(deps) {
         },
         readRelease: installedRelease,
         latestRelease: async repository => (await fetchJson(`https://api.github.com/repos/${repository}/releases/latest`)).tag_name,
-        onChange: state => replyToWindow().reply('game-updates', state),
+        onChange: state => {
+            replyToWindow().reply('game-updates', state);
+            deps.onGameUpdates?.(state.updates);
+        },
     });
 
     let timer = null;
+
+    let countdownTimer = null;
     return {
         consoleLine,
         // Start is refused while files are being swapped under a server.
@@ -362,9 +413,15 @@ function createUpkeepApp(deps) {
                 noteMemory();
                 upkeep.tick().catch(error => console.error('[RSM] upkeep:', error.message));
             }, TICK_MILLISECONDS);
+            countdownTimer = setInterval(() => {
+                countdowns.tick().catch(error => console.error('[RSM] countdowns:', error.message));
+            }, COUNTDOWN_TICK_MILLISECONDS);
             if (startedWithWindows) upkeep.startAfterBoot().catch(error => console.error('[RSM] start after reboot:', error.message));
         },
-        end: () => clearInterval(timer),
+        end: () => { clearInterval(timer); clearInterval(countdownTimer); },
+        // Every exit, so a stop by hand or a crash cancels a countdown.
+        serverExited: id => countdowns.serverExited(id),
+        countdowns,
         api: {
             list: id => backups.list(find(id)),
             backup: id => upkeep.backup(id),

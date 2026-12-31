@@ -5,6 +5,7 @@ const LABELS = { problem: 'Problem', warn: 'Check', unknown: 'Not checked', ok: 
 const NAMES = {
     'disk-space': 'Disk space', memory: 'Memory', restart: 'Restart', sleep: 'Sleep',
     firewall: 'Firewall', 'unexpected-shutdown': 'Shutdowns', 'windows-support': 'Windows support',
+    'network-link': 'Network',
 };
 
 const button = document.getElementById('health-check');

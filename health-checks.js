@@ -141,9 +141,22 @@ function supportUntil(name, until, today, extendedSold) {
     return daysLeft <= SUPPORT_WARNING_DAYS ? warn(`${name} stops getting security updates in ${month}.`) : ok(`${name} gets security updates until ${month}.`);
 }
 
+const SLOW_LINK_BITS = 100e6;
+
+function networkLink(read) {
+    const up = read.adapters().filter(adapter => adapter.up);
+    if (!up.length) return problem('This PC has no connected network adapter.');
+    const speeds = up.map(adapter => adapter.linkBits).filter(bits => bits > 0);
+    const fastest = Math.max(0, ...speeds);
+    return fastest && fastest < SLOW_LINK_BITS
+        ? warn(`The network link is only ${Math.round(fastest / 1e6)} Mbps. Players may lag.`)
+        : ok('The network connection is up.');
+}
+
 const CHECKS = [
     ['disk-space', diskSpace], ['memory', memory], ['restart', restart], ['sleep', sleep],
     ['firewall', firewall], ['unexpected-shutdown', unexpectedShutdown], ['windows-support', windowsSupport],
+    ['network-link', networkLink],
 ];
 
 function createHealthChecks({ read = native, now = Date.now } = {}) {

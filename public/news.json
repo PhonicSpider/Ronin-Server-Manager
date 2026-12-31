@@ -1,9 +1,29 @@
 {
   "updates": [
-    { "id": "server-dates-11214", "title": "Windows Server support dates", "text": "The PC health card now says how long Windows Server gets security updates." },
-    { "id": "health-citadel-11213", "title": "Health on Citadel", "text": "You can let Citadel show this PC's health checks. It is off until you turn it on." },
-    { "id": "health-11212", "title": "Check this PC", "text": "Machine Overview can now check disk space, memory, sleep settings, the firewall and more." },
-    { "id": "native-11211", "title": "Friendlier to security software", "text": "Network speed and connection counts are now read by Server Manager itself, with no background programs." },
-    { "id": "smoother-11210", "title": "Smoother window", "text": "No more pause every 2 seconds, and the network graph no longer reads zero on some PCs." }
+    {
+      "id": "slow-shutdown-11225",
+      "title": "A note on slow shutdowns",
+      "text": "Space Engineers can take about a minute to shut down. Server Manager now says so at Shutdown and when you restart."
+    },
+    {
+      "id": "settings-11221",
+      "title": "Server settings in one place",
+      "text": "Launch settings, ports, folder and Delete are now on each server's Settings tab. The cog in the list is gone."
+    },
+    {
+      "id": "countdowns-11219",
+      "title": "Countdowns and schedules",
+      "text": "Restart or update with a countdown that warns players, and schedule restarts, updates and backups. Open a server, then Upkeep."
+    },
+    {
+      "id": "alerts-11218",
+      "title": "Ready for Discord alerts",
+      "text": "Server Manager now tells Citadel about crashes, stops and updates, for the Discord alerts Citadel is adding."
+    },
+    {
+      "id": "refusals-11217",
+      "title": "Honest stop buttons",
+      "text": "Citadel now says why a server could not be stopped or started, and will not close one that is still loading."
+    }
   ]
 }

@@ -44,7 +44,7 @@ Click **Disconnect** to stop the link. Your settings are kept, so **Connect** br
 - **A page for each server:** CPU, RAM, players and how long it has been online.
 - **Controls:** Start, Restart, Stop, Force kill, Back up, and **Restart if it crashes**.
 - **Console:** watch it live, send commands, or pick one from **Quick actions**.
-- **Details:** backup and daily restart settings, the ports players use, the world name and the player limit. The portal can only read these. A dash means RSM could not find it for that game.
+- **Details:** backup and schedule settings, the ports players use, the world name and the player limit. A dash means RSM could not find it for that game. Changing schedules needs a switch on your PC (see below).
 - **Firewall:** view and change the Windows Firewall rules RSM looks after.
 
 On a phone, a server page splits into **Stats** and **Details** tabs.
@@ -63,10 +63,31 @@ These are off until you tick them in **App Settings** under **Ronin Citadel Port
 | :--- | :--- |
 | **Allow settings editing from Citadel** | View and change a server's settings files. Passwords are hidden, and a backup is made before every save |
 | **Allow adding and removing servers from Citadel** | Install a new server, and remove a stopped one |
-| **Allow restore, updates and schedules from Citadel** | Change backup and restart times, restore a backup to a stopped server, and update a game |
+| **Allow restore, updates and schedules from Citadel** | Change schedules, restore a backup to a stopped server, and update a game. A restart countdown and cancelling one work without it |
 | **Show this PC's health checks on Citadel** | See the results of the PC health card: each check's result and one sentence about it. Needs 1.12.13 or newer |
 
 Removing a server keeps its files. Choosing to uninstall it as well deletes the folder, and only if Server Manager downloaded it after this version, no other server uses it, and its world could be backed up first. Mods and other extra files in that folder are not in the backup.
+
+## What Server Manager tells Citadel for alerts
+
+While connected, Server Manager tells Citadel when:
+
+- a server starts, stops, crashes, does not start, or is closed without saving
+- it restarts a server by itself (after a crash, on schedule or after the PC reboots), or that fails
+- a game update is found, finishes or fails, or an automatic backup fails
+- a new Server Manager is found or installed
+- a countdown starts, is delayed, is cancelled or is given up, with the time it ends
+
+Each message is only which server, the time and a short code. No names of players, console text, passwords, addresses or folders. The last 24 hours (at most 1,000) are kept on your PC so nothing is missed if the connection drops. Citadel uses them for Discord alerts, which are off until you turn them on there. Needs Server Manager 1.12.18 or newer.
+
+## Discord
+
+Citadel can send your server alerts to Discord, and people can start, stop and restart servers from there. It needs a Discord bot that supports Citadel, and Server Manager 1.12.18 or newer.
+
+1. **The owner connects the bot.** On your organisation's **Discord** page in Citadel, make a connection, get the code and give it to the bot. Then choose which servers send alerts and which accept commands. Both are off until you turn them on.
+2. **Each person links their Discord.** In their Citadel account settings they ask for a code, give it to the bot in Discord, then confirm on the same page.
+
+A command from Discord only works if that person's role in Citadel lets them start and stop servers. Stop and restart ask you to confirm in Discord. A server that is still loading is not closed.
 
 ## PC health
 
@@ -74,8 +95,11 @@ The home screen has a **PC health** card. Press **Check this PC** and it looks a
 
 ## Who can do what
 
+These are the roles as they come. The owner can change what Viewer, Moderator and Admin may do, add roles of their own, and give one person extra permissions.
+
 | Role in your organisation | Can do |
 | :--- | :--- |
+| **Viewer** | See the organisation and its PCs, not the game servers |
 | **Moderator** | Look only: servers, players and machine figures |
 | **Admin** | Also start, stop, restart, force kill, back up, auto-restart, console and commands, and firewall |
 | **Owner** | Everything, including adding machines and **Setup** |

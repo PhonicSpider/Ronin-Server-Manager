@@ -1,10 +1,10 @@
 'use strict';
 
-// Backups, updates, daily restarts and starting after a reboot. Everything that
+// Backups, updates, restarts and starting after a reboot. Everything that
 // touches a process or a disk is handed in, so the order of steps can be tested.
 
-const WARNING_MINUTES = [10, 1];
-const RESTART_WINDOW_MINUTES = 2;
+const { savedSchedules, nextRun, dueNow } = require('./schedules');
+
 const SAVE_SETTLE_MILLISECONDS = 8000;
 
 function upkeepSettings(server) {
@@ -21,18 +21,6 @@ function upkeepSettings(server) {
     };
 }
 
-// Minutes from `now` until the next time the clock reads `clock`, today.
-function minutesUntil(clock, now) {
-    const [hours, minutes] = clock.split(':').map(Number);
-    return hours * 60 + minutes - (now.getHours() * 60 + now.getMinutes());
-}
-
-// Only within the first minutes, so a restart RSM slept through is skipped.
-function restartDue(clock, now, lastRunDay) {
-    const until = minutesUntil(clock, now);
-    return until <= 0 && until > -RESTART_WINDOW_MINUTES && lastRunDay !== now.toDateString();
-}
-
 // Backups someone asked for: Citadel logs its own requests.
 const ASKED_FOR = ['manual', 'before-removal'];
 
@@ -42,8 +30,7 @@ function createUpkeep({
     pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
 }) {
     const busy = new Map();         // id -> what it is doing
-    const restartedOn = new Map();  // id -> day
-    const warned = new Map();       // 'id minutes' -> day
+    const backedUp = new Set();     // 'id schedule time', so each run happens once
     let jobs = Promise.resolve();   // scheduled jobs, one behind another
     const lastTimed = new Map();    // id -> time of the last timed backup, or first sighting
     const failures = new Map();     // id -> message, until a backup succeeds
@@ -174,7 +161,9 @@ function createUpkeep({
         }
     }
 
-    async function restart(server) {
+    // What a countdown, asked for or scheduled, does when it ends.
+    async function restart(id, { scheduled = false } = {}) {
+        const server = find(id);
         await exclusive([server], 'being restarted', async () => {
             await stopServer(server);
             try { await copy(server, 'before-restart'); }
@@ -182,51 +171,42 @@ function createUpkeep({
             try {
                 await startServer(server);
             } catch (error) {
-                record(server.id, 'scheduled-restart-failed', `could not start the server again after its scheduled restart: ${error.message}`);
+                if (scheduled) record(server.id, 'scheduled-restart-failed', `could not start the server again after its scheduled restart: ${error.message}`);
                 throw error;
             }
-            record(server.id, 'scheduled-restart', 'restarted the server on schedule.');
+            if (scheduled) record(server.id, 'scheduled-restart', 'restarted the server on schedule.');
             await waitReady(server);
         });
     }
 
-    // Called about twice a minute. Warnings go out first; the slow jobs then
-    // run one behind another, so servers never all reload at once.
+    // Called about twice a minute: the timed and scheduled backups, run one
+    // behind another. Restarts and updates are counted down in countdowns.js.
     async function tick() {
         const time = now();
         const due = [];
         for (const server of getServers()) {
             const settings = upkeepSettings(server);
+            for (const schedule of savedSchedules(server)) {
+                const run = schedule.what === 'backup' && dueNow(schedule, time);
+                const key = run && `${server.id} ${schedule.id} ${run.getTime()}`;
+                if (!run || backedUp.has(key)) continue;
+                backedUp.add(key);
+                due.push([server, () => backup(server.id, 'scheduled')]);
+            }
             if (!isRunning(server.id)) {
                 lastTimed.delete(server.id);
                 continue;
-            }
-            if (settings.restartAt) {
-                const until = minutesUntil(settings.restartAt, time);
-                const key = `${server.id} ${until}`;
-                if (WARNING_MINUTES.includes(until) && warned.get(key) !== time.toDateString()) {
-                    warned.set(key, time.toDateString());
-                    await tell(server, `The server restarts in ${until} minute${until === 1 ? '' : 's'}.`);
-                }
-                if (restartDue(settings.restartAt, time, restartedOn.get(server.id))) {
-                    restartedOn.set(server.id, time.toDateString());
-                    due.push([server, () => restart(server)]);
-                    continue;
-                }
             }
             if (settings.backupEveryHours) {
                 if (!lastTimed.has(server.id)) lastTimed.set(server.id, time.getTime());
                 else if (time.getTime() - lastTimed.get(server.id) >= settings.backupEveryHours * 3600_000) {
                     lastTimed.set(server.id, time.getTime());
-                    due.push([server, () => backup(server.id, 'scheduled')]);
+                    due.push([server, () => { if (isRunning(server.id)) return backup(server.id, 'scheduled'); }]);
                 }
             }
         }
         for (const [server, job] of due) {
-            jobs = jobs.then(async () => {
-                // It may have been stopped while waiting its turn.
-                if (isRunning(server.id)) await job();
-            }).catch(error => log(server.id, `Scheduled job did not run: ${error.message}`));
+            jobs = jobs.then(job).catch(error => log(server.id, `Scheduled job did not run: ${error.message}`));
         }
         await jobs;
     }
@@ -253,28 +233,29 @@ function createUpkeep({
         return { waiting: [] };
     }
 
-    // The soonest backup the timers or daily restarts will make: { id, at } or null.
+    // The soonest backup the timers, restarts or schedules will make: { id, at } or null.
+    // A restart only happens to a running server; a scheduled backup to any.
     function nextBackup() {
         const time = now();
         let next = null;
         for (const server of getServers()) {
-            if (!isRunning(server.id)) continue;
             const settings = upkeepSettings(server);
-            const due = [];
-            if (settings.restartAt) {
-                const [hours, minutes] = settings.restartAt.split(':').map(Number);
-                const restart = new Date(time);
-                restart.setHours(hours, minutes, 0, 0);
-                if (restart <= time || restartedOn.get(server.id) === time.toDateString()) restart.setDate(restart.getDate() + 1);
-                due.push(restart.getTime());
-            }
-            if (settings.backupEveryHours) due.push((lastTimed.get(server.id) ?? time.getTime()) + settings.backupEveryHours * 3600_000);
+            const up = isRunning(server.id);
+            const daily = settings.restartAt ? [{ what: 'restart', repeat: 'daily', time: settings.restartAt }] : [];
+            const due = [...daily, ...savedSchedules(server)]
+                .filter(schedule => schedule.what === 'backup' || (schedule.what === 'restart' && up))
+                .map(schedule => nextRun(schedule, new Date(time.getTime() + 1))?.getTime())
+                .filter(Boolean);
+            if (up && settings.backupEveryHours) due.push((lastTimed.get(server.id) ?? time.getTime()) + settings.backupEveryHours * 3600_000);
             for (const at of due) if (!next || at < next.at) next = { id: server.id, at };
         }
         return next && { id: next.id, at: new Date(next.at).toISOString() };
     }
 
-    return { askToSave, backup, restore, update, tick, startAfterBoot, nextBackup, busy: id => busy.get(id) || null, failure: id => failures.get(id) || null };
+    // Whether this game has a command that shows players a message.
+    const canMessage = async server => Boolean((await commandsFor(server))?.announce);
+
+    return { askToSave, tell, canMessage, backup, restore, restart, update, tick, startAfterBoot, nextBackup, busy: id => busy.get(id) || null, failure: id => failures.get(id) || null };
 }
 
-module.exports = { createUpkeep, upkeepSettings, restartDue };
+module.exports = { createUpkeep, upkeepSettings };

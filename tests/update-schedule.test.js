@@ -9,10 +9,11 @@ const { scheduleUpdateChecks, installAndReopen, SIX_HOURS } = require('../update
 const setup = t => {
     t.mock.timers.enable({ apis: ['setInterval'] });
     const updater = new EventEmitter();
-    let checks = 0;
-    updater.checkForUpdates = async () => { checks++; throw new Error('offline'); };
-    scheduleUpdateChecks(updater);
-    return { updater, checks: () => checks, pass: () => t.mock.timers.tick(SIX_HOURS) };
+    const quiet = [];
+    let schedule;
+    updater.checkForUpdates = async () => { quiet.push(schedule.isQuiet()); throw new Error('offline'); };
+    schedule = scheduleUpdateChecks(updater);
+    return { updater, schedule, quiet, checks: () => quiet.length, pass: () => t.mock.timers.tick(SIX_HOURS) };
 };
 
 test('looks again every six hours, even after a check that failed', t => {
@@ -23,13 +24,16 @@ test('looks again every six hours, even after a check that failed', t => {
     assert.strictEqual(checks(), 2);
 });
 
-test('leaves an update that was found or downloaded alone', t => {
-    const { updater, checks, pass } = setup(t);
+// A newer release must still be noticed, without resetting the update button.
+test('keeps looking quietly after an update was found or downloaded', async t => {
+    const { updater, schedule, quiet, pass } = setup(t);
     updater.emit('update-available', {});
     pass();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(schedule.isQuiet(), false);
     updater.emit('update-downloaded', {});
     pass();
-    assert.strictEqual(checks(), 0);
+    assert.deepStrictEqual(quiet, [true, true]);
 });
 
 test('looks again after a download that failed', t => {
