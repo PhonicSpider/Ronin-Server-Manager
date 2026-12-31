@@ -1,6 +1,6 @@
 {
   "name": "ronin-server-manager",
-  "version": "1.12.34-beta",
+  "version": "1.12.36-beta",
   "description": "High-performance dedicated server manager for game servers.",
   "main": "main.js",
   "scripts": {
@@ -83,6 +83,9 @@
       "countdowns.js",
       "auto-update.js",
       "keep-settings.js",
+      "usage-history.js",
+      "usage-main.js",
+      "usage-sizes.js",
       "game-updates.js",
       "update-schedule.js",
       "player-channel.js",

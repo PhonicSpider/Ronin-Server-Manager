@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 1.12.36-beta
+- Citadel can clear a server's history, only when this PC allows upkeep changes from Citadel. The website side is not built yet.
+
+### 1.12.35-beta
+- New History tab on each server: players, time played, processor, memory, crashes, starts, updates, backups, start-up time and disk space over the last 30 days. Kept on this PC only, with a Clear history button.
+
 ### 1.12.34-beta
 - Fixed: a server whose update failed part way could still be started by the start-after-reboot queue.
 

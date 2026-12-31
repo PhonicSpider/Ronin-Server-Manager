@@ -41,7 +41,7 @@ function createUpkeepApp(deps) {
         app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
         replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall, claimInstaller,
         trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record, askSteam, fetchJson,
-        isLoading, raise, nobodyOn, isInstalling,
+        isLoading, raise, nobodyOn, isInstalling, note,
     } = deps;
 
     const settingsFile = path.join(app.getPath('userData'), 'upkeep-settings.json');
@@ -160,6 +160,13 @@ function createUpkeepApp(deps) {
     }
 
     const backups = createBackupService({ archive: zipStore, locate, destinationRoot: backupFolder });
+    // Every backup, asked for or not, is marked on the history graphs.
+    const createBackup = backups.create;
+    backups.create = async (server, ...rest) => {
+        const made = await createBackup(server, ...rest);
+        note(server.id, 'backup', made?.bytes);
+        return made;
+    };
     const upkeep = createUpkeep({
         getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor, waitReady, log,
         updatePlan, claimInstaller,
@@ -167,6 +174,7 @@ function createUpkeepApp(deps) {
             const { appId, release } = await updatePlan(server);
             trustDirectory(root);
             await updateInstall({ root, appId, release, onLog: line => writeConsole(server.id, `${line}\n`) });
+            note(server.id, 'update');
             gameUpdates.check(); // not awaited: the update itself is done
         },
         freeMemory: () => os.freemem(),
@@ -471,6 +479,14 @@ function createUpkeepApp(deps) {
             save,
             restore: (id, name) => upkeep.restore(id, name),
             update: id => upkeep.update(id),
+            // What the history measures: the server's folder, world and backups.
+            sizeInfo: async (id) => {
+                const server = find(id);
+                const root = server.installedFolder
+                    || await updatePlan(server).then(plan => plan.root, () => (server.path ? path.dirname(server.path) : null));
+                const worlds = await locate(server).then(found => found.map(one => one.path), () => []);
+                return { root, worlds, backups: backups.list(server) };
+            },
             backupBeforeRemoval: id => upkeep.backup(id, 'before-removal'),
             overview,
             // For the portal's server page: the schedule and how players join.

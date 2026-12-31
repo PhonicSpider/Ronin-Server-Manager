@@ -1,6 +1,11 @@
 {
   "updates": [
     {
+      "id": "history-tab-11235",
+      "title": "History for each server",
+      "text": "Open a server, then History. See players, load, crashes, updates and disk space over the last 30 days."
+    },
+    {
       "id": "auto-update-11227",
       "title": "Games can update themselves",
       "text": "Open a server, then Upkeep. Choose to be told, to update when no one is on, or after a countdown that warns players."
@@ -19,11 +24,6 @@
       "id": "countdowns-11219",
       "title": "Countdowns and schedules",
       "text": "Restart or update with a countdown that warns players, and schedule restarts, updates and backups. Open a server, then Upkeep."
-    },
-    {
-      "id": "alerts-11218",
-      "title": "Ready for Discord alerts",
-      "text": "Server Manager now tells Citadel about crashes, stops and updates, for the Discord alerts Citadel is adding."
     }
   ]
 }

@@ -24,6 +24,7 @@ let _serverChecks    = null;
 let _getAnnounceFacts = () => ({});
 let _portalUpkeep = null;
 let _players = null;
+let _usage = null;
 let _startBackup = null;
 let _killServer = null;
 let _commandBlocked = null;
@@ -105,6 +106,7 @@ function init(deps) {
     _serverChecks       = deps.serverChecks || null;
     _getAnnounceFacts   = deps.getAnnounceFacts || (() => ({}));
     _players            = deps.players || null;
+    _usage              = deps.usage || null;
     _startBackup        = deps.startBackup || null;
     _killServer         = deps.killServer || null;
     _commandBlocked     = deps.commandBlocked || null;
@@ -581,6 +583,15 @@ function _handleMessage(msg) {
         case 'player-action': {
             if (!_players) { respond(null, 'The player list is not available'); break; }
             answer(_players.handle(type, msg));
+            break;
+        }
+
+        // 30 days of players and load, kept on this PC. Citadel drops the names
+        // for anyone who may not see them.
+        case 'usage-get':
+        case 'usage-clear': {
+            if (!_usage) { respond(null, 'History is not available', 'unavailable'); break; }
+            answer(_usage.handle(type, msg));
             break;
         }
 

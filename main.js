@@ -37,6 +37,9 @@ const { createServerHistory } = require('./server-history');
 const { createPortalServers } = require('./portal-servers');
 const { createPortalUpkeep } = require('./portal-upkeep');
 const { createPlayerRoster } = require('./player-roster');
+const { createUsageHistory } = require('./usage-history');
+const { createUsage, createPortalUsage } = require('./usage-main');
+const { measureServer } = require('./usage-sizes');
 const { createModsService } = require('./mods-service');
 const { keepSettings } = require('./keep-settings');
 const { installWithRetry } = require('./steamcmd-retry');
@@ -197,7 +200,15 @@ const serverHistory = createServerHistory({
         return server ? getServerSecrets(server).secrets : [];
     },
 });
-const noteCrash = serverId => serverHistory.record(serverId, 'crash-detected', 'noticed the server crashed.');
+// Players, load, events and sizes over the last 30 days, shown on the History tab.
+const usageHistory = createUsageHistory({
+    folder: path.join(app.getPath('userData'), 'usage'),
+    memoryTotalMB: Math.floor(os.totalmem() / 1024 / 1024),
+});
+const noteCrash = (serverId) => {
+    usageHistory.event(serverId, 'crash');
+    serverHistory.record(serverId, 'crash-detected', 'noticed the server crashed.');
+};
 ipcMain.on('history:crash-restart', (event, { id, gaveUp } = {}) => {
     if (!managedServers.some(server => server.id === id)) return;
     if (gaveUp) serverHistory.record(id, 'crash-gave-up', 'gave up restarting the server after repeated crashes.');
@@ -248,6 +259,7 @@ roninAgent.init({
     getHistory:         serverId => serverHistory.list(serverId),
     portalUpkeep:       { handle: (type, message) => portalUpkeep.handle(type, message) },
     players:            { handle: (type, message) => portalPlayers(type, message) },
+    usage:              { handle: (type, message) => portalUsage.handle(type, message) },
     portalServers:      { handle: (type, message) => portalServers.handle(type, message) },
     // Made further down, so it is looked up when a message arrives.
     remoteSettings:     { handle: (type, message) => remoteSettings.handle(type, message) },
@@ -280,7 +292,7 @@ let updateChecks = null;
 let tray = null;
 const activeProcesses  = {};
 const serverStats      = {}; // { [srvId]: { cpu, ramMB } } -- updated each heartbeat tick
-const loading = createLoadingTracker();
+const loading = createLoadingTracker({ onLoaded: (id, seconds) => usageHistory.started(id, seconds) });
 const pendingRestarts  = {}; // { [srvId]: srv } -- set by restart-server, consumed by stopServerCleanup
 const STARTED_WITH_WINDOWS = '--started-with-windows';
 const DATA_FILE       = path.join(app.getPath('userData'), 'servers.json');
@@ -654,6 +666,7 @@ app.whenReady().then(async () => {
     setTimeout(async () => {
         await syncActiveServers();
         upkeepApp.begin(process.argv.includes(STARTED_WITH_WINDOWS));
+        usage.begin();
     }, 3000);
 
     // Startup update check -- runs concurrently with the relink scan above so
@@ -1163,6 +1176,7 @@ ipcMain.on('start-server', (event, requested) => {
         event.reply('status-change', { id: srv.id, status: 'Online', pid, startedAt: onlineAt });
         roninAgent.notifyStatusChange(srv.id, 'Online', pid);
         serverEvents.record(srv.id, 'server-started');
+        usage.serverStarted(srv).catch(error => console.warn(`[RSM] History: ${error.message}`));
 
         startHeartbeat(pid, pid);
         timers.push(setTimeout(() => followWrappedProcess(pid), WRAPPER_CHECK_DELAY_MILLISECONDS));
@@ -2002,6 +2016,7 @@ const portalServers = createPortalServers({
         confirmServerList();
         persistServers();
         serverHistory.forget(server.id);
+        usageHistory.clear(server.id);
         publishServerList({ refreshWindow: true });
         tellWindow(`[RSM] "${server.name}" was removed.`);
     },
@@ -2982,7 +2997,7 @@ function rememberCitadelSwitches(config) {
 // The Windows version Citadel's staff need when something goes wrong.
 function announceFacts() {
     // `features` tells Citadel what to offer without comparing versions.
-    const facts = { switches: citadelSwitches, features: ['schedules', 'auto-update'] };
+    const facts = { switches: citadelSwitches, features: ['schedules', 'auto-update', 'usage', 'usage-clear'] };
     try {
         const key = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
         facts.windows = { build: Number(registryText(key, 'CurrentBuildNumber')), release: registryText(key, 'DisplayVersion') };
@@ -3184,6 +3199,32 @@ const playerAnswer = async (work) => {
 };
 ipcMain.handle('players:list', (event, { serverId } = {}) => playerAnswer(() => playerRoster.list(serverId)));
 ipcMain.handle('players:detail', (event, { serverId, playerId } = {}) => playerAnswer(() => playerRoster.detail(serverId, playerId)));
+// --- HISTORY ---
+const usage = createUsage({
+    history:       usageHistory,
+    getServers:    () => managedServers,
+    stats:         () => serverStats,
+    isRunning:     id => Boolean(activeProcesses[id]),
+    isLoading:     id => loading.isLoading(id),
+    players:       id => playerRoster.sample(id),
+    countOnline:   server => serverProtocols.playersOnline(server),
+    hasLoadedLine: async server => Boolean(server.logPath && (await loadRegistry())[server.type]?.backend?.loadedText),
+    measure:       async server => measureServer({ ...await upkeepApp.api.sizeInfo(server.id), logPath: server.logPath }),
+});
+
+const portalUsage = createPortalUsage({
+    findServer: id => managedServers.find(server => server.id === id),
+    history:    usageHistory,
+    isAllowed:  async () => (await loadCitadelConfig()).allowUpkeepChanges === true,
+    onCleared:  server => tellWindow(`[RSM] Citadel cleared the history of ${server.name}.`),
+});
+ipcMain.handle('usage:get', (event, request = {}) => playerAnswer(() => portalUsage.handle('usage-get', request)));
+ipcMain.handle('usage:clear', (event, { serverId } = {}) => playerAnswer(async () => {
+    if (!managedServers.some(server => server.id === serverId)) throw new Error('Server not found');
+    usageHistory.clear(serverId);
+    return {};
+}));
+
 // The Mods tab. What to change is in public/configs/mods.js.
 const modsService = createModsService({
     findServer: id => managedServers.find(server => String(server.id) === String(id)),
@@ -3220,6 +3261,7 @@ upkeepApp = createUpkeepApp({
     nobodyOn:       id => playerRoster.nobody(id),
     isInstalling:   () => installBusy,
     record:         serverHistory.record,
+    note:           usageHistory.event,
     raise:          (id, code, ends) => serverEvents.record(id, code, { ends }),
     isLoading:      id => loading.isLoading(id),
     getServers:     () => managedServers,

@@ -343,6 +343,7 @@
 
         <div class="server-tabs" role="tablist">
             <button id="tab-console" class="server-tab active" role="tab">Server</button>
+            <button id="tab-history" class="server-tab" role="tab">History</button>
             <button id="tab-upkeep" class="server-tab" role="tab">Upkeep</button>
             <button id="tab-settings" class="server-tab" role="tab">Settings</button>
             <button id="tab-mods" class="server-tab" role="tab" hidden>Mods</button>
@@ -378,6 +379,8 @@
                 </div>
             </div>
         </div>
+
+        <div id="history-panel"></div>
 
         <div id="upkeep-panel">
             <p id="upkeep-note" class="upkeep-note" aria-live="polite"></p>
@@ -1304,6 +1307,7 @@
 <script type="module" src="upkeep-ui.js"></script>
 <script type="module" src="players-ui.js"></script>
 <script type="module" src="mods-ui.js"></script>
+<script type="module" src="history-ui.js"></script>
 <script type="module" src="health-ui.js"></script>
 </body>
 </html>

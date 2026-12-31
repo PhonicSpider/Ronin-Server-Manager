@@ -144,7 +144,10 @@
         byId('manager-ui').classList.toggle('show-upkeep', tab === 'upkeep');
         byId('manager-ui').classList.toggle('show-settings', tab === 'settings');
         byId('manager-ui').classList.toggle('show-mods', tab === 'mods');
-        for (const name of ['console', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).classList.toggle('active', tab === name);
+        byId('manager-ui').classList.toggle('show-history', tab === 'history');
+        if (tab === 'history') window.historyUi?.shown();
+        else window.historyUi?.hidden();
+        for (const name of ['console', 'history', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).classList.toggle('active', tab === name);
         if (tab === 'upkeep') refreshServer();
         if (tab === 'settings') window.showLaunchSettings?.();
         if (tab === 'mods') window.modsUi?.shown();
@@ -158,13 +161,14 @@
                 showTab('console');
             }
             shownId = id;
+            window.historyUi?.serverSelected(id);
             window.scheduleUi.serverSelected(id);
         },
         save: write,
         homeShown: refreshHome,
     };
 
-    for (const name of ['console', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).onclick = () => showTab(name);
+    for (const name of ['console', 'history', 'upkeep', 'settings', 'mods']) byId(`tab-${name}`).onclick = () => showTab(name);
     for (const id of ['upkeep-every', 'upkeep-keep', 'upkeep-boot']) byId(id).onchange = saveSettings;
 
     for (const id of ['upkeep-auto', 'upkeep-auto-minutes']) byId(id).onchange = async () => {

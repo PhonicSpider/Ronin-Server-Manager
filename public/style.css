@@ -2442,3 +2442,37 @@ textarea:focus {
 .schedule-warn { border: 1px solid rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
 .schedule-error { color: var(--danger); font-size: 13px; min-height: 1em; margin: 6px 0; }
 .schedule-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* History tab */
+#history-panel { display: none; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; flex: 1; }
+#manager-ui.show-history > .server-split { display: none; }
+#manager-ui.show-history > #history-panel { display: flex; }
+#history-panel > * { flex-shrink: 0; }
+#history-panel .card { margin: 0; min-width: 0; }
+#history-panel h3 { margin: 0 0 6px; font-size: 13px; }
+.history-head, .history-key { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.history-key { gap: 16px; font-size: 12px; color: var(--dim); }
+.history-range { background: none; color: inherit; border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px; font-size: 13px; cursor: pointer; }
+.history-range.active { border-color: #3987e5; background: rgba(57, 135, 229, 0.2); }
+.history-head .history-clear { flex: none; margin-left: auto; width: auto; border-color: #e5534b; color: #ff9d97; }
+.history-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.history-tile b { display: block; font-size: 21px; }
+.history-tile small { display: block; font-size: 12px; color: var(--dim); }
+.history-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 10px; }
+.history-chart svg text { fill: var(--dim); font-size: 11px; }
+.history-chart svg .history-strong { fill: #eee; }
+.history-grid { stroke: rgba(255, 255, 255, 0.07); }
+.history-cross { stroke: #777; }
+.history-event { stroke: #777; stroke-dasharray: 3 3; }
+.history-flag { fill: #000; stroke: #888; }
+.history-flag.crash { stroke: #e5534b; }
+.history-badge { display: inline-block; width: 16px; text-align: center; border: 1px solid #888; border-radius: 4px; margin-right: 5px; font-size: 11px; }
+.history-badge.crash { border-color: #e5534b; }
+.history-log { max-height: 180px; overflow-y: auto; font-size: 12px; }
+.history-log div { display: grid; grid-template-columns: 24px 110px 1fr; margin: 5px 0; }
+.history-played { max-height: 190px; overflow-y: auto; }
+.history-bar { display: grid; grid-template-columns: 90px 1fr 70px; gap: 8px; align-items: center; margin: 6px 0; font-size: 12px; }
+.history-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-bar i { display: block; height: 11px; background: #3987e5; border-radius: 0 4px 4px 0; }
+.history-bar b { font-weight: 400; text-align: right; }
+.history-section { margin-top: 6px; }

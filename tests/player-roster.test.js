@@ -97,3 +97,10 @@ test('answers the portal, and reports problems as errors', async () => {
     assert.strictEqual((await roster.handle('player-action', { serverId: 's1', playerId: 'Ada', actionId: 0 })).done, true);
     await assert.rejects(roster.handle('player-detail', { serverId: 's1' }), /playerId/);
 });
+
+test('a history sample never counts an empty list as nobody unless the game says so', async () => {
+    const unknown = setup({ players: [] });
+    assert.deepStrictEqual(await unknown.roster.sample('s1'), { players: null, names: [], console: false });
+    const listed = setup({ spec: { via: 'console' } });
+    assert.deepStrictEqual(await listed.roster.sample('s1'), { players: 1, names: ['Ada'], console: true });
+});

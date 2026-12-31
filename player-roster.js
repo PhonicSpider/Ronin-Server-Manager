@@ -102,6 +102,26 @@ function createPlayerRoster({ findServer, getSpec, getNobody, countOnline, isRun
         return { done: true, command, output: String(output ?? '').slice(0, 2000) };
     }
 
+    // Who is on, for the history. Unknown is null: an empty list alone is not proof.
+    async function sample(serverId) {
+        const server = findServer(serverId);
+        const unknown = { players: null, names: [], console: false };
+        if (!server || !isRunning(serverId)) return unknown;
+        const spec = await getSpec(server);
+        const usable = spec && !spec.problem?.(server);
+        const inConsole = usable && spec.via === 'console';
+        try {
+            const reply = usable ? await ask(server, spec, spec.command) : null;
+            const names = usable ? spec.parse(reply).slice(0, MAX_PLAYERS).map(player => short(player.name)) : [];
+            if (names.length) return { players: names.length, names, console: inConsole };
+            const says = await getNobody?.(server);
+            const count = typeof says === 'function' && usable ? (says(reply) === true ? 0 : null) : await countOnline?.(server);
+            return { players: count ?? null, names, console: inConsole };
+        } catch {
+            return { ...unknown, console: inConsole }; // no answer is not the same as no one
+        }
+    }
+
     // True only when the game states that no one is on.
     async function nobody(serverId) {
         try {
@@ -134,7 +154,7 @@ function createPlayerRoster({ findServer, getSpec, getNobody, countOnline, isRun
         throw new Error('Unknown player message');
     }
 
-    return { list, detail, act, handle, nobody };
+    return { list, detail, act, handle, nobody, sample };
 }
 
 module.exports = { createPlayerRoster };

@@ -5,16 +5,19 @@
 // A line that was missed must not leave a server "loading" for good.
 const GIVE_UP_AFTER_MILLISECONDS = 15 * 60000;
 
-function createLoadingTracker({ now = Date.now } = {}) {
-    const waiting = new Map(); // id -> { pattern, until }
+function createLoadingTracker({ now = Date.now, onLoaded = () => {} } = {}) {
+    const waiting = new Map(); // id -> { pattern, since, until }
 
     return {
         started(id, pattern) {
-            if (pattern) waiting.set(id, { pattern, until: now() + GIVE_UP_AFTER_MILLISECONDS });
+            if (pattern) waiting.set(id, { pattern, since: now(), until: now() + GIVE_UP_AFTER_MILLISECONDS });
             else waiting.delete(id);
         },
         output(id, text) {
-            if (waiting.get(id)?.pattern.test(text)) waiting.delete(id);
+            const entry = waiting.get(id);
+            if (!entry?.pattern.test(text)) return;
+            waiting.delete(id);
+            if (now() < entry.until) onLoaded(id, (now() - entry.since) / 1000);
         },
         ended(id) { waiting.delete(id); },
         isLoading(id) { return now() < (waiting.get(id)?.until ?? 0); },
