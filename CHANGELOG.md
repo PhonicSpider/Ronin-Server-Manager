@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 1.12.26-beta
+- Updated a part the app updater uses (js-yaml) to close a security issue.
+
 ### 1.12.25-beta
 - Space Engineers now says it can take about a minute to shut down: under Shutdown, and when you restart or schedule a restart.
 
