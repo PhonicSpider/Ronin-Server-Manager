@@ -2933,6 +2933,8 @@ function _apiDeleteServer(id) {
     managedServers.splice(idx, 1);
     writeServers(DATA_FILE, managedServers);
     confirmServerList();
+    serverHistory.forget(id);
+    usageHistory.clear(id);
     publishServerList({ refreshWindow: true });
     return true;
 }

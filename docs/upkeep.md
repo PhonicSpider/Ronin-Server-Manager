@@ -82,6 +82,19 @@ Long-running servers often slow down, so a daily restart at a quiet hour helps. 
 
 The restart is backed up while the server is stopped.
 
+## Scheduled messages and commands
+
+!!! info "Needs Server Manager 1.12.46 or newer"
+
+**Add a schedule** can also **Send a message** to players or **Run a command** in the server's console, such as `weather clear`. Choose **every day**, **chosen days**, **once** or **every few hours** (1 to 24).
+
+- They are sent only while the server is running. A time missed is skipped.
+- Every few hours counts from when the server starts.
+- A message cannot contain `"`, `\` or `;`. Games that cannot show a message do not offer it.
+- A command cannot make clickable text or contain a backslash, so a schedule can never put a link in front of your players to click.
+- A command such as `stop` shuts the server down. Use a restart schedule instead.
+- Set them up in Server Manager. Citadel does not show or change them, and saving its schedule list leaves them alone.
+
 ## Games that cannot warn players
 
 Some games have no command for a message, including Valheim, Satisfactory, Enshrouded, Icarus, Unturned, Arma Reforger, Abiotic Factor, Core Keeper, Soulmask and Sons of the Forest. Server Manager says so before you start a countdown. Tell your players another way.

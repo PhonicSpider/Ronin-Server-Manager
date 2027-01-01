@@ -178,7 +178,7 @@ function createUpkeepApp(deps) {
             gameUpdates.check(); // not awaited: the update itself is done
         },
         freeMemory: () => os.freemem(),
-        record,
+        record, persist,
     });
 
     const countdownFile = path.join(app.getPath('userData'), 'countdowns.json');
@@ -267,6 +267,7 @@ function createUpkeepApp(deps) {
             schedules: savedSchedules(server),
             countdown: countdowns.current(id),
             canMessage: await upkeep.canMessage(server),
+            canCommand: Boolean((await loadRegistry())[server.type]?.quickActions?.length),
         };
     }
 

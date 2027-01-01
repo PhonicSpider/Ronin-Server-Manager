@@ -13,8 +13,8 @@ You will need a Windows 10 or 11 computer that can stay on while people play, a 
 !!! tip "Run as Administrator"
     Right-click the RSM shortcut and choose **Run as administrator**. It is needed to open firewall ports, and for some games such as Space Engineers. A green **ADMIN** badge at the top left shows it worked.
 
-!!! info "Versions marked Needs 1.12"
-    Versions 1.12 are test versions (beta). On the Releases page they are marked **Pre-release**. A part of these guides that needs one says so.
+!!! info "Parts marked Needs 1.12"
+    A part of these guides marked this way needs Server Manager 1.12 or newer. Update from 1.11 to get it.
 
 ## 2. Look around
 

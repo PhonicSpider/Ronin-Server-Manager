@@ -2431,6 +2431,7 @@ textarea:focus {
 .schedule-dialog [hidden] { display: none; }
 .schedule-dialog input[type="number"], .schedule-dialog input[type="date"], .schedule-dialog input[type="time"], .schedule-dialog select { background: var(--input-bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; color-scheme: dark; }
 .schedule-dialog input[type="number"] { width: 80px; }
+.schedule-dialog input[type="text"] { display: block; width: 100%; box-sizing: border-box; color: var(--input-color); background: var(--input-bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .schedule-dialog input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; }
 .chip { border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 13px; background: transparent; cursor: pointer; }
 .chip-on, .chip-day:has(input:checked) { border-color: var(--accent); background: rgba(0, 123, 255, 0.18); }

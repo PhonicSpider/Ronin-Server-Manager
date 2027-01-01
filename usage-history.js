@@ -37,15 +37,17 @@ function createUsageHistory({ folder, now = Date.now, memoryTotalMB }) {
     function read(id, since) {
         const own = folderOf(id);
         if (!own || !fs.existsSync(own)) return [];
+        return fs.readdirSync(own).filter(name => name >= dayName(since)).sort()
+            .flatMap(name => readDay(path.join(own, name)))
+            .filter(record => record.t >= since);
+    }
+
+    function readDay(file) {
         const records = [];
-        for (const name of fs.readdirSync(own).filter(name => name >= dayName(since)).sort()) {
-            for (const line of fs.readFileSync(path.join(own, name), 'utf8').split('\n')) {
-                if (!line) continue;
-                try {
-                    const record = JSON.parse(line);
-                    if (record.t >= since) records.push(record);
-                } catch { /* a line cut short by a power cut is left out */ }
-            }
+        for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+            if (!line) continue;
+            try { records.push(JSON.parse(line)); }
+            catch { /* a line cut short by a power cut is left out */ }
         }
         return records;
     }
@@ -58,7 +60,17 @@ function createUsageHistory({ folder, now = Date.now, memoryTotalMB }) {
     const event = (id, kind, bytes) => add(id, { e: kind, ...(bytes && { b: bytes }) });
     const started = (id, seconds) => add(id, { up: Math.round(seconds) });
     const sizes = (id, measured) => add(id, { z: measured });
-    const lastSizes = id => read(id, now() - KEPT_DAYS * DAY).filter(record => record.z).at(-1)?.t ?? null;
+    // Asked every hour for every server, so it reads the newest days first and stops.
+    function lastSizes(id) {
+        const own = folderOf(id);
+        if (!own || !fs.existsSync(own)) return null;
+        const since = now() - KEPT_DAYS * DAY;
+        for (const name of fs.readdirSync(own).filter(name => name >= dayName(since)).sort().reverse()) {
+            const found = readDay(path.join(own, name)).filter(record => record.z && record.t >= since).at(-1);
+            if (found) return found.t;
+        }
+        return null;
+    }
 
     function clear(id) {
         const own = folderOf(id);

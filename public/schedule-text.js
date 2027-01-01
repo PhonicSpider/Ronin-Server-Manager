@@ -2,7 +2,7 @@
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const NAMES = { restart: 'Restart', update: 'Update', backup: 'Backup' };
+const NAMES = { restart: 'Restart', update: 'Update', backup: 'Backup', message: 'Message', command: 'Command' };
 const DAILY_WARNINGS = [10, 1];
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 
@@ -15,7 +15,8 @@ export function rows(restartAt, schedules) {
     return [...daily, ...schedules];
 }
 
-export function title({ what, repeat, date, time, days }) {
+export function title({ what, repeat, date, time, days, every }) {
+    if (repeat === 'hours') return `${NAMES[what]} every ${every === 1 ? 'hour' : `${every} hours`}`;
     let when = 'every day';
     if (repeat === 'once') {
         const day = localDate(date);
@@ -26,7 +27,9 @@ export function title({ what, repeat, date, time, days }) {
     return `${NAMES[what]}, ${when} at ${time}`;
 }
 
-export function detail({ what, warnings }) {
+export function detail({ what, warnings, text }) {
+    if (what === 'message') return `Players see: "${text}". Only while the server is running.`;
+    if (what === 'command') return `Runs: ${text}. Only while the server is running.`;
     if (what === 'backup') return 'The server keeps running, so no warning';
     if (!warnings.length) return 'No warning before';
     return `Warns ${list(warnings)} minute${warnings.length === 1 && warnings[0] === 1 ? '' : 's'} before`;

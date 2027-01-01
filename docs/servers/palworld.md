@@ -57,7 +57,7 @@ RSM makes the admin password for you and uses it for its own buttons. It is show
 
 ### Commands
 
-!!! info "Needs Server Manager 1.12 or newer (beta)"
+!!! info "Needs Server Manager 1.12 or newer"
 
 There are buttons for **Server Info**, **List Players**, **Server Performance**, **Show Settings**, **Save World**, **Send Message** and **Kick Player**, and you can type these in the command box:
 

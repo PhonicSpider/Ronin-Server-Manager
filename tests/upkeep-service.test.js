@@ -214,3 +214,67 @@ test('a server whose update failed part way is not started after a reboot', asyn
     await updating;
     assert.ok(!calls.includes('start a'));
 });
+
+const typedServer = (schedules, running = true) => ({ id: 'a', name: 'A', running, schedules });
+
+test('a scheduled message and command run at their time, once, only while running', async () => {
+    const server = typedServer([
+        { id: 'm', what: 'message', repeat: 'daily', time: '05:00', text: 'Hello all' },
+        { id: 'c', what: 'command', repeat: 'daily', time: '05:00', text: 'weather clear' },
+    ]);
+    const context = setup([server]);
+    context.setClock(at('05:00'));
+    await context.upkeep.tick();
+    await context.upkeep.tick();
+    assert.deepStrictEqual(context.calls, ['say a say Hello all', 'say a weather clear']);
+
+    context.calls.length = 0;
+    context.running.clear();
+    context.setClock(at('05:00', 26));
+    await context.upkeep.tick();
+    assert.deepStrictEqual(context.calls, []);
+});
+
+test('every few hours counts from when the server was seen running', async () => {
+    const context = setup([typedServer([{ id: 'm', what: 'message', repeat: 'hours', every: 2, text: 'Hi' }])]);
+    for (const [clock, expected] of [['04:00', 0], ['05:59', 0], ['06:00', 1], ['07:00', 1], ['08:00', 2]]) {
+        context.setClock(at(clock));
+        await context.upkeep.tick();
+        assert.strictEqual(context.calls.length, expected, clock);
+    }
+    context.running.clear();
+    await context.upkeep.tick();
+    context.running.add('a');
+    context.setClock(at('11:00'));
+    await context.upkeep.tick();
+    assert.strictEqual(context.calls.length, 2, 'the wait starts again after a stop');
+});
+
+test('a one-time command is removed after its time, sent or not', async () => {
+    let saved = 0;
+    const server = typedServer([{ id: 'c', what: 'command', repeat: 'once', date: '2026-12-25', time: '05:00', text: 'weather clear' }]);
+    const context = setup([server], { persist: () => { saved += 1; } });
+    context.setClock(at('05:00'));
+    await context.upkeep.tick();
+    assert.deepStrictEqual([context.calls, server.schedules, saved], [['say a weather clear'], [], 1]);
+});
+
+test('a message in a game without one is logged, not sent', async () => {
+    const lines = [];
+    const context = setup([typedServer([{ id: 'm', what: 'message', repeat: 'daily', time: '05:00', text: 'Hi' }])],
+        { commandsFor: () => ({}), log: (id, line) => lines.push(line) });
+    context.setClock(at('05:00'));
+    await context.upkeep.tick();
+    assert.deepStrictEqual(context.calls, []);
+    assert.match(lines.join(' '), /cannot show messages/);
+});
+
+test('a schedule saved while a one-time command is being sent is not lost', async () => {
+    const once = { id: 'c', what: 'command', repeat: 'once', date: '2026-12-25', time: '05:00', text: 'weather clear' };
+    const added = { id: 'n', what: 'restart', repeat: 'daily', time: '09:00', warnings: [5] };
+    const server = typedServer([once]);
+    const context = setup([server], { sendCommand: async () => { server.schedules = [once, added]; } });
+    context.setClock(at('05:00'));
+    await context.upkeep.tick();
+    assert.deepStrictEqual(server.schedules.map(one => one.id), ['n']);
+});

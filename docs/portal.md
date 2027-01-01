@@ -81,6 +81,14 @@ While connected, Server Manager tells Citadel when:
 
 Each message is only which server, the time and a short code. No names of players, console text, passwords, addresses or folders. The last 24 hours (at most 1,000) are kept on your PC so nothing is missed if the connection drops. Citadel uses them for Discord alerts, which are off until you turn them on there. Needs Server Manager 1.12.18 or newer.
 
+## Email alerts and webhooks {#alerts}
+
+Open your organisation's page in Citadel and choose **Email and webhooks** under Alerts. Anyone who can see game servers can turn on email alerts for themselves: pick what to hear about and which servers. Several things at once arrive in one email, with no more than 10 a day.
+
+The owner can also add a **webhook**. Paste a Discord channel's webhook address to post alerts there without a bot, or the address of your own tool. Your own tool gets JSON signed as the Standard Webhooks specification describes, with a secret shown once when you add it. The address must be a public `https` address.
+
+Server alerts need Server Manager 1.12 or newer. A PC going offline is noticed with any version.
+
 ## Discord
 
 Citadel can send your server alerts to Discord, and people can start, stop and restart servers from there. It needs a Discord bot that supports Citadel, and Server Manager 1.12.18 or newer.

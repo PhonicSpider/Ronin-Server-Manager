@@ -44,3 +44,12 @@ test('a time more than a day away becomes a one-time schedule', async () => {
     assert.throws(() => plan('restart', { date: '2026-12-29', time: '06:00' }, [], now), /passed/);
     assert.throws(() => plan('restart', { minutes: NaN }, [], now), /minutes/);
 });
+
+test('messages and commands read as in the approved screens', async () => {
+    const { title, detail } = await load();
+    const message = { what: 'message', repeat: 'hours', every: 2, text: 'Join our Discord', warnings: [] };
+    const command = { what: 'command', repeat: 'daily', time: '06:00', text: 'weather clear', warnings: [] };
+    assert.deepStrictEqual([title(message), detail(message)], ['Message every 2 hours', 'Players see: "Join our Discord". Only while the server is running.']);
+    assert.deepStrictEqual([title(command), detail(command)], ['Command, every day at 06:00', 'Runs: weather clear. Only while the server is running.']);
+    assert.strictEqual(title({ ...message, every: 1 }), 'Message every hour');
+});

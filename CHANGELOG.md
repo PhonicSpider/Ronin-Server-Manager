@@ -1,6 +1,34 @@
 # Change log
 
-## Unreleased
+## 1.12.47 (January 2027)
+
+The first full release since 1.11.0. Everything below was tried out in the 1.12 test versions.
+
+**Important:** in 1.11.0, updating a server could replace your settings file with the one that comes with the download. 1.12 puts your settings back after every update.
+
+- **A new server page.** Players beside the console, quick actions, and what you can do with a player.
+- **Countdowns and schedules.** Restart or update with warnings in game, and schedule restarts, updates, backups, messages and commands.
+- **Games can update themselves**, only when you choose it.
+- **History** for each server: players, load, crashes and disk space over 30 days.
+- **Mods tab** for games that take mod IDs.
+- **Four more games:** Arma Reforger, Icarus, Squad and tModLoader.
+- **PC health** card and clearer reasons when a server will not load.
+- **Server Manager updates itself** from a button in the sidebar.
+
+The changes of each test version follow.
+
+### 1.12.47
+- A schedule saved at the moment a one-time message or command was sent is no longer lost.
+- When Citadel's schedule list is full, it now says that messages and commands made in Server Manager count too.
+
+### 1.12.46
+- Schedules can now send players a message or run a console command: every day, on chosen days, once or every few hours, while the server is running. They are made in Server Manager; Citadel does not show or change them. A command that would make clickable text is refused.
+
+### 1.12.45
+- The hourly disk space check reads only the latest history, so it no longer risks a pause on a PC with many servers.
+
+### 1.12.44
+- Fixed: deleting a server through the local API left its history, including player names, on the PC.
 
 ### 1.12.41-beta
 - A running server's uptime no longer restarts from zero after another server is added or changed.

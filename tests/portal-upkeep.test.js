@@ -168,3 +168,41 @@ test('a game Server Manager cannot update says nothing about automatic updates',
     const got = await ask('upkeep-get');
     assert.ok(!('autoUpdate' in got) && !('autoUpdateMinutes' in got) && !('autoUpdateChoices' in got));
 });
+
+const typedOne = { id: 'c1', what: 'command', repeat: 'daily', time: '06:00', warnings: [], text: 'weather clear' };
+const restartOne = { id: 'r1', what: 'restart', repeat: 'daily', time: '05:00', warnings: [5] };
+function withCommand() {
+    const made = [];
+    return {
+        made,
+        ...setup({
+            describe: async () => ({ settings: good, backups: [], schedules: [restartOne, typedOne], updateProblem: '' }),
+            save: async (id, settings, schedules) => { made.push(schedules); return { settings, schedules }; },
+        }),
+    };
+}
+
+test('Citadel is not told about messages and commands', async () => {
+    const got = await withCommand().ask('upkeep-get');
+    assert.deepStrictEqual(got.schedules, [restartOne]);
+});
+
+test('Citadel saving its list keeps the messages and commands made on this PC', async () => {
+    const context = withCommand();
+    const answer = await context.ask('upkeep-save', { settings: good, schedules: [] });
+    assert.deepStrictEqual(context.made, [[typedOne]]);
+    assert.deepStrictEqual(answer.schedules, []);
+});
+
+test('Citadel cannot add a message or a command', async () => {
+    const context = withCommand();
+    await assert.rejects(context.ask('upkeep-save', { settings: good, schedules: [{ ...typedOne, id: 'new', text: 'op someone' }] }), /only be made in Server Manager/);
+    assert.deepStrictEqual(context.made, []);
+});
+
+test('a full list says that the messages and commands on this PC count too', async () => {
+    const context = withCommand();
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...restartOne, id: `r${i}` }));
+    await assert.rejects(context.ask('upkeep-save', { settings: good, schedules: many }), /messages and commands made in Server Manager count/);
+    assert.deepStrictEqual(context.made, []);
+});

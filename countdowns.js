@@ -134,7 +134,7 @@ function createCountdowns({
             const daily = restartAt ? [{ id: 'daily', what: 'restart', repeat: 'daily', time: restartAt, warnings: DAILY_RESTART_WARNINGS }] : [];
             const finished = [];
             for (const schedule of [...daily, ...saved]) {
-                if (schedule.what === 'backup') continue;
+                if (!['restart', 'update'].includes(schedule.what)) continue;
                 const due = nextRun(schedule, new Date(time.getTime() - LATE_MILLISECONDS + 1));
                 if (!due) {
                     if (schedule.repeat === 'once') finished.push(schedule.id);

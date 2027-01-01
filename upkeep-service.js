@@ -3,7 +3,7 @@
 // Backups, updates, restarts and starting after a reboot. Everything that
 // touches a process or a disk is handed in, so the order of steps can be tested.
 
-const { savedSchedules, nextRun, dueNow } = require('./schedules');
+const { savedSchedules, isTyped, nextRun, dueNow, DUE_FOR_MILLISECONDS } = require('./schedules');
 
 const SAVE_SETTLE_MILLISECONDS = 8000;
 const BOOT_BUSY_MILLISECONDS = 5000;
@@ -27,7 +27,7 @@ const ASKED_FOR = ['manual', 'before-removal'];
 
 function createUpkeep({
     getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor,
-    updatePlan, updateGame, claimInstaller = () => () => {}, waitReady, freeMemory, log, record = () => {}, now = () => new Date(),
+    updatePlan, updateGame, claimInstaller = () => () => {}, waitReady, freeMemory, log, record = () => {}, persist = () => {}, now = () => new Date(),
     pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
 }) {
     const busy = new Map();         // id -> what it is doing
@@ -60,6 +60,52 @@ function createUpkeep({
         if (!announce || !isRunning(server.id)) return;
         try { await sendCommand(server, announce(text)); }
         catch (error) { log(server.id, `Players could not be told: ${error.message}`); }
+    }
+
+    const sent = new Set();    // 'server schedule time', so each run is sent once
+    const counting = new Map(); // 'server schedule hours' -> when the wait began
+
+    async function send(server, { what, text }) {
+        try {
+            if (what === 'command') return await sendCommand(server, text);
+            const announce = (await commandsFor(server))?.announce;
+            if (!announce) return log(server.id, 'The scheduled message was not sent: this game cannot show messages.');
+            await sendCommand(server, announce(text));
+        } catch (error) {
+            log(server.id, `The scheduled ${what} was not sent: ${error.message}`);
+        }
+    }
+
+    // Messages and commands: only to a running server, and a missed time is skipped.
+    async function sendDue(server, time) {
+        const schedules = savedSchedules(server);
+        const finished = [];
+        for (const schedule of schedules.filter(isTyped)) {
+            if (schedule.repeat === 'hours') {
+                const key = `${server.id} ${schedule.id} ${schedule.every}`;
+                if (!isRunning(server.id)) counting.delete(key);
+                else if (!counting.has(key)) counting.set(key, time.getTime());
+                else if (time.getTime() - counting.get(key) >= schedule.every * 3600_000) {
+                    counting.set(key, time.getTime());
+                    await send(server, schedule);
+                }
+                continue;
+            }
+            const run = dueNow(schedule, time);
+            const key = run && `${server.id} ${schedule.id} ${run.getTime()}`;
+            if (run && !sent.has(key)) {
+                sent.add(key);
+                if (isRunning(server.id)) await send(server, schedule);
+                if (schedule.repeat === 'once') finished.push(schedule.id);
+            } else if (!run && schedule.repeat === 'once' && !nextRun(schedule, new Date(time.getTime() - DUE_FOR_MILLISECONDS))) {
+                finished.push(schedule.id);
+            }
+        }
+        if (finished.length) {
+            // Read again: the list may have been saved while something was being sent.
+            server.schedules = savedSchedules(server).filter(one => !finished.includes(one.id));
+            persist();
+        }
     }
 
     // So a copy made while the game runs is as fresh as it can be.
@@ -200,6 +246,7 @@ function createUpkeep({
         const due = [];
         for (const server of getServers()) {
             const settings = upkeepSettings(server);
+            await sendDue(server, time);
             for (const schedule of savedSchedules(server)) {
                 const run = schedule.what === 'backup' && dueNow(schedule, time);
                 const key = run && `${server.id} ${schedule.id} ${run.getTime()}`;

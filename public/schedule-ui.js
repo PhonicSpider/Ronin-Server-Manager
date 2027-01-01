@@ -9,7 +9,8 @@ const DAILY = { restart: 'restarts', update: 'updates' };
 
 let shownId = null;
 let countdown = null;   // the one running on the shown server
-let saved = { restartAt: '', schedules: [], canMessage: true };
+let saved = { restartAt: '', schedules: [], canMessage: true, canCommand: true };
+const isTyped = what => what === 'message' || what === 'command';
 let editing = null;     // id of the row in the schedule dialog
 let asking = null;      // { what, gameName, canMessage } in the countdown dialog
 let slow = '';          // the shown game's warning about a slow shutdown
@@ -147,23 +148,39 @@ function drawSchedules() {
 }
 
 function showFields() {
-    byId('schedule-days').hidden = byId('schedule-repeat').value !== 'weekdays';
-    byId('schedule-date-label').hidden = byId('schedule-repeat').value !== 'once';
     const what = byId('schedule-what').value;
-    byId('schedule-warnings').hidden = what === 'backup' || !saved.canMessage;
-    byId('schedule-silent').hidden = what === 'backup' || saved.canMessage;
-    byId('schedule-slow').hidden = what === 'backup' || !slow;
+    const typed = isTyped(what);
+    const repeat = byId('schedule-repeat');
+    repeat.querySelector('[value="hours"]').hidden = !typed;
+    repeat.querySelector('[value="hours"]').disabled = !typed;
+    if (!typed && repeat.value === 'hours') repeat.value = 'daily';
+    byId('schedule-days').hidden = repeat.value !== 'weekdays';
+    byId('schedule-date-label').hidden = repeat.value !== 'once';
+    byId('schedule-time-label').hidden = repeat.value === 'hours';
+    byId('schedule-every-label').hidden = repeat.value !== 'hours';
+    byId('schedule-text-line').hidden = !typed;
+    byId('schedule-text-name').textContent = what === 'command' ? 'Command' : 'Message';
+    // Only a restart or update stops the server, so only they warn players.
+    const stops = what === 'restart' || what === 'update';
+    byId('schedule-warnings').hidden = !stops || !saved.canMessage;
+    byId('schedule-silent').hidden = !stops || saved.canMessage;
+    byId('schedule-slow').hidden = !stops || !slow;
 }
 
 function edit(row) {
     editing = row?.id || null;
     byId('schedule-title').textContent = row ? 'Change a schedule' : 'Add a schedule';
+    for (const [what, can] of [['message', saved.canMessage], ['command', saved.canCommand]]) {
+        byId('schedule-what').querySelector(`[value="${what}"]`).disabled = !can && row?.what !== what;
+    }
     byId('schedule-what').value = row?.what || 'restart';
     byId('schedule-repeat').value = row?.repeat || 'daily';
     byId('schedule-time').value = row?.time || '05:00';
+    byId('schedule-every').value = row?.every || 2;
+    byId('schedule-text').value = row?.text || '';
     byId('schedule-date').value = row?.date || '';
     for (const box of byId('schedule-days').querySelectorAll('input')) box.checked = Boolean(row?.days?.includes(Number(box.value)));
-    scheduleChips = chips(byId('schedule-chips'), row && row.what !== 'backup' ? row.warnings : [30, 10, 5, 1]);
+    scheduleChips = chips(byId('schedule-chips'), row?.what === 'restart' || row?.what === 'update' ? row.warnings : [30, 10, 5, 1]);
     byId('schedule-error').textContent = '';
     showFields();
     byId('schedule-dialog').showModal();
@@ -180,8 +197,10 @@ async function saveSchedule() {
     const what = byId('schedule-what').value;
     const row = {
         ...(editing && editing !== 'daily' && { id: editing }),
-        what, repeat, time: byId('schedule-time').value,
-        warnings: what === 'backup' ? [] : scheduleChips.get(),
+        what, repeat,
+        ...(repeat === 'hours' ? { every: Number(byId('schedule-every').value) } : { time: byId('schedule-time').value }),
+        warnings: what === 'restart' || what === 'update' ? scheduleChips.get() : [],
+        ...(isTyped(what) && { text: byId('schedule-text').value }),
         ...(repeat === 'once' && { date: byId('schedule-date').value }),
         ...(repeat === 'weekdays' && { days: [...byId('schedule-days').querySelectorAll('input:checked')].map(box => Number(box.value)) }),
     };
@@ -204,7 +223,9 @@ window.scheduleUi = {
     },
     // Called by the Upkeep tab with what the server has saved.
     shown(answer) {
-        saved = { restartAt: answer.settings.restartAt, schedules: answer.schedules || [], canMessage: answer.canMessage };
+        // A save answers without the two flags, so the last ones are kept.
+        saved = { ...saved, restartAt: answer.settings.restartAt, schedules: answer.schedules || [],
+            ...('canMessage' in answer && { canMessage: answer.canMessage, canCommand: answer.canCommand }) };
         drawSchedules();
     },
     serverSelected(id) {

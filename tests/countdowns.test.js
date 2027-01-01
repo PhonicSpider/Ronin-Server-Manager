@@ -200,3 +200,12 @@ test('an update countdown waits while another game is being installed, a restart
     await countdowns.settled();
     assert.ok(calls.includes('update a'));
 });
+
+test('a scheduled message or command never starts a countdown', async () => {
+    const schedules = [{ id: 'm', what: 'message', repeat: 'daily', time: '05:00', text: 'Hi' }, { id: 'c', what: 'command', repeat: 'once', date: '2026-12-30', time: '05:00', text: 'weather clear' }];
+    const servers = [{ id: 'a', name: 'A', schedules: [...schedules] }];
+    const { calls, events, tickAt, countdowns } = setup(servers);
+    await tickAt('05:00');
+    await countdowns.settled();
+    assert.deepStrictEqual([calls, events, servers[0].schedules.length], [[], [], 2]);
+});

@@ -64,7 +64,7 @@ These are the usual ports. A second server gets different ones:
 Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force Kill** only if the server is frozen: it closes without saving.
 
 !!! warning "Wait for ARK to finish loading"
-    ARK takes about 2 to 3 minutes to load after **Launch**, and cannot save until it has. It is loaded when the console says **advertising for join** (the line "has successfully started!" comes much earlier). If you press **Shutdown** or **Stop All** before that, Server Manager 1.12.9-beta or newer asks first, because shutting down then closes it without saving. A shutdown or restart from Citadel, the API or a schedule does not ask. Saving at shutdown needs Server Manager 1.12.8-beta or newer.
+    ARK takes about 2 to 3 minutes to load after **Launch**, and cannot save until it has. It is loaded when the console says **advertising for join** (the line "has successfully started!" comes much earlier). If you press **Shutdown** or **Stop All** before that, Server Manager 1.12 or newer asks first, because shutting down then closes it without saving. A shutdown or restart from Citadel, the API or a schedule does not ask. Saving at shutdown needs Server Manager 1.12 or newer.
 
 !!! warning "Do not close ARK's own window"
     ARK opens a console window of its own. Closing it stops the server at once without saving, and Server Manager records a crash. Stop the server with **Shutdown** instead.

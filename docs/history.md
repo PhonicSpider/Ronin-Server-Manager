@@ -1,6 +1,6 @@
 # History
 
-!!! info "Needs Server Manager 1.12.35 or newer (beta)"
+!!! info "Needs Server Manager 1.12 or newer"
 
 Open a server and click the **History** tab. It shows what that server has been doing over the last **24 hours**, **7 days** or **30 days**.
 

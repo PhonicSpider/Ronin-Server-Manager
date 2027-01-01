@@ -62,13 +62,18 @@
     <h3 id="schedule-title">Add a schedule</h3>
     <p id="schedule-slow" class="schedule-warn" hidden></p>
     <div class="upkeep-line">
-        <label>What <select id="schedule-what"><option value="restart">Restart</option><option value="update">Update</option><option value="backup">Backup</option></select></label>
-        <label>How often <select id="schedule-repeat"><option value="daily">Every day</option><option value="weekdays">Chosen days</option><option value="once">Once</option></select></label>
+        <label>What <select id="schedule-what"><option value="restart">Restart</option><option value="update">Update</option><option value="backup">Backup</option><option value="message">Send a message</option><option value="command">Run a command</option></select></label>
+        <label>How often <select id="schedule-repeat"><option value="daily">Every day</option><option value="weekdays">Chosen days</option><option value="once">Once</option><option value="hours">Every few hours</option></select></label>
     </div>
     <div id="schedule-days" class="upkeep-line"></div>
     <div class="upkeep-line">
         <label id="schedule-date-label">Date <input type="date" id="schedule-date"></label>
-        <label>Time <input type="time" id="schedule-time"></label>
+        <label id="schedule-time-label">Time <input type="time" id="schedule-time"></label>
+        <label id="schedule-every-label">Every <input type="number" id="schedule-every" min="1" max="24" value="2"> hours</label>
+    </div>
+    <div id="schedule-text-line">
+        <label><span id="schedule-text-name">Message</span> <input type="text" id="schedule-text" maxlength="200" autocomplete="off" spellcheck="false"></label>
+        <p class="upkeep-hint">Sent only while the server is running. A time missed is skipped.</p>
     </div>
     <p id="schedule-silent" class="schedule-warn" hidden>Players cannot be warned in this game. Tell them another way. Discord is still told if alerts are on.</p>
     <div id="schedule-warnings">

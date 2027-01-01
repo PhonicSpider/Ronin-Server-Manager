@@ -11,19 +11,19 @@
       "text": "Open a server, then Upkeep. Choose to be told, to update when no one is on, or after a countdown that warns players."
     },
     {
-      "id": "slow-shutdown-11225",
-      "title": "A note on slow shutdowns",
-      "text": "Space Engineers can take about a minute to shut down. Server Manager now says so at Shutdown and when you restart."
-    },
-    {
-      "id": "settings-11221",
-      "title": "Server settings in one place",
-      "text": "Launch settings, ports, folder and Delete are now on each server's Settings tab. The cog in the list is gone."
-    },
-    {
-      "id": "countdowns-11219",
+      "id": "countdowns-11246",
       "title": "Countdowns and schedules",
-      "text": "Restart or update with a countdown that warns players, and schedule restarts, updates and backups. Open a server, then Upkeep."
+      "text": "Restart or update with a countdown that warns players, and schedule restarts, backups, messages and commands. Open a server, then Upkeep."
+    },
+    {
+      "id": "players-112",
+      "title": "Players and a new server page",
+      "text": "Players now sit beside the console. Select one to see what the game reports and what you can do, such as kick or ban."
+    },
+    {
+      "id": "mods-tab-112",
+      "title": "A Mods tab",
+      "text": "For games that take mod IDs, open a server, then Mods, and paste an ID. Stop the server first."
     }
   ]
 }

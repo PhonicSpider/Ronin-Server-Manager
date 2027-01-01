@@ -62,3 +62,46 @@ test('a time skipped by daylight saving runs when the clock moves on', () => {
         if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
     }
 });
+
+const { checkedSchedules: typed, isTyped } = require('../schedules');
+const message = { what: 'message', repeat: 'hours', every: 2, text: 'Join our Discord' };
+const command = { what: 'command', repeat: 'daily', time: '06:00', text: 'weather clear' };
+
+test('a message or command keeps its text, and can run every few hours', () => {
+    const [a, b] = typed([{ ...message, text: '  Join our Discord  ', warnings: [5] }, command]);
+    assert.deepStrictEqual([a.what, a.repeat, a.every, a.text, a.warnings, a.time], ['message', 'hours', 2, 'Join our Discord', [], undefined]);
+    assert.deepStrictEqual([b.what, b.time, b.text, isTyped(b), isTyped({ what: 'restart' })], ['command', '06:00', 'weather clear', true, false]);
+});
+
+test('only a message or command can run every few hours, from 1 to 24', () => {
+    for (const bad of [{ what: 'restart', repeat: 'hours', every: 2 }, { ...message, every: 0 }, { ...message, every: 25 }, { ...message, every: 1.5 }]) {
+        assert.throws(() => typed([bad]));
+    }
+});
+
+test('text is one line of 1 to 200 characters', () => {
+    for (const text of ['', '   ', 'x'.repeat(201), 'a\nstop', 'a\rstop', 5, undefined]) {
+        assert.throws(() => typed([{ ...command, text }]), /1 to 200/);
+    }
+});
+
+test('a message cannot break out of the game\'s message command', () => {
+    for (const text of ['say "hi"', 'hi; quit', 'a \\ b']) assert.throws(() => typed([{ ...message, text }]), /cannot contain/);
+});
+
+test('a command that would make clickable text is refused', () => {
+    for (const text of [
+        'tellraw @a {"text":"x","clickEvent":{"action":"open_url","value":"https://a.example"}}',
+        'tellraw @a {text:"x",click_event:{action:"OPEN_URL",url:"https://a.example"}}',
+        'tellraw @a {"text":"x","click\\u0045vent":{}}',
+    ]) assert.throws(() => typed([{ ...command, text }]), /clickable|backslash/i);
+});
+
+test('a command with a blank left in it is refused', () => {
+    assert.throws(() => typed([{ ...command, text: 'kick <player>' }]), /<player>/);
+});
+
+test('a saved command with a link that was edited in by hand never runs', () => {
+    const { savedSchedules } = require('../schedules');
+    assert.deepStrictEqual(savedSchedules({ schedules: [{ ...command, id: 'x', text: 'tellraw @a {clickEvent:{}}' }] }), []);
+});

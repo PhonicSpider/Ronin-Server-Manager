@@ -4,7 +4,7 @@
 // Reading is always allowed. Changing anything needs the switch on this PC, except
 // what the Restart button could already do: a restart countdown, and cancelling.
 
-const { checkedSchedules } = require('./schedules');
+const { checkedSchedules, isTyped, MOST_SCHEDULES } = require('./schedules');
 const { checkedChoice } = require('./auto-update');
 
 const OFF_MESSAGE = 'Restoring, updating and changing schedules from Citadel is turned off on this computer.';
@@ -25,6 +25,9 @@ const automaticFields = ({ autoUpdate, autoUpdateChoices }) => (autoUpdate
     ? { autoUpdate: autoUpdate.mode, autoUpdateMinutes: autoUpdate.minutes, ...(autoUpdateChoices && { autoUpdateChoices }) }
     : {});
 
+// Messages and commands are made on this PC only: Citadel is not told about them.
+const forCitadel = schedules => schedules?.filter(one => !isTyped(one));
+
 // clean(serverId, text) removes passwords and paths.
 function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, update, clean, countdowns, clock }) {
     const actions = {
@@ -39,7 +42,7 @@ function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, up
                 updateProblem: text(found.updateProblem) || '',
                 busy: found.busy || null,
                 failure: text(found.failure),
-                schedules: found.schedules,
+                schedules: forCitadel(found.schedules),
                 countdown: found.countdown,
                 clock: clock?.(),
                 canMessage: found.canMessage,
@@ -50,10 +53,22 @@ function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, up
         // All are checked before any is saved. What is left out stays as it was.
         'upkeep-save': async (server, { settings, schedules, autoUpdate, autoUpdateMinutes }) => {
             const checked = checkedSettings(settings);
-            const saved = await save(server.id, checked,
-                schedules === undefined ? undefined : checkedSchedules(schedules),
+            let list;
+            if (schedules !== undefined) {
+                if (Array.isArray(schedules) && schedules.some(isTyped)) {
+                    throw new Error('Messages and commands can only be made in Server Manager.');
+                }
+                // Citadel sends its whole list, so the ones it cannot see are put back.
+                const theirs = checkedSchedules(schedules);
+                const ours = (await describe(server.id)).schedules?.filter(isTyped) || [];
+                if (ours.length && theirs.length + ours.length > MOST_SCHEDULES) {
+                    throw new Error(`A server can have up to ${MOST_SCHEDULES} schedules, and the ${ours.length} messages and commands made in Server Manager count too.`);
+                }
+                list = [...theirs, ...ours];
+            }
+            const saved = await save(server.id, checked, list,
                 autoUpdate === undefined ? undefined : checkedChoice(autoUpdate, autoUpdateMinutes));
-            return { settings: saved.settings, ...(saved.schedules && { schedules: saved.schedules }), ...automaticFields(saved) };
+            return { settings: saved.settings, ...(saved.schedules && { schedules: forCitadel(saved.schedules) }), ...automaticFields(saved) };
         },
 
         'countdown-start': async (server, { what, minutes, at, warnings }) => {

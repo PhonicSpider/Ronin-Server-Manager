@@ -1,6 +1,6 @@
 'use strict';
 
-// Restart, update and backup times: what a schedule may hold and when it runs.
+// Restart, update, backup, message and command times: what a schedule may hold and when it runs.
 // Clock times are the PC's own. Fields are as agreed with Citadel.
 
 const crypto = require('crypto');
@@ -10,6 +10,33 @@ const MOST_WARNINGS = 10;
 const LONGEST_MINUTES = 1440;
 const DUE_FOR_MILLISECONDS = 2 * 60 * 1000; // later than this it was slept through
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+const LONGEST_TEXT = 200;
+const MOST_HOURS = 24;
+const KINDS = ['restart', 'update', 'backup', 'message', 'command'];
+
+// A message or a command: made on this PC only, and sent while the server runs.
+const isTyped = schedule => schedule?.what === 'message' || schedule?.what === 'command';
+
+// A schedule must never put a link in front of players that they can click, and
+// a message must stay a message: some games wrap it in quotes inside a command.
+function checkedText(what, given) {
+    const text = typeof given === 'string' ? given.trim() : '';
+    // eslint-disable-next-line no-control-regex
+    if (!text || text.length > LONGEST_TEXT || /[\u0000-\u001f\u007f\u2028\u2029]/.test(text)) {
+        throw new Error(`Type one line, from 1 to ${LONGEST_TEXT} characters.`);
+    }
+    if (what === 'message') {
+        if (/["\\;]/.test(text)) throw new Error('A message cannot contain " \\ or ;');
+        return text;
+    }
+    // A backslash could spell these another way.
+    if (/open_url|click_?event/i.test(text) || text.includes('\\')) {
+        throw new Error('A scheduled command cannot make clickable text or contain a backslash.');
+    }
+    const blank = text.match(/<[^<>]*>/)?.[0];
+    if (blank) throw new Error(`Fill in ${blank} before saving.`);
+    return text;
+}
 
 function checkedWarnings(given = []) {
     const whole = value => Number.isInteger(value) && value >= 1 && value <= LONGEST_MINUTES;
@@ -31,15 +58,21 @@ function clockOn(year, month, day, time) {
 const dateParts = date => date.split('-').map((part, index) => Number(part) - (index === 1 ? 1 : 0));
 
 function checkedOne(given) {
-    const { id, what, repeat, date, time, days, warnings } = given || {};
-    if (!['restart', 'update', 'backup'].includes(what)) throw new Error('A schedule is a restart, an update or a backup.');
-    if (!CLOCK.test(time || '')) throw new Error('The time must look like 04:30.');
+    const { id, what, repeat, date, time, days, warnings, every, text } = given || {};
+    if (!KINDS.includes(what)) throw new Error('A schedule is a restart, an update, a backup, a message or a command.');
+    const hourly = repeat === 'hours' && isTyped({ what });
+    if (!hourly && !CLOCK.test(time || '')) throw new Error('The time must look like 04:30.');
     const schedule = {
         id: typeof id === 'string' && /^[\w-]{1,40}$/.test(id) ? id : crypto.randomUUID(),
-        what, repeat, time,
-        warnings: what === 'backup' ? [] : checkedWarnings(warnings),
+        what, repeat,
+        ...(!hourly && { time }),
+        warnings: what === 'backup' || isTyped({ what }) ? [] : checkedWarnings(warnings),
+        ...(isTyped({ what }) && { text: checkedText(what, text) }),
     };
-    if (repeat === 'once') {
+    if (hourly) {
+        if (!Number.isInteger(every) || every < 1 || every > MOST_HOURS) throw new Error(`Choose from 1 to ${MOST_HOURS} hours.`);
+        schedule.every = every;
+    } else if (repeat === 'once') {
         const real = /^\d{4}-\d{2}-\d{2}$/.test(date || '') && new Date(`${date}T00:00:00Z`);
         if (!real || Number.isNaN(real.getTime()) || real.toISOString().slice(0, 10) !== date) throw new Error('Choose a date.');
         schedule.date = date;
@@ -56,6 +89,7 @@ function checkedOne(given) {
 
 // The first time it runs at or after `from`, or null when it never will.
 function nextRun(schedule, from) {
+    if (schedule.repeat === 'hours') return null; // counted from when the server runs
     if (schedule.repeat === 'once') {
         const run = clockOn(...dateParts(schedule.date), schedule.time);
         return run >= from ? run : null;
@@ -92,4 +126,4 @@ function savedSchedules(server) {
     });
 }
 
-module.exports = { checkedSchedules, savedSchedules, checkedWarnings, nextRun, dueNow, LONGEST_MINUTES };
+module.exports = { MOST_SCHEDULES, isTyped, checkedSchedules, savedSchedules, checkedWarnings, nextRun, dueNow, LONGEST_MINUTES, DUE_FOR_MILLISECONDS };

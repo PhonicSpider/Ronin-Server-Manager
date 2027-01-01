@@ -86,3 +86,17 @@ test('an id that is not a plain name never leaves the history folder', () => {
 test('a range that does not exist is refused', () => {
     assert.throws(() => setup().history.query('a', '1y'), /range/);
 });
+
+test('finding the last size check reads only the newest days', (t) => {
+    const context = setup();
+    for (let day = 0; day < 20; day += 1) {
+        context.history.sizes('a', { world: day });
+        context.clock.now += DAY;
+    }
+    const expected = context.clock.now - DAY;
+    minute(context, { players: 0 });
+    const reads = t.mock.method(fs, 'readFileSync');
+    assert.strictEqual(context.history.lastSizes('a'), expected);
+    assert.strictEqual(reads.mock.callCount(), 2);
+    assert.strictEqual(context.history.lastSizes('never'), null);
+});
