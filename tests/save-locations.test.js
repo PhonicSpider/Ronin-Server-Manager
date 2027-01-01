@@ -91,3 +91,10 @@ test('a server added from a folder deeper inside the game is traced to its root'
 test('folders the owner chose replace the built-in list', async () => {
     assert.deepStrictEqual(await paths('valheim', { backupPaths: ['E:\\Mine'] }), ['E:\\Mine']);
 });
+
+test('a Rust backup takes Oxide\'s plugins and settings when they are there', async () => {
+    const find = async exists => (await load()).saveLocations({ type: 'rust', args: '', workingDir: 'D:\\S' },
+        { dirs: {}, readText: () => '', exists }).map(one => one.path);
+    assert.ok((await find(file => file.endsWith('oxide'))).includes('D:\\S\\oxide'));
+    assert.ok(!(await find(() => false)).includes('D:\\S\\oxide'));
+});

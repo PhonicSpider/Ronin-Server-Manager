@@ -62,6 +62,21 @@ RSM makes the admin password for you and uses it for its own buttons. It is show
 
 Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force Kill** only if the server is frozen: it closes without saving.
 
+## Plugins
+
+!!! info "Needs Server Manager 1.12.48 or newer (beta)"
+
+Open the server, then **Mods**.
+
+1. Stop the server and select **Add Oxide**. Rust plugins need it. It is downloaded from [its GitHub page](https://github.com/OxideMod/Oxide.Rust/releases).
+2. Download the plugins you want, then select **Add plugin file** and choose the `.cs` files. A running server loads them straight away.
+3. **Remove** sends a plugin's file to the Recycle Bin.
+
+- A plugin is a program that runs on your PC. Add only ones you trust.
+- With Oxide your server shows as Modded in the server list players see.
+- Server Manager puts Oxide back after it updates the server. If Steam looks after your copy of the server, its updates take Oxide out: select **Add Oxide** again.
+- **Remove Oxide** updates the server to put the game's own files back. Your plugin files stay.
+
 ## If something goes wrong
 
 ??? question "Buttons do nothing"

@@ -8,7 +8,11 @@ export const rust = {
     // Backups, updates and the portal's join details.
     // Uninstalling from Citadel needs one of these in the backup.
     worldFiles: /\.(map|sav)$/i,
-    saveLocations: ({ arg, rootWith }) => [['World', win.join(rootWith('server'), 'server', arg('server.identity') || 'my_server_identity')]],
+    saveLocations: ({ arg, rootWith, exists }) => {
+            const root = rootWith('server');
+            const oxide = win.join(root, 'oxide');
+            return [['World', win.join(root, 'server', arg('server.identity') || 'my_server_identity')], ...(exists(oxide) ? [['Plugins', oxide]] : [])];
+        },
     portSettings: {
         game: { arg: 'server.port' },
         query: { arg: 'server.queryport' },

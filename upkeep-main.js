@@ -39,7 +39,7 @@ async function until(done, timeout, message) {
 function createUpkeepApp(deps) {
     const {
         app, ipcMain, dialog, getServers, addServers, persist, getStats, processInfo, isStarting,
-        replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall, claimInstaller,
+        replyToWindow, writeConsole, loadRegistry, runExecutable, rescan, canStop, updateInstall, claimInstaller, afterUpdate,
         trustDirectory, readAppSettings, applyAppSettings, getMainWindow, record, askSteam, fetchJson,
         isLoading, raise, nobodyOn, isInstalling, note,
     } = deps;
@@ -170,10 +170,13 @@ function createUpkeepApp(deps) {
     const upkeep = createUpkeep({
         getServers, backups, isRunning, startServer, stopServer, sendCommand, commandsFor, waitReady, log,
         updatePlan, claimInstaller,
-        updateGame: async (root, server) => {
+        updateGame: async (root, server, { restore, sharing }) => {
             const { appId, release } = await updatePlan(server);
             trustDirectory(root);
-            await updateInstall({ root, appId, release, onLog: line => writeConsole(server.id, `${line}\n`) });
+            const onLog = line => writeConsole(server.id, `${line}\n`);
+            await updateInstall({ root, appId, release, onLog, validate: restore === true });
+            // Before the server is started again: a failure leaves it stopped.
+            await afterUpdate(root, sharing);
             note(server.id, 'update');
             gameUpdates.check(); // not awaited: the update itself is done
         },
@@ -469,6 +472,8 @@ function createUpkeepApp(deps) {
         // Every exit, so a stop by hand or a crash cancels a countdown.
         serverExited: id => countdowns.serverExited(id),
         countdowns,
+        update: (id, options) => upkeep.update(id, options),
+        hold: (servers, work) => upkeep.hold(servers, work),
         api: {
             list: id => backups.list(find(id)),
             backup: id => upkeep.backup(id),

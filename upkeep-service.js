@@ -167,7 +167,7 @@ function createUpkeep({
         });
     };
 
-    async function update(id) {
+    async function update(id, options = {}) {
         const server = find(id);
         const plan = await updatePlan(server);
         // Servers running from the same files must all be stopped for them to change.
@@ -202,7 +202,7 @@ function createUpkeep({
             }
             // After a failed download the files may be half new: stay stopped.
             try {
-                await updateGame(plan.root, server);
+                await updateGame(plan.root, server, { ...options, sharing });
             } catch (error) {
                 for (const one of sharing) halfUpdated.add(one.id);
                 throw error;
@@ -319,7 +319,14 @@ function createUpkeep({
     // Whether this game has a command that shows players a message.
     const canMessage = async server => Boolean((await commandsFor(server))?.announce);
 
-    return { askToSave, tell, canMessage, backup, restore, restart, update, tick, startAfterBoot, nextBackup, busy: id => busy.get(id) || null, failure: id => failures.get(id) || null };
+    // For other work that changes a server's files: no start, update or install meanwhile.
+    const hold = (servers, work) => exclusive(servers, 'being updated', async () => {
+        const release = claimInstaller();
+        try { return await work(); }
+        finally { release(); }
+    });
+
+    return { hold, askToSave, tell, canMessage, backup, restore, restart, update, tick, startAfterBoot, nextBackup, busy: id => busy.get(id) || null, failure: id => failures.get(id) || null };
 }
 
 module.exports = { createUpkeep, upkeepSettings };

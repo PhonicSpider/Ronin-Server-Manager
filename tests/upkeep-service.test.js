@@ -278,3 +278,20 @@ test('a schedule saved while a one-time command is being sent is not lost', asyn
     await context.upkeep.tick();
     assert.deepStrictEqual(server.schedules.map(one => one.id), ['n']);
 });
+
+test('what an update was asked to do reaches the step that changes the files', async () => {
+    const seen = [];
+    const { upkeep } = setup([{ id: 'a', name: 'A', root: 'R' }], { updatePlan: async () => ({ root: 'R' }), updateGame: async (root, server, options) => { seen.push([root, options.restore, options.sharing.map(one => one.id)]); } });
+    await upkeep.update('a', { restore: true });
+    assert.deepStrictEqual(seen, [['R', true, ['a']]]);
+});
+
+test('work that changes a server\'s files holds it against starts and updates', async () => {
+    const server = { id: 'a', name: 'A', root: 'R' };
+    const { upkeep } = setup([server], { updatePlan: async () => ({ root: 'R' }) });
+    await upkeep.hold([server], async () => {
+        assert.strictEqual(upkeep.busy('a'), 'being updated');
+        await assert.rejects(upkeep.update('a'), /busy/);
+    });
+    assert.strictEqual(upkeep.busy('a'), null);
+});

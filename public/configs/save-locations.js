@@ -29,6 +29,6 @@ export function saveLocations(server, { dirs, readText, exists }) {
         return win.isAbsolute(value) ? win.join(value) : win.join(root, value.replace(/^\.([\\/]|$)/, ''), '.').replace(/\\$/, '');
     };
 
-    return rule({ args: server.args, arg: flag => argument(server.args, flag), resolve, read: readText, root, rootWith, dirs })
+    return rule({ args: server.args, arg: flag => argument(server.args, flag), resolve, read: readText, exists, root, rootWith, dirs })
         .map(([label, path, exclude], index) => ({ id: `${index}`, label, path, ...(exclude ? { exclude } : {}) }));
 }

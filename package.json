@@ -1,6 +1,6 @@
 {
   "name": "ronin-server-manager",
-  "version": "1.12.47",
+  "version": "1.12.50-beta",
   "description": "High-performance dedicated server manager for game servers.",
   "main": "main.js",
   "scripts": {
@@ -70,6 +70,7 @@
       "player-roster.js",
       "whats-new.js",
       "mods-service.js",
+      "rust-plugins.js",
       "steamcmd-retry.js",
       "server-loading.js",
       "network-speed.js",

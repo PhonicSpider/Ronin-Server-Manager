@@ -25,13 +25,42 @@ const automaticFields = ({ autoUpdate, autoUpdateChoices }) => (autoUpdate
     ? { autoUpdate: autoUpdate.mode, autoUpdateMinutes: autoUpdate.minutes, ...(autoUpdateChoices && { autoUpdateChoices }) }
     : {});
 
-// Messages and commands are made on this PC only: Citadel is not told about them.
-const forCitadel = schedules => schedules?.filter(one => !isTyped(one));
+// Which messages and commands Citadel may see and change. It names them from the
+// person's permissions; an older Citadel names none.
+const namedKinds = typed => (typed === 'all' ? ['message', 'command'] : typed === 'messages' ? ['message'] : []);
 
 // clean(serverId, text) removes passwords and paths.
 function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, update, clean, countdowns, clock }) {
+    // A text with a password or path in it stays on this PC: sent with it hidden,
+    // it would be saved back that way.
+    const isShown = (server, kinds) => one => !isTyped(one)
+        || (kinds.includes(one.what) && clean(server.id, one.text) === one.text);
+
+    async function checkedList(server, given, typed) {
+        const kinds = namedKinds(typed);
+        if (Array.isArray(given) && given.some(one => isTyped(one) && !kinds.includes(one.what))) {
+            throw new Error('Messages and commands can only be made in Server Manager.');
+        }
+        const theirs = checkedSchedules(given);
+        const found = await describe(server.id);
+        const saved = found.schedules || [];
+        // Citadel sends its whole list, so the ones it cannot see are put back.
+        const ours = saved.filter(one => !isShown(server, kinds)(one));
+        const ids = [...theirs, ...ours].map(one => one.id);
+        if (new Set(ids).size !== ids.length) throw new Error('Two schedules have the same id. Reload the page and try again.');
+        for (const one of theirs.filter(isTyped)) {
+            if (saved.some(before => before.id === one.id && before.what === one.what)) continue;
+            if (one.what === 'message' && !found.canMessage) throw new Error('This game cannot show messages.');
+            if (one.what === 'command' && !found.canCommand) throw new Error('This game cannot run commands.');
+        }
+        if (ours.length && theirs.length + ours.length > MOST_SCHEDULES) {
+            throw new Error(`A server can have up to ${MOST_SCHEDULES} schedules, and the ${ours.length} messages and commands you cannot see here count too.`);
+        }
+        return [...theirs, ...ours];
+    }
+
     const actions = {
-        'upkeep-get': async (server) => {
+        'upkeep-get': async (server, { typed }) => {
             const found = await describe(server.id);
             const text = value => (value ? clean(server.id, value) : value || null);
             return {
@@ -42,33 +71,22 @@ function createPortalUpkeep({ isAllowed, findServer, describe, save, restore, up
                 updateProblem: text(found.updateProblem) || '',
                 busy: found.busy || null,
                 failure: text(found.failure),
-                schedules: forCitadel(found.schedules),
+                schedules: found.schedules?.filter(isShown(server, namedKinds(typed))),
                 countdown: found.countdown,
                 clock: clock?.(),
                 canMessage: found.canMessage,
+                ...(namedKinds(typed).length && { canCommand: found.canCommand }),
                 ...automaticFields(found),
             };
         },
 
         // All are checked before any is saved. What is left out stays as it was.
-        'upkeep-save': async (server, { settings, schedules, autoUpdate, autoUpdateMinutes }) => {
+        'upkeep-save': async (server, { settings, schedules, typed, autoUpdate, autoUpdateMinutes }) => {
             const checked = checkedSettings(settings);
-            let list;
-            if (schedules !== undefined) {
-                if (Array.isArray(schedules) && schedules.some(isTyped)) {
-                    throw new Error('Messages and commands can only be made in Server Manager.');
-                }
-                // Citadel sends its whole list, so the ones it cannot see are put back.
-                const theirs = checkedSchedules(schedules);
-                const ours = (await describe(server.id)).schedules?.filter(isTyped) || [];
-                if (ours.length && theirs.length + ours.length > MOST_SCHEDULES) {
-                    throw new Error(`A server can have up to ${MOST_SCHEDULES} schedules, and the ${ours.length} messages and commands made in Server Manager count too.`);
-                }
-                list = [...theirs, ...ours];
-            }
+            const list = schedules === undefined ? undefined : await checkedList(server, schedules, typed);
             const saved = await save(server.id, checked, list,
                 autoUpdate === undefined ? undefined : checkedChoice(autoUpdate, autoUpdateMinutes));
-            return { settings: saved.settings, ...(saved.schedules && { schedules: forCitadel(saved.schedules) }), ...automaticFields(saved) };
+            return { settings: saved.settings, ...(saved.schedules && { schedules: saved.schedules.filter(isShown(server, namedKinds(typed))) }), ...automaticFields(saved) };
         },
 
         'countdown-start': async (server, { what, minutes, at, warnings }) => {

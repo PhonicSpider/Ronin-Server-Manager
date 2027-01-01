@@ -203,6 +203,69 @@ test('Citadel cannot add a message or a command', async () => {
 test('a full list says that the messages and commands on this PC count too', async () => {
     const context = withCommand();
     const many = Array.from({ length: 20 }, (_, i) => ({ ...restartOne, id: `r${i}` }));
-    await assert.rejects(context.ask('upkeep-save', { settings: good, schedules: many }), /messages and commands made in Server Manager count/);
+    await assert.rejects(context.ask('upkeep-save', { settings: good, schedules: many }), /messages and commands you cannot see here count/);
     assert.deepStrictEqual(context.made, []);
+});
+
+const message = { id: 'm1', what: 'message', repeat: 'daily', time: '06:00', warnings: [], text: 'Hello' };
+const command = { id: 'c1', what: 'command', repeat: 'hours', every: 2, warnings: [], text: 'weather clear' };
+
+function typedSetup({ saved = [restartOne, message, command], canMessage = true, canCommand = true } = {}) {
+    const made = [];
+    const context = setup({
+        describe: async () => ({
+            settings: { backupEveryHours: 6, keep: 10, restartAt: '', startAfterBoot: false },
+            backups: [], updateProblem: '', busy: null, failure: null, schedules: saved, canMessage, canCommand,
+        }),
+        save: async (id, settings, schedules) => { made.push(schedules); return { settings, schedules }; },
+        clean: (id, text) => text.replace(/hunter2/g, '********'),
+    });
+    return { ...context, made };
+}
+const ids = list => list.map(one => one.id);
+
+test('Citadel is told about the kinds it names, and no others', async () => {
+    const { ask } = typedSetup();
+    const plain = await ask('upkeep-get');
+    assert.deepStrictEqual(ids(plain.schedules), [restartOne.id]);
+    assert.strictEqual(plain.canCommand, undefined);
+    const messages = await ask('upkeep-get', { typed: 'messages' });
+    assert.deepStrictEqual(ids(messages.schedules), [restartOne.id, 'm1']);
+    assert.strictEqual(messages.canCommand, true);
+    assert.deepStrictEqual(ids((await ask('upkeep-get', { typed: 'all' })).schedules), [restartOne.id, 'm1', 'c1']);
+    assert.deepStrictEqual(ids((await ask('upkeep-get', { typed: 'everything' })).schedules), [restartOne.id]);
+});
+
+test('a save replaces only the kinds named and keeps the rest', async () => {
+    const { ask, made } = typedSetup();
+    const reply = await ask('upkeep-save', { settings: good, typed: 'messages', schedules: [restartOne, { ...message, text: 'Changed' }] });
+    assert.deepStrictEqual(made[0].map(one => [one.id, one.text]), [[restartOne.id, undefined], ['m1', 'Changed'], ['c1', 'weather clear']]);
+    assert.deepStrictEqual(ids(reply.schedules), [restartOne.id, 'm1']);
+    await assert.rejects(ask('upkeep-save', { settings: good, typed: 'messages', schedules: [command] }), /only be made/);
+    await ask('upkeep-save', { settings: good, typed: 'all', schedules: [] });
+    assert.deepStrictEqual(made[1], []);
+});
+
+test('a text holding a password is not sent, and is kept on save', async () => {
+    const secret = { ...command, id: 'c2', text: 'login hunter2' };
+    const { ask, made } = typedSetup({ saved: [command, secret] });
+    assert.deepStrictEqual(ids((await ask('upkeep-get', { typed: 'all' })).schedules), ['c1']);
+    const reply = await ask('upkeep-save', { settings: good, typed: 'all', schedules: [command] });
+    assert.deepStrictEqual(made[0].map(one => one.text), ['weather clear', 'login hunter2']);
+    assert.deepStrictEqual(ids(reply.schedules), ['c1']);
+});
+
+test('an id cannot repeat or take the place of a kept entry', async () => {
+    const { ask, made } = typedSetup();
+    await assert.rejects(ask('upkeep-save', { settings: good, typed: 'messages', schedules: [{ ...restartOne, id: 'c1' }] }), /same id/);
+    await assert.rejects(ask('upkeep-save', { settings: good, schedules: [restartOne, restartOne] }), /same id/);
+    assert.deepStrictEqual(made, []);
+});
+
+test('a game that cannot take a message or command gets no new one', async () => {
+    const { ask, made } = typedSetup({ saved: [message], canMessage: false, canCommand: false });
+    await assert.rejects(ask('upkeep-save', { settings: good, typed: 'all', schedules: [{ ...message, id: undefined }] }), /cannot show messages/);
+    await assert.rejects(ask('upkeep-save', { settings: good, typed: 'all', schedules: [command] }), /cannot run commands/);
+    await ask('upkeep-save', { settings: good, typed: 'all', schedules: [message] }); // already there
+    assert.strictEqual(made.length, 1);
 });

@@ -1,5 +1,20 @@
 # Change log
 
+## 1.12.50-beta
+
+- A Rust server can no longer be started or updated while Oxide is being added to it.
+- Removing Oxide now works when two Rust servers share one folder.
+- What is added and removed on a Rust server's Mods tab now shows in its history.
+
+## 1.12.49-beta
+
+- Citadel can show and change scheduled messages and commands, once its website update is out. A command needs permission to use the console there, and a text with a password in it stays on this PC.
+
+## 1.12.48-beta
+
+- Rust servers have a Mods tab for plugins: add Oxide, add plugin files from your PC, and remove them. Server Manager puts Oxide back after it updates the server.
+- A Rust backup now includes Oxide's plugins and settings.
+
 ## 1.12.47 (January 2027)
 
 The first full release since 1.11.0. Everything below was tried out in the 1.12 test versions.

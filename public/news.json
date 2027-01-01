@@ -1,6 +1,11 @@
 {
   "updates": [
     {
+      "id": "rust-plugins-11248",
+      "title": "Plugins for Rust",
+      "text": "Open a Rust server, then Mods. Add Oxide, then add plugin files you have downloaded. Needs 1.12.48 beta."
+    },
+    {
       "id": "history-tab-11235",
       "title": "History for each server",
       "text": "Open a server, then History. See players, load, crashes, updates and disk space over the last 30 days."
@@ -19,11 +24,6 @@
       "id": "players-112",
       "title": "Players and a new server page",
       "text": "Players now sit beside the console. Select one to see what the game reports and what you can do, such as kick or ban."
-    },
-    {
-      "id": "mods-tab-112",
-      "title": "A Mods tab",
-      "text": "For games that take mod IDs, open a server, then Mods, and paste an ID. Stop the server first."
     }
   ]
 }

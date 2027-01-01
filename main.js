@@ -41,6 +41,7 @@ const { createUsageHistory } = require('./usage-history');
 const { createUsage, createPortalUsage } = require('./usage-main');
 const { measureServer } = require('./usage-sizes');
 const { createModsService } = require('./mods-service');
+const { createRustPlugins } = require('./rust-plugins');
 const { keepSettings } = require('./keep-settings');
 const { installWithRetry } = require('./steamcmd-retry');
 const { createLoadingTracker, confirmStopQuestion } = require('./server-loading');
@@ -889,6 +890,7 @@ ipcMain.on('save-servers', (event, updatedList) => {
             upkeep: existing?.upkeep,
             schedules: existing?.schedules,
             autoUpdate: existing?.autoUpdate,
+            oxide: existing?.oxide,
             backupPaths: existing?.backupPaths,
             lastMemoryMB: existing?.lastMemoryMB,
             autoRestart: existing ? existing.autoRestart : newServer(newSrv).autoRestart,
@@ -3001,7 +3003,7 @@ function rememberCitadelSwitches(config) {
 // The Windows version Citadel's staff need when something goes wrong.
 function announceFacts() {
     // `features` tells Citadel what to offer without comparing versions.
-    const facts = { switches: citadelSwitches, features: ['schedules', 'auto-update', 'usage', 'usage-clear'] };
+    const facts = { switches: citadelSwitches, features: ['schedules', 'auto-update', 'usage', 'usage-clear', 'typed-schedules'] };
     try {
         const key = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
         facts.windows = { build: Number(registryText(key, 'CurrentBuildNumber')), release: registryText(key, 'DisplayVersion') };
@@ -3260,9 +3262,53 @@ const modsService = createModsService({
 ipcMain.handle('mods:list', (event, request) => modsService.list(request));
 ipcMain.handle('mods:change', (event, request) => modsService.change(request));
 
+// Rust's Mods tab: Oxide and the owner's plugin files.
+const rustFolderOf = async (server) => {
+    const start = server.workingDir || (server.path ? path.dirname(server.path) : '');
+    for (let folder = start; folder && folder !== path.dirname(folder); folder = path.dirname(folder)) {
+        if (fs.existsSync(path.join(folder, 'RustDedicated.exe'))) return folder;
+    }
+    throw new Error('RustDedicated.exe was not found. Set the server folder in Launch Settings first.');
+};
+const rustPlugins = createRustPlugins({
+    findServer: id => managedServers.find(server => String(server.id) === String(id)),
+    isRunning:  server => Boolean(activeProcesses[server.id]) || (server.status || 'Offline') !== 'Offline',
+    rootOf:     rustFolderOf,
+    sharing:    async (server) => {
+        const root = (await rustFolderOf(server)).toLowerCase();
+        const roots = await Promise.all(managedServers.map(one => (one.type === 'rust' ? rustFolderOf(one).catch(() => '') : '')));
+        return managedServers.filter((one, index) => roots[index].toLowerCase() === root);
+    },
+    hold:       (servers, work) => upkeepApp.hold(servers, work),
+    record:     (id, kind, message) => serverHistory.record(id, kind, message),
+    fetchJson, download: downloadFile, unzip,
+    pickFiles: async () => {
+        const picked = await dialog.showOpenDialog(mainWindow, {
+            title: 'Choose plugin files', properties: ['openFile', 'multiSelections'],
+            filters: [{ name: 'Rust plugins', extensions: ['cs'] }],
+        });
+        return picked.canceled ? [] : picked.filePaths;
+    },
+    trash:   file => shell.trashItem(file),
+    persist: () => persistServers(),
+    update:  (id, options) => upkeepApp.update(id, options),
+    tempDir: () => app.getPath('temp'),
+});
+const pluginAnswer = (work, what) => playerAnswer(async () => {
+    const state = await work();
+    if (what) tellWindow(`[RSM] ${what}`);
+    return state;
+});
+ipcMain.handle('plugins:get', (event, { id } = {}) => pluginAnswer(() => rustPlugins.state(id)));
+ipcMain.handle('plugins:add-oxide', (event, { id } = {}) => pluginAnswer(() => rustPlugins.addOxide(id), 'Oxide was added to the Rust server.'));
+ipcMain.handle('plugins:remove-oxide', (event, { id } = {}) => pluginAnswer(() => rustPlugins.removeOxide(id), 'Oxide was removed from the Rust server.'));
+ipcMain.handle('plugins:add', (event, { id } = {}) => pluginAnswer(() => rustPlugins.addFiles(id)));
+ipcMain.handle('plugins:remove', (event, { id, name } = {}) => pluginAnswer(() => rustPlugins.remove(id, name), 'A Rust plugin was removed.'));
+
 ipcMain.handle('players:action', (event, { serverId, playerId, actionId, inputs } = {}) => playerAnswer(() => playerRoster.act(serverId, playerId, actionId, inputs)));
 
 upkeepApp = createUpkeepApp({
+    afterUpdate: (root, servers) => rustPlugins.afterUpdate(root, servers),
     onGameUpdates: (updates) => {
         for (const [id, { latest }] of Object.entries(updates)) serverEvents.once(`game:${id}`, latest, id, 'update-available');
     },
@@ -3292,7 +3338,7 @@ upkeepApp = createUpkeepApp({
         installBusy = true;
         return () => { installBusy = false; };
     },
-    updateInstall:  async ({ root, appId, release, onLog }) => {
+    updateInstall:  async ({ root, appId, release, onLog, validate = false }) => {
         // Every server in this folder keeps its own settings through the update.
         const listed = await Promise.all(managedServers.map(serverSettingsFiles));
         const kept = await keepSettings({
@@ -3304,7 +3350,7 @@ upkeepApp = createUpkeepApp({
                     return;
                 }
                 const { exePath } = await steamcmdEnsure(path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD'));
-                await steamcmdInstallApp({ exePath, appId, installDir: root, onLog, validate: false });
+                await steamcmdInstallApp({ exePath, appId, installDir: root, onLog, validate });
             },
         });
         if (kept.length) onLog(`[RSM] Kept your settings: ${kept.join(', ')}.`);

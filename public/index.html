@@ -449,7 +449,20 @@
         </div>
 
         <div id="mods-panel">
-            <div class="card">
+            <div class="card" id="plugins-card" hidden>
+                <div class="side-head">
+                    <h3>Plugins</h3>
+                    <button id="plugins-add" class="btn btn-outline">Add plugin file</button>
+                </div>
+                <p class="upkeep-hint">Plugins are programs that run on this PC, so add only ones you trust.</p>
+                <p id="plugins-note" class="upkeep-note" aria-live="polite"></p>
+                <div id="plugins-none">
+                    <div class="upkeep-line"><button id="plugins-add-oxide" class="btn btn-primary">Add Oxide</button></div>
+                    <p class="upkeep-hint">Downloads the newest Oxide from its GitHub page (about 13 MB). Stop the server first. Server Manager puts it back after updating the server.</p>
+                </div>
+                <div id="plugins-list"></div>
+            </div>
+            <div class="card" id="mods-card">
                 <div class="side-head">
                     <h3>Mods</h3>
                     <button id="mods-show-add" class="btn btn-outline">Add mod</button>
@@ -1311,6 +1324,7 @@
 <script type="module" src="schedule-ui.js"></script>
 <script type="module" src="upkeep-ui.js"></script>
 <script type="module" src="players-ui.js"></script>
+<script type="module" src="plugins-ui.js"></script>
 <script type="module" src="mods-ui.js"></script>
 <script type="module" src="history-ui.js"></script>
 <script type="module" src="health-ui.js"></script>

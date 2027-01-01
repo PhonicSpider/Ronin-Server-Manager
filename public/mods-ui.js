@@ -28,7 +28,13 @@
 
     function show(answer) {
         sources = answer.sources || [];
-        byId('tab-mods').hidden = !sources.length;
+        byId('tab-mods').hidden = !sources.length && !answer.plugins;
+        byId('mods-card').hidden = Boolean(answer.plugins);
+        byId('plugins-card').hidden = !answer.plugins;
+        if (answer.plugins) {
+            window.pluginsUi.show(shownId);
+            return;
+        }
         const select = byId('mods-source');
         const chosen = select.value;
         select.replaceChildren(...sources.map(source => new Option(source.label, source.id)));
