@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const service = require('../quick-setup-service');
+const service = require('../src/servers/quick-setup-service');
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-qs-'));
 const DEFS = [{ id: 'game', default: 8211 }, { id: 'restapi', default: 8212 }];

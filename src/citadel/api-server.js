@@ -10,8 +10,8 @@ const http   = require('http');
 const https  = require('https');
 const crypto = require('crypto');
 const os     = require('os');
-const { parsePlayerListOutput } = require('./player-list-parser');
-const { commandProblem } = require('./command-limits');
+const { parsePlayerListOutput } = require('../servers/player-list-parser');
+const { commandProblem } = require('../servers/command-limits');
 
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB request body cap
 // Requests a LAN caller may make per minute. This computer is not limited.

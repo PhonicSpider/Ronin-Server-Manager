@@ -54,7 +54,7 @@ Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is f
 
 ## Plugins
 
-!!! info "Needs Server Manager 1.12.51 or newer (beta)"
+!!! info "Needs Server Manager 1.12.57 or newer"
 
 Open the server, then **Mods**.
 
@@ -66,7 +66,7 @@ Open the server, then **Mods**.
 - **Remove SourceMod** keeps your plugins and settings.
 - SourceMod's own plugins are not listed. A new plugin loads at the next map change.
 
-When a newer SourceMod is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.54 beta or newer). Stop the server first. Your plugins and settings stay.
+When a newer SourceMod is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.57 or newer). Stop the server first. Your plugins and settings stay.
 
 ## If something goes wrong
 

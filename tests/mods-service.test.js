@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { createModsService } = require('../mods-service');
+const { createModsService } = require('../src/mods/mods-service');
 
 function service({ running = false, type = 'unturned', failWrite = null } = {}) {
     const calls = { writes: [], saved: [] };

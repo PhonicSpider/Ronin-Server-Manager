@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { keepSettings } = require('../keep-settings');
+const { keepSettings } = require('../src/upkeep/keep-settings');
 
 function folder() {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-keep-'));

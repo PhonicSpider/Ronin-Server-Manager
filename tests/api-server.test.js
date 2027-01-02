@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const api = require('../api-server');
+const api = require('../src/citadel/api-server');
 
 test('a remote client cannot choose what runs', () => {
     const body = { name: 'New', path: 'C:/x.exe', args: '-a', logPath: 'C:/secret', status: 'Online', extra: 1 };

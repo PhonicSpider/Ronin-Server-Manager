@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createHealthChecks } = require('../health-checks');
+const { createHealthChecks } = require('../src/system/health-checks');
 
 const GB = 1024 ** 3;
 const drive = (name, freeGB, totalGB) => ({ name, label: 'Secret label', freeBytes: freeGB * GB, totalBytes: totalGB * GB });

@@ -90,7 +90,7 @@ test('the four new games stop the way their real servers allow', async () => {
 
 test('the close stop method says when a process cannot be asked to close', async () => {
     const { spawn } = require('child_process');
-    const { requestGracefulStop } = require('../server-protocols');
+    const { requestGracefulStop } = require('../src/servers/server-protocols');
     await assert.rejects(requestGracefulStop({}, { transport: 'close' }, { pid: null }), /process id/);
     // No window of any kind, so Windows refuses a polite close.
     const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore', windowsHide: true });

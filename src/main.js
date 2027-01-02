@@ -15,64 +15,64 @@ const util = require('util');
 const fs = require('fs');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
-const { parseProcessId, escapePowerShellLiteral, runPowerShellScript } = require('./powershell-safety');
-const { createNetworkSpeed } = require('./network-speed');
-const { establishedConnections, registryText } = require('./windows-native');
-const { createHealthChecks } = require('./health-checks');
-const { createSupportLog } = require('./support-log');
-const { createServerChecks } = require('./server-checks');
-const { createCommandGuard } = require('./command-guard');
-const { createServerEvents } = require('./server-events');
+const { parseProcessId, escapePowerShellLiteral, runPowerShellScript } = require('./system/powershell-safety');
+const { createNetworkSpeed } = require('./system/network-speed');
+const { establishedConnections, registryText } = require('./system/windows-native');
+const { createHealthChecks } = require('./system/health-checks');
+const { createSupportLog } = require('./system/support-log');
+const { createServerChecks } = require('./system/server-checks');
+const { createCommandGuard } = require('./servers/command-guard');
+const { createServerEvents } = require('./servers/server-events');
 const healthChecks = createHealthChecks();
 const networkSpeed = createNetworkSpeed();
 const os = require('os');
 const { autoUpdater } = require('electron-updater');
-const apiServer  = require('./api-server');
-const roninAgent = require('./ronin-agent');
-const firewallService = require('./firewall-service');
-const quickSetup = require('./quick-setup-service');
-const { installRelease } = require('./release-download');
-const { createRemoteSettings } = require('./remote-settings');
-const { createServerHistory } = require('./server-history');
-const { createPortalServers } = require('./portal-servers');
-const { createPortalUpkeep } = require('./portal-upkeep');
-const { createPortalFiles } = require('./portal-files');
-const { createPlayerRoster } = require('./player-roster');
-const { createUsageHistory } = require('./usage-history');
-const { createUsage, createPortalUsage } = require('./usage-main');
-const { measureServer } = require('./usage-sizes');
-const { createModsService } = require('./mods-service');
-const { createSourcePlugins, hasSourcePlugins } = require('./source-plugins');
-const { createRustPlugins } = require('./rust-plugins');
-const { cachedFetch } = require('./loader-check');
-const { createCatalog } = require('./minecraft-catalog');
-const { createInstaller } = require('./minecraft-install');
-const { createMods } = require('./minecraft-mods');
-const { createMinecraftService } = require('./minecraft-service');
-const safeDownload = require('./safe-download');
-const { keepSettings } = require('./keep-settings');
-const { installWithRetry } = require('./steamcmd-retry');
-const { createLoadingTracker, confirmStopQuestion } = require('./server-loading');
-const { createPlayerChannel } = require('./player-channel');
-const { createWhatsNew } = require('./whats-new');
-const { scheduleUpdateChecks, installAndReopen } = require('./update-schedule');
-const { unfilledBlank } = require('./command-limits');
-const { matchServers, parseNetstat, imageNames, commandLineNamesFolder } = require('./server-matcher');
-const { createConfigFileGuard } = require('./config-file-guard');
-const serverProtocols = require('./server-protocols');
-const { createSecretStore } = require('./secret-store');
-const { buildLaunch, isExpectedStopCommand, gameExitCode } = require('./launch-command');
-const { normalizeServer, newServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./server-store');
-const { tailLog, keepLines } = require('./log-tail');
-const { parseConnectionCode, mergeSettings } = require('./connection-code');
-const { createPortalOverview } = require('./portal-overview');
-const { ALLOW_CTRL_C_SCRIPT } = require('./console-signal');
-const { guardIpc } = require('./ipc-guard');
-const { createSecretSource, mask } = require('./secret-mask');
-const { createUpkeepApp, knownFolders } = require('./upkeep-main');
+const apiServer  = require('./citadel/api-server');
+const roninAgent = require('./citadel/ronin-agent');
+const firewallService = require('./system/firewall-service');
+const quickSetup = require('./servers/quick-setup-service');
+const { installRelease } = require('./system/release-download');
+const { createRemoteSettings } = require('./citadel/remote-settings');
+const { createServerHistory } = require('./servers/server-history');
+const { createPortalServers } = require('./citadel/portal-servers');
+const { createPortalUpkeep } = require('./citadel/portal-upkeep');
+const { createPortalFiles } = require('./citadel/portal-files');
+const { createPlayerRoster } = require('./servers/player-roster');
+const { createUsageHistory } = require('./servers/usage-history');
+const { createUsage, createPortalUsage } = require('./servers/usage-main');
+const { measureServer } = require('./servers/usage-sizes');
+const { createModsService } = require('./mods/mods-service');
+const { createSourcePlugins, hasSourcePlugins } = require('./mods/source-plugins');
+const { createRustPlugins } = require('./mods/rust-plugins');
+const { cachedFetch } = require('./mods/loader-check');
+const { createCatalog } = require('./mods/minecraft-catalog');
+const { createInstaller } = require('./mods/minecraft-install');
+const { createMods } = require('./mods/minecraft-mods');
+const { createMinecraftService } = require('./mods/minecraft-service');
+const safeDownload = require('./mods/safe-download');
+const { keepSettings } = require('./upkeep/keep-settings');
+const { installWithRetry } = require('./upkeep/steamcmd-retry');
+const { createLoadingTracker, confirmStopQuestion } = require('./servers/server-loading');
+const { createPlayerChannel } = require('./servers/player-channel');
+const { createWhatsNew } = require('./system/whats-new');
+const { scheduleUpdateChecks, installAndReopen } = require('./upkeep/update-schedule');
+const { unfilledBlank } = require('./servers/command-limits');
+const { matchServers, parseNetstat, imageNames, commandLineNamesFolder } = require('./servers/server-matcher');
+const { createConfigFileGuard } = require('./system/config-file-guard');
+const serverProtocols = require('./servers/server-protocols');
+const { createSecretStore } = require('./system/secret-store');
+const { buildLaunch, isExpectedStopCommand, gameExitCode } = require('./servers/launch-command');
+const { normalizeServer, newServer, readServers, writeServers, isIncomplete, clearIncomplete } = require('./servers/server-store');
+const { tailLog, keepLines } = require('./servers/log-tail');
+const { parseConnectionCode, mergeSettings } = require('./citadel/connection-code');
+const { createPortalOverview } = require('./citadel/portal-overview');
+const { ALLOW_CTRL_C_SCRIPT } = require('./servers/console-signal');
+const { guardIpc } = require('./system/ipc-guard');
+const { createSecretSource, mask } = require('./system/secret-mask');
+const { createUpkeepApp, knownFolders } = require('./upkeep/upkeep-main');
 
 // Before any handler is registered: only RSM's own page may call them.
-guardIpc(ipcMain, path.join(__dirname, 'public/index.html'));
+guardIpc(ipcMain, path.join(__dirname, '../public/index.html'));
 
 // Two copies would fight over servers.json, port 3002, the tray icon and the
 // Citadel tunnel, so a second launch just shows the first one's window.
@@ -87,7 +87,7 @@ else app.on('second-instance', () => {
 
 // Encrypts the REST API key and Citadel agent token on disk (Windows DPAPI).
 const secretStore = createSecretStore(safeStorage);
-const { listProcessesByImageName, listChildProcesses, listRunningServices, createProcessSampler, processStartTime } = require('./windows-processes');
+const { listProcessesByImageName, listChildProcesses, listRunningServices, createProcessSampler, processStartTime } = require('./system/windows-processes');
 
 // Never download/install without an explicit user action -- checking is safe
 // to do silently on startup, but replacing the running exe is not.
@@ -379,7 +379,7 @@ function createWindow() {
         width: 1300,
         height: 1000,
         title: "Ronin Server Manager",
-        icon: path.join(__dirname, 'icon.png'),
+        icon: path.join(__dirname, '../icon.png'),
         backgroundColor: '#0f111a',
         hasShadow: true,
         frame: false,
@@ -391,7 +391,7 @@ function createWindow() {
         }
     });
 
-    mainWindow.loadFile(path.join(__dirname, 'public/index.html'));
+    mainWindow.loadFile(path.join(__dirname, '../public/index.html'));
     console.log('[RSM] createWindow -- window created, loading index.html');
 
     mainWindow.on('close', (event) => {
@@ -415,7 +415,7 @@ function createWindow() {
 // --- SYSTEM TRAY CREATION & LOGIC ---
 function createTray() {
     console.log('[RSM] createTray -- initializing system tray icon');
-    const iconPath = path.join(__dirname, 'icon.png');
+    const iconPath = path.join(__dirname, '../icon.png');
     tray = new Tray(iconPath);
 
     const contextMenu = Menu.buildFromTemplate([
@@ -1884,7 +1884,7 @@ function settingsBackupFolder() {
 // Why one server will not load, for Citadel.
 const serverChecks = createServerChecks({
     getServer: id => managedServers.find(server => server.id === id),
-    portsFor:  async (server) => (await import('./public/configs/port-check.js')).serverPorts(server, portFiles()),
+    portsFor:  async (server) => (await import('../public/configs/port-check.js')).serverPorts(server, portFiles()),
     isRunning: id => Boolean(activeProcesses[id]),
     isLoading: id => loading.isLoading(id),
     startedAt: id => activeProcesses[id]?.startedAt || null,
@@ -1907,8 +1907,8 @@ const portFiles = () => ({
 
 ipcMain.handle('launch:port-warnings', async (event, draft) => {
     try {
-        const { portWarnings } = await import('./public/configs/port-check.js');
-        const { portFixes } = await import('./public/configs/port-write.js');
+        const { portWarnings } = await import('../public/configs/port-check.js');
+        const { portFixes } = await import('../public/configs/port-write.js');
         const io = portFiles();
         return { warnings: portWarnings(draft, managedServers, io), fixes: portFixes(draft, io) };
     } catch (error) {
@@ -1923,7 +1923,7 @@ ipcMain.handle('launch:write-port', async (event, { draft, id } = {}) => {
     try {
         const saved = managedServers.find(server => String(server.id) === String(draft?.id));
         if (saved && saved.status !== 'Offline') throw new Error('Stop the server first. A running server can write its old settings back.');
-        const { portFixes, portFix } = await import('./public/configs/port-write.js');
+        const { portFixes, portFix } = await import('../public/configs/port-write.js');
         const io = portFiles();
         const offer = portFixes(draft, io).find(entry => entry.id === id);
         if (!offer) throw new Error('There is nothing to change for that port.');
@@ -1950,7 +1950,7 @@ ipcMain.handle('config-backup-folder', (event, folder) => {
 
 // Every settings file of a saved server, as the editor and Citadel see them.
 async function serverSettingsFiles(server) {
-    const { settingsFiles } = await import('./public/configs/settings-files.js');
+    const { settingsFiles } = await import('../public/configs/settings-files.js');
     maskRegistry = await loadRegistry();
     return settingsFiles(server, {
         read: (filePath) => {
@@ -2005,7 +2005,7 @@ ipcMain.handle('server:remove', async (event, { serverId, deleteFiles } = {}) =>
 const portalServers = createPortalServers({
     isAllowed:    async () => (await loadCitadelConfig()).allowServerChanges === true,
     loadGames:    portalGames,
-    rules:        () => import('./public/configs/quick-setup.js'),
+    rules:        () => import('../public/configs/quick-setup.js'),
     contextFor:   game => quickSetupContext(game, path.join(defaultInstallRoot(), '.new-server'), { fresh: true }),
     newPassword:  quickSetup.newPassword,
     servers:      () => managedServers,
@@ -2445,7 +2445,7 @@ function steamcmdInstallApp ({ exePath, appId, installDir, onLog = () => {}, onP
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function loadRegistry () {
-    const mod = await import('./public/configs/index.js');
+    const mod = await import('../public/configs/index.js');
     return mod.ServerTypeRegistry;
 }
 
@@ -2656,7 +2656,7 @@ function quickSetupContext (game, installDir, extra) {
 ipcMain.handle('quick-setup:describe', async (event, { gameSlug, installDir, mode } = {}) => {
     try {
         const game = await quickSetupGame(gameSlug);
-        const { currentValues, describeFields } = await import('./public/configs/quick-setup.js');
+        const { currentValues, describeFields } = await import('../public/configs/quick-setup.js');
         const context = quickSetupContext(game, installDir || '', { fresh: mode === 'install' });
         const values = currentValues(game, context);
         values.name = quickSetup.uniqueName(values.name, managedServers);
@@ -2674,7 +2674,7 @@ async function createQuickServer({ gameSlug, installDir, serverName, answers, mo
     try {
         const game = await quickSetupGame(gameSlug);
         const registry = await loadRegistry();
-        const { validate, buildSetup } = await import('./public/configs/quick-setup.js');
+        const { validate, buildSetup } = await import('../public/configs/quick-setup.js');
 
         const errors = validate(game, answers);
         if (errors.length) return { success: false, error: errors.join(' ') };
@@ -2757,7 +2757,7 @@ ipcMain.handle('forge:register', async (event, { gameSlug, installDir, serverNam
             return { success: false, error: `Server executable not found${resolvedExe ? ` at ${resolvedExe}` : ''}. Use Browse to select it.` };
         }
 
-        const { syncRcon } = await import('./public/configs/rcon-args.js');
+        const { syncRcon } = await import('../public/configs/rcon-args.js');
         const rcon = syncRcon(game, {
             args:    launchArgs !== undefined ? launchArgs : (parsed.args || (game.defaults && game.defaults.customArgs) || ''),
             // Step 4's Port/Password fields (when the game's config shows them
@@ -3106,7 +3106,7 @@ let _whatsNew = null;
 const whatsNew = () => (_whatsNew ??= createWhatsNew({
     file: path.join(app.getPath('userData'), 'news-seen.json'),
     version: app.getVersion(),
-    bundled: () => require('./public/news.json'),
+    bundled: () => require('../public/news.json'),
     connected: async () => citadelComplete(await loadCitadelConfig()),
 }));
 ipcMain.handle('health:get', () => ({ success: true, report: healthChecks.report() }));

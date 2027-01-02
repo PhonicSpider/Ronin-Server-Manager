@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createCommandGuard } = require('../command-guard');
+const { createCommandGuard } = require('../src/servers/command-guard');
 
 const guard = (over = {}) => createCommandGuard({
     pidFor: () => 100,

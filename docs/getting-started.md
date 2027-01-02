@@ -70,6 +70,7 @@ Click the server in the left list.
 | **Server** tab | The live console with a box for commands, who is on, and quick action buttons |
 | **History** tab | [Players, load, crashes and disk space over 30 days](history.md) |
 | **Upkeep** tab | [Backups, game updates, restarts and schedules](upkeep.md) |
+| **Mods** tab | Plugins or mods, for games that take them |
 | **Settings** tab | Launch settings, **Auto-Restart** (starts the server again if it crashes), **Edit Config** for the game's settings files, ports with **Apply rules** for Windows Firewall, and delete |
 
 ![The Settings tab](assets/images/app/settings.png)

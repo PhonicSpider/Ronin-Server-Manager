@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { keepLines } = require('../log-tail');
+const { keepLines } = require('../src/servers/log-tail');
 
 const STATS = '2026-12-26 01:29:49.129 - Thread:   1 ->  STATISTICS,272235.6,0,0,1';
 const CHAT = '2026-12-26 01:29:50.000 - Thread:   1 ->  Player joined';

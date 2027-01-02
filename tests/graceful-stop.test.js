@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const net = require('node:net');
-const { requestGracefulStop } = require('../server-protocols');
+const { requestGracefulStop } = require('../src/servers/server-protocols');
 
 const AUTHENTICATION_REQUEST = 3;
 const AUTHENTICATION_RESPONSE = 2;

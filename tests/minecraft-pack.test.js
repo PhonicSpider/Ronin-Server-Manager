@@ -5,8 +5,8 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { safeRelative, planPack, planServerZip } = require('../minecraft-pack');
-const { openZip } = require('../zip-read');
+const { safeRelative, planPack, planServerZip } = require('../src/mods/minecraft-pack');
+const { openZip } = require('../src/mods/zip-read');
 const { makeZip } = require('./helpers-zip');
 
 function zipOf(entries) {

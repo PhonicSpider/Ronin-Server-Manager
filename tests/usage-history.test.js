@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createUsageHistory } = require('../usage-history');
+const { createUsageHistory } = require('../src/servers/usage-history');
 
 const DAY = 86400000;
 function setup() {

@@ -4,8 +4,8 @@
 // Reading is always allowed. Changing anything needs the switch on this PC, except
 // what the Restart button could already do: a restart countdown, and cancelling.
 
-const { checkedSchedules, isTyped, MOST_SCHEDULES } = require('./schedules');
-const { checkedChoice } = require('./auto-update');
+const { checkedSchedules, isTyped, MOST_SCHEDULES } = require('../upkeep/schedules');
+const { checkedChoice } = require('../system/auto-update');
 
 const OFF_MESSAGE = 'Restoring, updating and changing schedules from Citadel is turned off on this computer.';
 const LISTED_BACKUPS = 50;

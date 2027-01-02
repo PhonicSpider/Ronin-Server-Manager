@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createRemoteSettings } = require('../remote-settings');
+const { createRemoteSettings } = require('../src/citadel/remote-settings');
 
 const OFF = 'Settings editing from Citadel is turned off on this computer.';
 const INI = 'ServerName=Cold Camp\r\nJoinPassword=hunter22\r\nAdminPassword=s3cret-admin\r\nMaxPlayers=8\r\n';

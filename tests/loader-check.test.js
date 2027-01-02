@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { cachedFetch, isNewer } = require('../loader-check');
+const { cachedFetch, isNewer } = require('../src/mods/loader-check');
 
 test('a version is newer by its numbers, not its spelling', () => {
     assert.ok(isNewer('1.0.381', '1.0.99'));

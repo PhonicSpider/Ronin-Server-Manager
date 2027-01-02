@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { sendCtrlC, ALLOW_CTRL_C_SCRIPT } = require('../console-signal');
+const { sendCtrlC, ALLOW_CTRL_C_SCRIPT } = require('../src/servers/console-signal');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const waitFor = async (check) => { for (let i = 0; i < 100 && !check(); i++) await wait(100); return check(); };

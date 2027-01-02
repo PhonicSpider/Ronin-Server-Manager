@@ -64,7 +64,7 @@ Click **Shutdown**. RSM saves the world, then shuts the server down. Use **Force
 
 ## Plugins
 
-!!! info "Needs Server Manager 1.12.48 or newer (beta)"
+!!! info "Needs Server Manager 1.12.57 or newer"
 
 Open the server, then **Mods**.
 
@@ -77,7 +77,7 @@ Open the server, then **Mods**.
 - Server Manager puts Oxide back after it updates the server. If Steam looks after your copy of the server, its updates take Oxide out: select **Add Oxide** again.
 - **Remove Oxide** updates the server to put the game's own files back. Your plugin files stay.
 
-When a newer Oxide is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.54 beta or newer). Stop the server first. Your plugins and settings stay.
+When a newer Oxide is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.57 or newer). Stop the server first. Your plugins and settings stay.
 
 ## If something goes wrong
 

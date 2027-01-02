@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { installWithRetry } = require('../steamcmd-retry');
+const { installWithRetry } = require('../src/upkeep/steamcmd-retry');
 
 const runs = (...results) => {
     const attempt = () => Promise.resolve(results[attempt.count++]);

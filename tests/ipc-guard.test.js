@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { EventEmitter } = require('node:events');
-const { guardIpc } = require('../ipc-guard');
+const { guardIpc } = require('../src/system/ipc-guard');
 
 const page = path.join(__dirname, '..', 'public', 'index.html');
 const url = pathToFileURL(page).href;

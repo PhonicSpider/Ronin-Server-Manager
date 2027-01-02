@@ -5,9 +5,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createUsage, createPortalUsage } = require('../usage-main');
-const { folderBytes } = require('../usage-sizes');
-const { createLoadingTracker } = require('../server-loading');
+const { createUsage, createPortalUsage } = require('../src/servers/usage-main');
+const { folderBytes } = require('../src/servers/usage-sizes');
+const { createLoadingTracker } = require('../src/servers/server-loading');
 
 function setup({ consoleGame = false } = {}) {
     const written = [];

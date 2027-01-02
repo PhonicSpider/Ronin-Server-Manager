@@ -52,7 +52,7 @@ test('Space Engineers: follows the logs in its data folder', async () => {
 });
 
 test('Space Engineers: a refused Remote API connection says what to do', async () => {
-    const { getServerStatus } = require('../vrage-remote-client');
+    const { getServerStatus } = require('../src/servers/vrage-remote-client');
 
     // Port 9 (discard) has no listener on a normal Windows machine.
     await assert.rejects(getServerStatus({ port: 9, securityKey: 'a2V5' }), /administrator/);
@@ -78,7 +78,7 @@ test('Sons of the Forest: writes a log RSM can follow and stops with Ctrl+C', as
 });
 
 test('Source engine "status" output gives a player count', () => {
-    const { parsePlayerListOutput } = require('../player-list-parser');
+    const { parsePlayerListOutput } = require('../src/servers/player-list-parser');
     const status = 'hostname: RSM Test\nmap     : gm_construct at: 0 x, 0 y, 0 z\nplayers : 2 humans, 1 bots (16 max)\n# userid name';
 
     assert.deepStrictEqual(parsePlayerListOutput(status), { online: 2, max: 16, players: [] });
@@ -120,7 +120,7 @@ test('Conan Exiles: only commands the server lists, and a clean shutdown', async
 test('Soulmask: saves and exits over RCON, follows its log, reads an empty player table', async () => {
     const game = await load('soulmask.js');
     const parsed = game.parseForRsm({}, { installDir: 'C:\\sm' });
-    const { parsePlayerListOutput } = require('../player-list-parser');
+    const { parsePlayerListOutput } = require('../src/servers/player-list-parser');
 
     assert.strictEqual(parsed.logPath, 'C:\\sm\\WS\\Saved\\Logs\\WS.log');
     assert.deepStrictEqual(game.backend.gracefulStop.commands, ['SaveAndExit 5']);
@@ -162,7 +162,7 @@ test('Counter-Strike 2: RCON reachable on loopback, password and log read from g
 
 test('Counter-Strike 2: an idle server reporting "0 max" shows no maximum, and map chunk lines stay out of the console', async () => {
     const game = await load('counter-strike-2.js');
-    const { parsePlayerListOutput } = require('../player-list-parser');
+    const { parsePlayerListOutput } = require('../src/servers/player-list-parser');
     const status = 'hostname : RSM Test\nplayers  : 0 humans, 2 bots (0 max) (hibernating) (unreserved)';
 
     assert.deepStrictEqual(parsePlayerListOutput(status), { online: 0, max: null, players: [] });

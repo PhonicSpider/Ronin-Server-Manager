@@ -62,7 +62,7 @@ Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is f
 
 ## Plugins
 
-!!! info "Needs Server Manager 1.12.51 or newer (beta)"
+!!! info "Needs Server Manager 1.12.57 or newer"
 
 Open the server, then **Mods**.
 
@@ -77,7 +77,7 @@ Open the server, then **Mods**.
 - Valve can ban hosts whose plugins give players skins, ranks or items they do not own. See [Steam Support](https://help.steampowered.com/en/faqs/view/07AF-502E-A104-BD4B).
 - A plugin that needs extra shared libraries has to be copied in by hand.
 
-When a newer CounterStrikeSharp is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.54 beta or newer). Stop the server first. Your plugins and settings stay.
+When a newer CounterStrikeSharp is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.57 or newer). Stop the server first. Your plugins and settings stay.
 
 ## If something goes wrong
 

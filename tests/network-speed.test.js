@@ -4,7 +4,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createNetworkSpeed } = require('../network-speed');
+const { createNetworkSpeed } = require('../src/system/network-speed');
 
 function setup() {
     let time = 1000;

@@ -5,8 +5,8 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createInstaller, MARKER } = require('../minecraft-install');
-const { javaFor } = require('../quick-setup-service');
+const { createInstaller, MARKER } = require('../src/mods/minecraft-install');
+const { javaFor } = require('../src/servers/quick-setup-service');
 const { makeZip } = require('./helpers-zip');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-mc-'));

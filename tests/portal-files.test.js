@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { createPortalFiles } = require('../portal-files');
+const { createPortalFiles } = require('../src/citadel/portal-files');
 
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 

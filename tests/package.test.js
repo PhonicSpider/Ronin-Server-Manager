@@ -7,10 +7,16 @@ const { build } = require('../package.json');
 
 const root = path.join(__dirname, '..');
 
+// The installer takes src/ whole, so a module must not be loaded from outside it.
 test('every module the app loads is put in the installer', () => {
-    for (const file of build.files.filter((entry) => entry.endsWith('.js'))) {
-        for (const [, name] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(/require\('\.\/([\w-]+)(?:\.js)?'\)/g)) {
-            assert.ok(build.files.includes(`${name}.js`), `${file} needs ${name}.js`);
+    assert.ok(build.files.includes('src/**/*'));
+    const source = path.join(root, 'src');
+    for (const name of fs.readdirSync(source, { recursive: true }).filter(entry => entry.endsWith('.js'))) {
+        const file = path.join(source, name);
+        for (const [, wanted] of fs.readFileSync(file, 'utf8').matchAll(/require\('(\.{1,2}\/[^']+)'\)/g)) {
+            const loaded = require.resolve(path.resolve(path.dirname(file), wanted));
+            const shipped = [source, path.join(root, 'public')].some(folder => loaded.startsWith(folder + path.sep));
+            assert.ok(shipped || loaded === path.join(root, 'package.json'), `${name} needs ${wanted}`);
         }
     }
 });

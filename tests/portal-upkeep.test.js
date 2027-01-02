@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createPortalUpkeep } = require('../portal-upkeep');
+const { createPortalUpkeep } = require('../src/citadel/portal-upkeep');
 
 function setup(extra = {}) {
     const calls = [];

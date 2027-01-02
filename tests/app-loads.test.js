@@ -28,7 +28,7 @@ electron.app.whenReady = () => new Promise(() => {});
 const load = Module._load;
 Module._load = function (name, ...rest) { return name === 'electron' ? electron : load.call(this, name, ...rest); };
 process.on('uncaughtException', error => { console.error(error.stack); process.exit(1); });
-require(require('path').resolve('main.js'));
+require(require('path').resolve('src/main.js'));
 process.exit(0);
 `;
 

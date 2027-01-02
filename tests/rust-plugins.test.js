@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createRustPlugins, DLL } = require('../rust-plugins');
+const { createRustPlugins, DLL } = require('../src/mods/rust-plugins');
 
 const ZIP = Buffer.from('pretend zip');
 const DIGEST = `sha256:${crypto.createHash('sha256').update(ZIP).digest('hex')}`;

@@ -203,7 +203,7 @@ test('project zomboid: a new server keeps everything inside its own folder', asy
         PublicName: 'Knox Night', Password: 'pw1', MaxPlayers: '12', DefaultPort: '16361', UDPPort: '16362',
         RCONPort: '27115', RCONPassword: 'Gen1234567890abc', Open: 'true',
     })) assert.strictEqual(readLine(ini, key), value, key);
-    const { splitArguments } = require('../launch-command.js');
+    const { splitArguments } = require('../src/servers/launch-command.js');
     const args = splitArguments(built.args);
     assert.ok(args.includes(`-cachedir=${DIR}\\Zomboid`), built.args);
     assert.ok(args.includes('-Xmx8g'));

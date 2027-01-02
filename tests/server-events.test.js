@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createServerEvents } = require('../server-events');
+const { createServerEvents } = require('../src/servers/server-events');
 
 const DAY = 24 * 60 * 60 * 1000;
 

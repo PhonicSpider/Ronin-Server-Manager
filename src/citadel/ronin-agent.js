@@ -5,8 +5,8 @@
 // then start() / stop() to connect / disconnect.
 
 const crypto = require('crypto');
-const { mask, unfinishedLength } = require('./secret-mask');
-const { commandProblem } = require('./command-limits');
+const { mask, unfinishedLength } = require('../system/secret-mask');
+const { commandProblem } = require('../servers/command-limits');
 const fs     = require('fs');
 
 // ── Injected dependencies ──────────────────────────────────────────────────

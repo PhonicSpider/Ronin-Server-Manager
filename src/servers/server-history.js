@@ -4,7 +4,7 @@
 // restarts, updates), kept across restarts so Citadel can show it.
 
 const fs = require('fs');
-const { mask } = require('./secret-mask');
+const { mask } = require('../system/secret-mask');
 
 const KEPT_PER_SERVER = 200;
 const HANDED_OVER = 100;

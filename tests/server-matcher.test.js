@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { matchServers, parseNetstat, commandLineNamesFolder } = require('../server-matcher');
+const { matchServers, parseNetstat, commandLineNamesFolder } = require('../src/servers/server-matcher');
 
 const valheim = (number, extra = {}) => ({
     id: `v${number}`, path: `C:\\Servers\\V${number}\\valheim_server.exe`, workingDir: `C:\\Servers\\V${number}`,

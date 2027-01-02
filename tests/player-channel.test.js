@@ -3,8 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const net = require('node:net');
-const { createPlayerChannel } = require('../player-channel');
-const { sendLongRconCommand } = require('../server-protocols');
+const { createPlayerChannel } = require('../src/servers/player-channel');
+const { sendLongRconCommand } = require('../src/servers/server-protocols');
 
 function setup({ stdin = true } = {}) {
     const calls = [];

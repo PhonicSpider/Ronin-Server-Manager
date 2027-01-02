@@ -5,15 +5,17 @@
 This page takes you from nothing to a running Minecraft server. You do not need to have used Ronin Server Manager (RSM) before. If you have not installed it yet, do [Getting Started](../getting-started.md) first.
 
 !!! warning "Partly tested"
-    Partly tested: the first start was checked. Commands, player count and shutdown have not been tested on a real server yet.
+    Partly tested: setting up, starting, commands and shutdown were checked on a real server. The player count and joining with a player have not been.
 
 ## Set up a new server
 
-Needs Server Manager 1.12.53 beta or newer.
+Needs Server Manager 1.12.57 or newer.
 
 1. Install Java (see below), free from [adoptium.net](https://adoptium.net/).
 2. Click **+ Add New Server**, **Install New Server**, then **Minecraft**.
 3. Choose what the server runs:
+
+    ![Choosing what a Minecraft server runs](../assets/images/app/minecraft-setup.png){ width="420" }
 
     | Choice | What you get |
     | :--- | :--- |
@@ -30,6 +32,8 @@ NeoForge is set up by running its own installer with your Java, which takes a fe
 ## Mods
 
 Open a Fabric or NeoForge server, then **Mods**. Stop the server before changing anything.
+
+![The Mods tab of a Minecraft server](../assets/images/app/mods-minecraft.png)
 
 - **+ Add mods** searches Modrinth for mods that work with your server's loader and version. If a mod needs others, Server Manager names them and asks before adding them all.
 - **Check for updates** shows which mods have a newer version, with an **Update** button.

@@ -19,7 +19,7 @@ const { Rcon } = require('rcon-client');
 const { sendCtrlC } = require('./console-signal');
 const { execFile } = require('child_process');
 
-const { parsePortNumber } = require('./powershell-safety');
+const { parsePortNumber } = require('../system/powershell-safety');
 const { parsePlayerListOutput } = require('./player-list-parser');
 const vrageRemote = require('./vrage-remote-client');
 const { sendTelnetCommand } = require('./telnet-client');

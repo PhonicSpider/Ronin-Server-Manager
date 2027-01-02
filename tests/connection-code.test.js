@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseConnectionCode, mergeSettings } = require('../connection-code');
+const { parseConnectionCode, mergeSettings } = require('../src/citadel/connection-code');
 
 const FIELDS = { url: 'https://ronincitadel.com', org: 'ronin-empire', machine: 'main-dedi', token: 'a'.repeat(64) };
 const code = (changes = {}, prefix = 'rsm1.') => prefix + Buffer.from(JSON.stringify({ ...FIELDS, ...changes })).toString('base64url');

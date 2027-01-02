@@ -1,48 +1,60 @@
 # Change log
 
-## 1.12.57-beta
+## 1.12.57 (January 2027)
+
+- **Plugins** for Rust, Team Fortress 2, Left 4 Dead 2 and Counter-Strike 2, with loader updates.
+- **Minecraft** servers set up from scratch: plain, modded or a modpack, with mods from Modrinth.
+- **Files from Citadel**, off until you turn it on, with a second switch for programs and scripts.
+- **Scheduled messages and commands** can be managed from Citadel, and History says when one was not sent.
+- **New app icon.**
+
+The changes of each test version follow.
+
+### 1.12.57
 
 - A scheduled message or command that cannot be sent is now listed in History with the reason, and in the server's activity on Citadel.
+- New Server Manager app icon.
+- Tidied the project: the app's code now sits in folders under src/. Nothing changes in how it works.
 
-## 1.12.56-beta
+### 1.12.56-beta
 
 - Citadel file access: a file's short Windows name can no longer be used to get past the protections.
 
-## 1.12.55-beta
+### 1.12.55-beta
 
 - Citadel's file manager: browse, download, upload, rename and delete in a server's folder, once turned on in App Settings. A second switch is needed for programs and scripts. Both are off by default.
 
-## 1.12.54-beta
+### 1.12.54-beta
 
 - The Mods tab says when Oxide, SourceMod or CounterStrikeSharp has a newer version, and updates it. Your plugins and settings stay.
 
-## 1.12.53-beta
+### 1.12.53-beta
 - Add Server, Minecraft (Java) can now set up a server from scratch: plain, Fabric or NeoForge for your own mods, or a modpack from Modrinth or a `.mrpack` or server file on this PC.
 - The Mods tab of a Fabric or NeoForge server shows the installed mods as picture tiles, with adding (and what a mod needs), removing and updating.
 - Quick setup for Minecraft now asks how much memory to give the server.
 
-## 1.12.52-beta
+### 1.12.52-beta
 
 - A badly made Counter-Strike 2 plugin zip can no longer remove other plugins or CounterStrikeSharp.
 - Shared libraries in a plugin zip are no longer installed as plugins.
 - If a Counter-Strike 2 update changes gameinfo.gi too much to switch plugins back on, the server still starts and its history says why.
 
-## 1.12.51-beta
+### 1.12.51-beta
 
 - Team Fortress 2, Left 4 Dead 2 and Counter-Strike 2 servers have a Mods tab: add SourceMod or CounterStrikeSharp, then plugin files you have downloaded.
 - Backups of these servers now include their plugins and plugin settings.
 
-## 1.12.50-beta
+### 1.12.50-beta
 
 - A Rust server can no longer be started or updated while Oxide is being added to it.
 - Removing Oxide now works when two Rust servers share one folder.
 - What is added and removed on a Rust server's Mods tab now shows in its history.
 
-## 1.12.49-beta
+### 1.12.49-beta
 
 - Citadel can show and change scheduled messages and commands, once its website update is out. A command needs permission to use the console there, and a text with a password in it stays on this PC.
 
-## 1.12.48-beta
+### 1.12.48-beta
 
 - Rust servers have a Mods tab for plugins: add Oxide, add plugin files from your PC, and remove them. Server Manager puts Oxide back after it updates the server.
 - A Rust backup now includes Oxide's plugins and settings.

@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createMinecraftService } = require('../minecraft-service');
+const { createMinecraftService } = require('../src/mods/minecraft-service');
 
 function setup({ running = false, clash = null } = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-mcs-'));

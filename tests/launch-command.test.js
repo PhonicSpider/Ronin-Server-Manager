@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { splitArguments, buildLaunch, isExpectedStopCommand } = require('../launch-command');
+const { splitArguments, buildLaunch, isExpectedStopCommand } = require('../src/servers/launch-command');
 
 test('splitArguments keeps quoted values with spaces together', () => {
     assert.deepStrictEqual(
@@ -60,7 +60,7 @@ test('recognises console commands that stop a server', () => {
 
 // A bridge launch's child is the PowerShell helper, which exits 0 even when the game crashed.
 test('only a direct launch can report the game\'s exit code', () => {
-    const { gameExitCode } = require('../launch-command');
+    const { gameExitCode } = require('../src/servers/launch-command');
     assert.strictEqual(gameExitCode({ directLaunch: true, gameVanished: false, childExitCode: 0 }), 0);
     assert.strictEqual(gameExitCode({ directLaunch: false, gameVanished: false, childExitCode: 0 }), null);
     assert.strictEqual(gameExitCode({ directLaunch: true, gameVanished: true, childExitCode: 0 }), null);

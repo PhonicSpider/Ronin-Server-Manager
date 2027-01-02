@@ -21,7 +21,7 @@ If you have never used Ronin Server Manager (RSM), read [Getting Started](../get
 | [Garry's Mod](garrys-mod.md) | Yes | Tested |
 | [Icarus](icarus.md) | Yes | Tested |
 | [Left 4 Dead 2](left-4-dead-2.md) | Yes | Tested |
-| [Minecraft (Java Edition)](minecraft.md) | No, you download it | Partly tested |
+| [Minecraft (Java Edition)](minecraft.md) | Yes | Partly tested |
 | [Palworld](palworld.md) | Yes | Tested |
 | [Project Zomboid](project-zomboid.md) | Yes | Tested |
 | [Rust](rust.md) | Yes | Tested |

@@ -5,8 +5,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createServerChecks, parseRule } = require('../server-checks');
-const { listeningPorts } = require('../windows-native');
+const { createServerChecks, parseRule } = require('../src/system/server-checks');
+const { listeningPorts } = require('../src/system/windows-native');
 
 const NOW = Date.parse('2026-12-30T12:00:00Z');
 const EXE = 'D:\\Games\\mc\\server.jar';
@@ -112,7 +112,7 @@ test('on this PC, a port this test opens shows as listening', { skip: process.pl
 });
 
 test('on this PC, the firewall rules can be read', { skip: process.platform !== 'win32' }, () => {
-    const { registryValues } = require('../windows-native');
+    const { registryValues } = require('../src/system/windows-native');
     const rules = registryValues('SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules');
     assert.ok(rules.length > 10, `${rules.length} rules`);
     assert.ok(rules.some(value => parseRule(value)));

@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { hideInFile, restoreHidden } = require('./secret-mask');
+const { hideInFile, restoreHidden } = require('../system/secret-mask');
 
 const OFF_MESSAGE = 'Settings editing from Citadel is turned off on this computer.';
 const MAXIMUM_BYTES = 256 * 1024;

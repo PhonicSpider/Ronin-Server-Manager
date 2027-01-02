@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { openZip } = require('../zip-read');
+const { openZip } = require('../src/mods/zip-read');
 const { makeZip } = require('./helpers-zip');
 
 function zipFile(bytes) {

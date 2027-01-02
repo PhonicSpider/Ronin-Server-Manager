@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createPortalServers } = require('../portal-servers');
+const { createPortalServers } = require('../src/citadel/portal-servers');
 
 const settle = () => new Promise(done => setImmediate(done));
 

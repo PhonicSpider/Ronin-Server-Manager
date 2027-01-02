@@ -3,7 +3,7 @@
 // Which installed game servers have a newer version waiting.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createGameUpdates, parseAppInfo, installedBuild } = require('../game-updates');
+const { createGameUpdates, parseAppInfo, installedBuild } = require('../src/upkeep/game-updates');
 
 // The shape SteamCMD prints for +app_info_print.
 const appInfo = builds => Object.entries(builds).map(([id, build]) =>

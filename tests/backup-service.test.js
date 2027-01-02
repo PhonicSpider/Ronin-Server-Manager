@@ -6,8 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const zipStore = require('../zip-store');
-const { createBackupService } = require('../backup-service');
+const zipStore = require('../src/upkeep/zip-store');
+const { createBackupService } = require('../src/upkeep/backup-service');
 
 function setup(t, extra = {}) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-backup-'));

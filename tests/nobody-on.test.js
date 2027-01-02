@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createPlayerRoster } = require('../player-roster');
-const { readOnline } = require('../server-protocols');
+const { createPlayerRoster } = require('../src/servers/player-roster');
+const { readOnline } = require('../src/servers/server-protocols');
 
 // For each game, the reply that states nobody is on, one with someone on, and
 // none that could be a failure may pass for empty.

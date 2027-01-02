@@ -25,33 +25,30 @@ npm run dist
 ## <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🗂️ Project Structure</p>
 
 ```
-RoninServerControllerApp/
-├── main.js                   ← Node.js main process (IPC, process management, OS calls)
-├── preload.js                ← Context bridge (security whitelist between main ↔ renderer)
-├── api-server.js             ← Built-in HTTPS REST API server
-├── public/
-│   ├── index.html            ← App shell HTML
-│   ├── renderer.js           ← UI logic (DOM, events, state)
-│   ├── style.css             ← All visual styles (CSS custom properties for theming)
-│   └── configs/
-│       ├── index.js          ← ServerTypeRegistry (master game list)
-│       ├── ServerTemplate.js ← Annotated template for new game types
-│       ├── minecraft.js
-│       ├── space-engineers.js
-│       ├── terraria.js
-│       └── ark-survival.js
-├── public/logos/             ← Game icon files (PNG or SVG)
-└── docs/                     ← MkDocs documentation site
+Ronin-Server-Manager/
+├── src/                      ← The app's code (main process)
+│   ├── main.js               ← IPC, process management, starts everything
+│   ├── preload.js            ← Security whitelist between main and the window
+│   ├── servers/              ← Running servers, console, players, history
+│   ├── upkeep/               ← Backups, schedules, countdowns, game updates
+│   ├── mods/                 ← Mods, plugins, Minecraft, downloads
+│   ├── citadel/              ← Web portal agent, its messages, the local REST API
+│   └── system/               ← Firewall, Windows, passwords, safety checks, app updates
+├── public/                   ← The window: index.html, renderer.js, style.css
+│   ├── configs/              ← One file per game
+│   └── logos/                ← Game pictures
+├── tests/                    ← npm test
+└── docs/                     ← This documentation site
 ```
 
 ### Key boundaries {: .rsm-header }
 
 | File | Responsibility |
 |---|---|
-| `main.js` | All Node.js / OS work--process spawning, file I/O, PowerShell calls, IPC handlers |
-| `preload.js` | Security gate--only whitelisted channel names can cross the process boundary |
-| `renderer.js` | Everything the user sees and clicks--DOM manipulation, IPC calls, state management |
-| `api-server.js` | Self-contained HTTPS server; receives deps via `init()`, never imports from `main.js` directly |
+| `src/main.js` | All Node.js / OS work--process spawning, file I/O, PowerShell calls, IPC handlers |
+| `src/preload.js` | Security gate--only whitelisted channel names can cross the process boundary |
+| `public/renderer.js` | Everything the user sees and clicks--DOM manipulation, IPC calls, state management |
+| `src/citadel/api-server.js` | Self-contained HTTPS server; receives deps via `init()`, never imports from `main.js` directly |
 | `configs/*.js` | Pure data--no side-effects, no imports from the rest of the app |
 
 !!! warning "Never import Node built-ins in renderer.js"

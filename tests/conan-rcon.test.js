@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const net = require('node:net');
-const { sendSourceRconCommand, queryPlayerCount, sendNetworkCommand } = require('../server-protocols');
+const { sendSourceRconCommand, queryPlayerCount, sendNetworkCommand } = require('../src/servers/server-protocols');
 
 const packet = (id, type, body) => {
     const data = Buffer.from(body);

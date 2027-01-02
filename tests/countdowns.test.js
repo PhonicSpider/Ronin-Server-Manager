@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createCountdowns } = require('../countdowns');
+const { createCountdowns } = require('../src/upkeep/countdowns');
 
 const at = (clock, day = 30) => new Date(2026, 11, day, ...clock.split(':').map(Number));
 

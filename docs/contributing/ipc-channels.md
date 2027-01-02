@@ -1,6 +1,6 @@
 # <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">📡 IPC Channel Reference</p>
 
-RSM uses Electron's IPC to communicate between the **main process** (`main.js`) and the **renderer** (`renderer.js`). All channels must be whitelisted in `preload.js` before they can be used.
+RSM uses Electron's IPC to communicate between the **main process** (`src/main.js`) and the **renderer** (`public/renderer.js`). All channels must be whitelisted in `src/preload.js` before they can be used.
 
 ---
 

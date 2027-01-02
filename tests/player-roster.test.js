@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createPlayerRoster } = require('../player-roster');
+const { createPlayerRoster } = require('../src/servers/player-roster');
 
 function setup({ players = [{ id: 'Ada', name: 'Ada', info: [['Level', '7']] }], spec = {}, running = true } = {}) {
     const sent = [];

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createSecretStore, ENCRYPTED_PREFIX } = require('../secret-store');
+const { createSecretStore, ENCRYPTED_PREFIX } = require('../src/system/secret-store');
 
 // Stand-in for Electron's safeStorage: "encrypts" by reversing the text so the
 // tests can tell ciphertext from plaintext without needing Windows DPAPI.

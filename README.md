@@ -40,6 +40,10 @@
 * **✏️ In-App Config Editor:** Open and edit a server's config files (`.properties`, `.ini`, `.cfg`) directly in RSM--no digging into the file manager needed.
 * **💾 Backups and Schedules:** Per-server world backups and restore, game updates, a daily restart, start after reboot, and one file that backs up the whole app.
 * **📈 History:** Players, load, crashes, start-up time and disk space for each server over the last 30 days, kept on your PC.
+* **🧩 Mods and Plugins:** Plugins for Rust, Team Fortress 2, Left 4 Dead 2 and Counter-Strike 2, mods by ID for games that take them, and Minecraft mods and modpacks from Modrinth.
+* **⛏️ Minecraft Setup:** Creates a plain, Fabric, NeoForge or modpack server for you.
+* **⏱️ Countdowns and Messages:** Restart or update with warnings in game, and schedule messages and commands.
+* **📁 Files from the Web:** If you turn it on, work with a server's files from Ronin Citadel. Off by default.
 * **🌐 Control from the Web:** Paste one connection code to see and control your servers from Ronin Citadel (still being tested).
 * **🔌 REST API:** Full HTTP API with `x-api-key` authentication, rate limiting, and IP blocking. Exposes server control, status, config file access, backup restore, firewall rule management, and a Forge install proxy--all the hooks the Ronin Citadel portal needs to manage RSM remotely.
 * **🔄 Live Server List:** RSM watches `servers.json` for external edits. Add a server by dropping it into the file and it appears in the sidebar within a second--no restart needed.
@@ -49,11 +53,19 @@
 
 ---
 
+## 📸 Screenshots
+
+| A server | Its mods |
+|---|---|
+| ![A server page](docs/assets/images/app/manager.png) | ![The Mods tab of a Minecraft server](docs/assets/images/app/mods-minecraft.png) |
+
+---
+
 ## 🎮 Supported Games
 
 | Game | Launch Mode | Config Editor | Quick Actions | Firewall Ports |
 |---|---|---|---|---|
-| **Minecraft (Java)** | Direct console | `server.properties`, `ops.json` | ✅ | Game (25565 TCP), RCON (25575 TCP) |
+| **Minecraft (Java)**, plain, modded or modpack | Direct console | `server.properties`, `ops.json` | ✅ | Game (25565 TCP), RCON (25575 TCP) |
 | **Space Engineers** | PowerShell bridge | `SpaceEngineers-Dedicated.cfg` | ✅ | Game (27016 UDP), Steam (8766 UDP), API (8080 TCP) |
 | **ARK: Survival Evolved** | PowerShell bridge | `GameUserSettings.ini`, `Game.ini` | ✅ | Game (7777 UDP), Query (27015 UDP), RCON (27020 TCP) |
 | **ARK: Survival Ascended** | PowerShell bridge | `GameUserSettings.ini`, `Game.ini` | ✅ | Game (7777 TCP/UDP), Query (27015 UDP), RCON (27020 TCP) |
@@ -88,12 +100,12 @@
 
 1. **Download the installer** from the [Releases](https://github.com/PhonicSpider/Ronin-Server-Manager/releases) page and run it.
 2. **Open RSM**--you'll land on the home dashboard.
-3. **Click + Add New Server** in the sidebar and pick your game from the card grid.
-4. **Fill in the wizard fields** (executable path, working directory, and any game-specific options).
-5. **Hit Save Configuration**--your server will appear in the sidebar ready to start.
+3. **Click + Add New Server** in the sidebar, then **Install New Server** to have it downloaded, or **Add Existing Files** for one you already have.
+4. **Pick your game** and answer the short form (name, password and a few others).
+5. **Click Create server.** When it says ready, launch it.
 
 > [!TIP]
-> Make sure your server has been launched manually at least once before adding it to RSM. RSM manages servers--it does not install or configure them... *yet*. See the [Server Setup docs](https://phonicspider.github.io/Ronin-Server-Manager/servers/) for details.
+> Each game has its own step by step page in the [Server Setup docs](https://phonicspider.github.io/Ronin-Server-Manager/servers/).
 
 ---
 
@@ -127,6 +139,8 @@ Bug fixes, new game modules, and UI improvements are all welcome. Here's how to 
 * **Node.js** v22.12 or higher
 * **npm** (bundled with Node.js)
 * **Python**--only needed if you want to preview the MkDocs documentation locally
+
+The code is in `src/`: `servers/`, `upkeep/`, `mods/`, `citadel/` and `system/`, with `main.js` and `preload.js` at its top. The window is in `public/`, the tests in `tests/`.
 
 ### 2. 🌿 Branching Strategy
 * **Fork** the repository to your own GitHub account.

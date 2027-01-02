@@ -4,7 +4,7 @@
 // measured as Ronin Vitals measures them: processor time between two readings,
 // memory in use, and the network adapters' byte counters.
 
-const { adapterBytes, fixedDrives } = require('./windows-native');
+const { adapterBytes, fixedDrives } = require('../system/windows-native');
 
 const SAMPLE_MILLISECONDS = 3000;
 const FIRST_SAMPLE_MILLISECONDS = 500;

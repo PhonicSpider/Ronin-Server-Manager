@@ -11,7 +11,7 @@ function createModsService({ findServer, isRunning, readFile, writeFile, saveArg
         try {
             const server = findServer(id);
             if (!server) throw new Error('That server no longer exists.');
-            const rules = await import('./public/configs/mods.js');
+            const rules = await import('../../public/configs/mods.js');
             const extra = work(server, rules);
             const sources = rules.modSources(server.type);
             return { success: true, sources, plugins: server.type === 'rust' || hasSourcePlugins(server.type), ...(sources ? rules.listMods(server, io()) : { mods: [] }), ...extra };

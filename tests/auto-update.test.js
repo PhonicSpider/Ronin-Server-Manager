@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAutoUpdate, checkedChoice } = require('../auto-update');
+const { createAutoUpdate, checkedChoice } = require('../src/system/auto-update');
 
 const MINUTE = 60_000;
 

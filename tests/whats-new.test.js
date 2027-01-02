@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createWhatsNew, cleanNews } = require('../whats-new');
+const { createWhatsNew, cleanNews } = require('../src/system/whats-new');
 
 const entry = (id, title = id) => ({ id, title, text: `About ${id}` });
 const setup = (options = {}) => {

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { parsePlayerListOutput } = require('../player-list-parser');
+const { parsePlayerListOutput } = require('../src/servers/player-list-parser');
 
 const header = '----- Active Players -----';
 const after = '----- Recently Disconnected Players [Max of 15] -----';

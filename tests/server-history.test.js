@@ -5,8 +5,8 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createServerHistory } = require('../server-history');
-const { createUpkeep } = require('../upkeep-service');
+const { createServerHistory } = require('../src/servers/server-history');
+const { createUpkeep } = require('../src/upkeep/upkeep-service');
 
 const file = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-history-')), 'server-history.json');
 

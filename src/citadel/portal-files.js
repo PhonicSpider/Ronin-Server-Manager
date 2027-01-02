@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { hideInFile } = require('./secret-mask');
+const { hideInFile } = require('../system/secret-mask');
 
 const MAX_FILE_BYTES = 100_000_000;
 const PIECE_BYTES = 512 * 1024;

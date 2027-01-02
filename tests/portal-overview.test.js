@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createPortalOverview } = require('../portal-overview');
-const { mask } = require('../secret-mask');
+const { createPortalOverview } = require('../src/citadel/portal-overview');
+const { mask } = require('../src/system/secret-mask');
 
 const MB = 1024 * 1024;
 
@@ -146,7 +146,7 @@ test('each server carries its schedule and how to join it, masked and capped', a
 });
 
 test('the portal is told which commands need a value or a second look', () => {
-    const { portalAction } = require('../portal-overview');
+    const { portalAction } = require('../src/citadel/portal-overview');
     const send = (command, confirm) => portalAction({ label: 'L', command, confirm });
     assert.deepStrictEqual(send('list'), { label: 'L', command: 'list' });
     assert.deepStrictEqual(send('kick <player>', true), { label: 'L', command: 'kick', input: 'player', danger: true });

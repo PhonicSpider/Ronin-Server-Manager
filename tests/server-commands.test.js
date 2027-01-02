@@ -4,9 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { unfilledBlank } = require('../command-limits');
-const { isExpectedStopCommand } = require('../launch-command');
-const { runPalworldCommand } = require('../server-protocols');
+const { unfilledBlank } = require('../src/servers/command-limits');
+const { isExpectedStopCommand } = require('../src/servers/launch-command');
+const { runPalworldCommand } = require('../src/servers/server-protocols');
 
 const registry = () => import(pathToFileURL(path.join(__dirname, '..', 'public', 'configs', 'index.js')).href).then(m => m.ServerTypeRegistry);
 
@@ -85,7 +85,7 @@ test('Palworld saves, warns players and no longer uses RCON', async () => {
 });
 
 test('a refused Palworld player command says what to check', async () => {
-    const { runPalworldCommand } = require('../server-protocols');
+    const { runPalworldCommand } = require('../src/servers/server-protocols');
     const refused = async () => { throw Object.assign(new Error('Request failed with status code 400'), { response: { status: 400 } }); };
     await assert.rejects(runPalworldCommand({}, 'kick steam_1', refused), /could not kick steam_1.*"players"/);
     await assert.rejects(runPalworldCommand({}, 'save', refused), /status code 400/);

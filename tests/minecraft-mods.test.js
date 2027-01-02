@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createMods } = require('../minecraft-mods');
+const { createMods } = require('../src/mods/minecraft-mods');
 
 const hash = text => crypto.createHash('sha512').update(text).digest('hex');
 const version = (projectId, number, requires = []) => ({

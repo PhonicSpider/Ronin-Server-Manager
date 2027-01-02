@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('events');
-const { scheduleUpdateChecks, installAndReopen, SIX_HOURS } = require('../update-schedule');
+const { scheduleUpdateChecks, installAndReopen, SIX_HOURS } = require('../src/upkeep/update-schedule');
 
 const setup = t => {
     t.mock.timers.enable({ apis: ['setInterval'] });

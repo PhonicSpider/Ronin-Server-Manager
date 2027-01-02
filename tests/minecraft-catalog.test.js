@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createCatalog, friendsNeed, neoforgePrefix } = require('../minecraft-catalog');
+const { createCatalog, friendsNeed, neoforgePrefix } = require('../src/mods/minecraft-catalog');
 
 // Answers by the first route whose text is in the address.
 function fake(routes) {

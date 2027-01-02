@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { createProcessSampler } = require('../windows-processes');
+const { createProcessSampler } = require('../src/system/windows-processes');
 
 test('a server that starts while a sample is in flight is not reported as gone', async () => {
     let finishQuery;

@@ -3,7 +3,7 @@
 // A server started by a batch file does its work in the processes under it.
 const test = require('node:test');
 const assert = require('node:assert');
-const { sumProcessTrees } = require('../windows-processes');
+const { sumProcessTrees } = require('../src/system/windows-processes');
 
 const row = (processId, parentProcessId, mb, cpu, startedAt) => ({ processId, parentProcessId, workingSetBytes: mb, cpuTime100ns: cpu, startedAt });
 

@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createSourcePlugins, zipNames } = require('../source-plugins');
+const { createSourcePlugins, zipNames } = require('../src/mods/source-plugins');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-src-'));
 const write = (root, rel, text = 'x') => {

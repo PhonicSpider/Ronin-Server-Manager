@@ -65,6 +65,12 @@
 
     See [players, load, crashes and disk space](history.md) for each server over the last 30 days. Kept on your PC.
 
+-   :material-puzzle: __Mods and Plugins__
+
+    ---
+
+    Add plugins to Rust, Team Fortress 2, Left 4 Dead 2 and Counter-Strike 2 servers, and set up [modded Minecraft](servers/minecraft.md) with mods from Modrinth.
+
 -   :material-web: __Control from the Web__
 
     ---
@@ -82,6 +88,10 @@
     * Contributors can add new actions per game type in a single config file.
 
 </div>
+
+---
+
+![A server in Server Manager](assets/images/app/manager.png)
 
 ---
 

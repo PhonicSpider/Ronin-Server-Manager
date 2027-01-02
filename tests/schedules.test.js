@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { checkedSchedules, savedSchedules, nextRun, dueNow } = require('../schedules');
+const { checkedSchedules, savedSchedules, nextRun, dueNow } = require('../src/upkeep/schedules');
 
 // 30 December 2026 is a Wednesday.
 const at = (clock, day = 30) => new Date(2026, 11, day, ...clock.split(':').map(Number));
@@ -63,7 +63,7 @@ test('a time skipped by daylight saving runs when the clock moves on', () => {
     }
 });
 
-const { checkedSchedules: typed, isTyped } = require('../schedules');
+const { checkedSchedules: typed, isTyped } = require('../src/upkeep/schedules');
 const message = { what: 'message', repeat: 'hours', every: 2, text: 'Join our Discord' };
 const command = { what: 'command', repeat: 'daily', time: '06:00', text: 'weather clear' };
 
@@ -102,6 +102,6 @@ test('a command with a blank left in it is refused', () => {
 });
 
 test('a saved command with a link that was edited in by hand never runs', () => {
-    const { savedSchedules } = require('../schedules');
+    const { savedSchedules } = require('../src/upkeep/schedules');
     assert.deepStrictEqual(savedSchedules({ schedules: [{ ...command, id: 'x', text: 'tellraw @a {clickEvent:{}}' }] }), []);
 });

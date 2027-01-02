@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { tailLog } = require('../log-tail');
+const { tailLog } = require('../src/servers/log-tail');
 
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 const temporaryFolder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-tail-'));

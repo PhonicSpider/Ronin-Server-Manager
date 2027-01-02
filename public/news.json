@@ -3,27 +3,27 @@
     {
       "id": "citadel-files-11255",
       "title": "Files from Citadel",
-      "text": "Work with a server's files from the website once you turn it on in App Settings. Off by default. Needs 1.12.57 beta and a Citadel update that is coming."
+      "text": "Work with a server's files from the website once you turn it on in App Settings. Off by default. Needs 1.12.57."
     },
     {
       "id": "loader-updates-11254",
       "title": "Update your plugin loader",
-      "text": "A server's Mods tab now says when Oxide, SourceMod or CounterStrikeSharp is out of date, and updates it. Needs 1.12.54 beta."
+      "text": "A server's Mods tab now says when Oxide, SourceMod or CounterStrikeSharp is out of date, and updates it. Needs 1.12.57."
     },
     {
       "id": "minecraft-mods-11253",
       "title": "Minecraft mods and modpacks",
-      "text": "Add Server, Minecraft now sets up plain, modded or modpack servers, and the Mods tab adds mods. Needs 1.12.53 beta."
+      "text": "Add Server, Minecraft now sets up plain, modded or modpack servers, and the Mods tab adds mods. Needs 1.12.57."
     },
     {
       "id": "source-plugins-11251",
       "title": "Plugins for TF2, Left 4 Dead 2 and CS2",
-      "text": "Open one of these servers, then Mods. Add the plugin loader, then plugin files you have downloaded. Needs 1.12.51 beta."
+      "text": "Open one of these servers, then Mods. Add the plugin loader, then plugin files you have downloaded. Needs 1.12.57."
     },
     {
       "id": "rust-plugins-11248",
       "title": "Plugins for Rust",
-      "text": "Open a Rust server, then Mods. Add Oxide, then add plugin files you have downloaded. Needs 1.12.48 beta."
+      "text": "Open a Rust server, then Mods. Add Oxide, then add plugin files you have downloaded. Needs 1.12.57."
     }
   ]
 }

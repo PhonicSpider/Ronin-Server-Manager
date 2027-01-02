@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const net = require('node:net');
-const { sendNetworkCommand } = require('../server-protocols');
+const { sendNetworkCommand } = require('../src/servers/server-protocols');
 
 // What a real 7 Days to Die console sent back: the rest of the greeting and the
 // server's own log lines, which the log tail already shows, around the answer.

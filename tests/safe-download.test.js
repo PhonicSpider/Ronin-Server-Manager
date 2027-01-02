@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { download } = require('../safe-download');
+const { download } = require('../src/mods/safe-download');
 
 const body = Buffer.from('a mod');
 const sha512 = crypto.createHash('sha512').update(body).digest('hex');

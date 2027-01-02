@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const childProcess = require('child_process');
 
-const native = require('../windows-native');
+const native = require('../src/system/windows-native');
 
 const windowsOnly = { skip: process.platform !== 'win32' };
 const ROW = 1352;

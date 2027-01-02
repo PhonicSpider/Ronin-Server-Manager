@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { pickAsset, installRelease, installedRelease } = require('../release-download');
+const { pickAsset, installRelease, installedRelease } = require('../src/system/release-download');
 
 const url = 'https://github.com/o/r/releases/download/v1/server.zip';
 const release = (asset) => ({ tag_name: 'v1', assets: [{ name: 'other.zip' }, asset] });

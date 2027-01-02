@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const net = require('net');
-const { sendTelnetCommand } = require('../telnet-client');
+const { sendTelnetCommand } = require('../src/servers/telnet-client');
 
 // Imitates the 7 Days to Die console: banner, optional password, command reply.
 function mockConsole(password) {
@@ -69,7 +69,7 @@ test('says exit before hanging up', async (t) => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     t.after(() => server.close());
 
-    await require('../telnet-client').sendTelnetCommand({ port: server.address().port, password: '', command: 'gettime' });
+    await require('../src/servers/telnet-client').sendTelnetCommand({ port: server.address().port, password: '', command: 'gettime' });
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     assert.strictEqual(received, 'gettime\r\nexit\r\n');

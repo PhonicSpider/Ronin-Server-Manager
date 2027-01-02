@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createUpkeep, upkeepSettings } = require('../upkeep-service');
+const { createUpkeep, upkeepSettings } = require('../src/upkeep/upkeep-service');
 
 const at = (clock, day = 25) => new Date(2026, 11, day, ...clock.split(':').map(Number));
 

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('node:events');
-const api = require('../api-server');
+const api = require('../src/citadel/api-server');
 
 const KEY = 'secret-key';
 const LAN = '192.168.1.20';

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { WebSocketServer } = require('ws');
-const agent = require('../ronin-agent');
+const agent = require('../src/citadel/ronin-agent');
 
 const servers = [{ id: 'a', name: 'One', type: 'minecraft', status: 'Online', logs: 'x'.repeat(400_000) }];
 const running = {};
@@ -258,7 +258,7 @@ test('an address typed without https:// still connects securely', () => {
 });
 
 test('reads when a running program really started', async () => {
-    const { processStartTime } = require('../windows-processes');
+    const { processStartTime } = require('../src/system/windows-processes');
     const started = await processStartTime(process.pid);
     assert.ok(Math.abs(started - (Date.now() - process.uptime() * 1000)) < 5000, String(started));
     assert.strictEqual(await processStartTime('nonsense'), null);
@@ -399,7 +399,7 @@ test('passes on why a start, stop or restart cannot happen, and does not send it
 });
 
 test('answers events-since, then pushes what happens next', async () => {
-    const { createServerEvents } = require('../server-events');
+    const { createServerEvents } = require('../src/servers/server-events');
     const fs = require('fs');
     const events = createServerEvents({ file: require('path').join(fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'rsm-agent-')), 'e.json') });
     let socket;

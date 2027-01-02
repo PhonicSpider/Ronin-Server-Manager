@@ -1,6 +1,6 @@
 # <p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🌐 REST API</p>
 
-RSM includes a self-contained HTTPS REST API in `api-server.js`. This page covers how it is architected, how to add new endpoints, and how to wire up player-count or command support for a new game type.
+RSM includes a self-contained HTTPS REST API in `src/citadel/api-server.js`. This page covers how it is architected, how to add new endpoints, and how to wire up player-count or command support for a new game type.
 
 !!! info "User-facing API docs"
     If you are looking for how to *use* the API from a Discord bot or external tool, see [Discord Integration](../discord-int.md) instead. This page is for contributors who want to extend the API itself.

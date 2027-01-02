@@ -6,8 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { WebSocketServer } = require('ws');
-const secretMask = require('../secret-mask');
-const agent = require('../ronin-agent');
+const secretMask = require('../src/system/secret-mask');
+const agent = require('../src/citadel/ronin-agent');
 
 const values = (text, options) => secretMask.findSecrets(text, options).map(found => found.value).sort();
 
@@ -114,7 +114,7 @@ test('every password quick setup sets is found again, in every game', async () =
     const load = (file) => import(pathToFileURL(path.join(__dirname, '..', 'public', 'configs', file)).href);
     const { buildSetup } = await load('quick-setup.js');
     const { ServerTypeRegistry: games } = await load('index.js');
-    const { applyWrites } = require('../quick-setup-service');
+    const { applyWrites } = require('../src/servers/quick-setup-service');
     const missed = [];
     // Palworld builds on the defaults file its download ships with.
     const PALWORLD_DEFAULTS = '[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(ServerName="",AdminPassword="",ServerPassword="",RCONEnabled=False,RCONPort=25575,RESTAPIEnabled=False,RESTAPIPort=8212,PublicPort=8211,ServerPlayerMaxNum=32)\n';

@@ -10,13 +10,13 @@ const path = require('path');
 const zipStore = require('./zip-store');
 const { createBackupService, holds } = require('./backup-service');
 const { createGameUpdates } = require('./game-updates');
-const { createAutoUpdate, checkedChoice, modeOf, DEFAULT_MINUTES } = require('./auto-update');
+const { createAutoUpdate, checkedChoice, modeOf, DEFAULT_MINUTES } = require('../system/auto-update');
 const { SIX_HOURS } = require('./update-schedule');
-const { installedRelease } = require('./release-download');
+const { installedRelease } = require('../system/release-download');
 const { createUpkeep, upkeepSettings } = require('./upkeep-service');
 const { createCountdowns } = require('./countdowns');
 const { checkedSchedules, savedSchedules } = require('./schedules');
-const { readText } = require('./quick-setup-service');
+const { readText } = require('../servers/quick-setup-service');
 const { exportApp, importApp } = require('./app-backup');
 
 const TICK_MILLISECONDS = 30_000;
@@ -55,7 +55,7 @@ function createUpkeepApp(deps) {
     const dirs = () => knownFolders(app);
 
     async function locate(server) {
-        const { saveLocations } = await import('./public/configs/save-locations.js');
+        const { saveLocations } = await import('../../public/configs/save-locations.js');
         return saveLocations(server, {
             dirs: dirs(),
             readText: file => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } },
@@ -497,7 +497,7 @@ function createUpkeepApp(deps) {
             overview,
             // For the portal's server page: the schedule and how players join.
             async details(server) {
-                const { connectionDetails } = await import('./public/configs/connection-details.js');
+                const { connectionDetails } = await import('../../public/configs/connection-details.js');
                 const { restartAt, backupEveryHours, keep, startAfterBoot } = upkeepSettings(server);
                 // The safety copy made before a restore is not one of the copies "kept".
                 const copies = backups.list(server).filter(entry => entry.reason !== 'before-restore');

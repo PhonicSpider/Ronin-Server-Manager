@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readServers, writeServers, normalizeServer, newServer } = require('../server-store');
+const { readServers, writeServers, normalizeServer, newServer } = require('../src/servers/server-store');
 
 function temporaryFile() {
     return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-store-')), 'servers.json');
@@ -48,7 +48,7 @@ test('moves existing 7 Days to Die entries onto the telnet console', () => {
 test('a list found corrupt stays unconfirmed after it is saved over', () => {
     const fs = require('fs');
     const path = require('path');
-    const store = require('../server-store');
+    const store = require('../src/servers/server-store');
     const directory = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rsm-store-'));
     const filePath = path.join(directory, 'servers.json');
     fs.writeFileSync(filePath, '{broken');

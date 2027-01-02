@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
-const { createLoadingTracker, confirmStopQuestion } = require('../server-loading');
+const { createLoadingTracker, confirmStopQuestion } = require('../src/servers/server-loading');
 
 const LOADED = /advertising for join/;
 
