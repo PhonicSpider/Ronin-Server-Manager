@@ -1,0 +1,2667 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://phonicspider.github.io/Ronin-Server-Manager/contributing/new-game/">
+      
+      
+        <link rel="prev" href="../dev-setup/">
+      
+      
+        <link rel="next" href="../ipc-channels/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>🎮 Adding a Game - Ronin Server Manager</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CFira+Code:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"Fira Code"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="deep-orange" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adding-a-new-game-server" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Ronin Server Manager" class="md-header__button md-logo" aria-label="Ronin Server Manager" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Ronin Server Manager
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              🎮 Adding a Game
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/PhonicSpider/Ronin-Server-Manager" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Ronin Server Manager" class="md-nav__button md-logo" aria-label="Ronin Server Manager" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.png" alt="logo">
+
+    </a>
+    Ronin Server Manager
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PhonicSpider/Ronin-Server-Manager" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🏠 Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🚀 Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../upkeep/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    💾 Backups and Updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    📈 History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../portal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🌐 Control from the Web
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../servers/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🖥️ Server Setup
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    🖥️ Server Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/7-days-to-die/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🧟 7 Days to Die
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/abiotic-factor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🧪 Abiotic Factor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/ark-survival-ascended/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🦖 Ark Survival Ascended
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/ark-survival/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🦕 Ark Survival
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/arma-reforger/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🪖 Arma Reforger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/conan-exiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ⚔️ Conan Exiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/core-keeper/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ⛏️ Core Keeper
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/counter-strike-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🎯 Counter-Strike 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/dont-starve-together/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🔥 Don't Starve Together
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/enshrouded/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🌫️ Enshrouded
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/garrys-mod/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🔧 Garry's Mod
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/icarus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🪂 Icarus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/left-4-dead-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🧟 Left 4 Dead 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/minecraft/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🟩 Minecraft
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/palworld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    👹 PalWorld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/project-zomboid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🧠 Project Zomboid
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ☢️ Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/satisfactory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🏭 Satisfactory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/sons-of-the-forest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🌲 Sons of the Forest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/soulmask/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🎭 Soulmask
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/space-engineers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🚀 Space Engineers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/squad/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🎖️ Squad
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/team-fortress-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🔧 Team Fortress 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/terraria/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🌳 Terraria
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/tmodloader/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🌳 tModLoader
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/unturned/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    😐 Unturned
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/v-rising/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🧛 V Rising
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../servers/valheim/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🛡️ Valheim
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../discord-int/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🎮 Discord Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🛠️ Support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🔥 Contributing
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    🔥 Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ⚙️ Dev Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🎮 Adding a Game
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🎮 Adding a Game
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#the-procedure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The procedure
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The procedure">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-research" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Research
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-go-or-no-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Go or no-go
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-run-the-real-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Run the real server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-prove-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Prove it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Publish
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-1-create-the-config-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1--Create the Config File
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-add-the-press-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2--Add the Press Image
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-register-in-the-index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3--Register in the Index
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-choose-the-category" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4--Choose the Category
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 4--Choose the Category">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-category-do-i-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which category do I use?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-add-quick-actions-and-a-graceful-stop-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5--Add Quick Actions and a Graceful Stop (optional)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 5--Add Quick Actions and a Graceful Stop (optional)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#graceful-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graceful stop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-say-where-saves-and-join-details-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6--Say Where Saves and Join Details Are
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-say-how-players-are-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7--Say How Players Are Listed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-8-say-where-mods-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8--Say Where Mods Come From
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ipc-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    📡 IPC Channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ui-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🧩 UI Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rest-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🌐 REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ✅ Checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#the-procedure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The procedure
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The procedure">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-research" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Research
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-go-or-no-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Go or no-go
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-run-the-real-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Run the real server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-prove-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Prove it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Publish
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-1-create-the-config-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1--Create the Config File
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-add-the-press-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2--Add the Press Image
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-register-in-the-index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3--Register in the Index
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-choose-the-category" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4--Choose the Category
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 4--Choose the Category">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-category-do-i-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which category do I use?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-add-quick-actions-and-a-graceful-stop-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5--Add Quick Actions and a Graceful Stop (optional)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 5--Add Quick Actions and a Graceful Stop (optional)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#graceful-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graceful stop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-say-where-saves-and-join-details-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6--Say Where Saves and Join Details Are
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-say-how-players-are-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7--Say How Players Are Listed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-8-say-where-mods-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8--Say Where Mods Come From
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adding-a-new-game-server"><p style="text-align: center; text-shadow: 0 0 15px rgba(255,69,0,0.5);">🎮 Adding a New Game Server</p></h1>
+<h2 id="the-procedure">The procedure</h2>
+<p>Follow these seven steps for every new game, in order. The sections after them explain the code.</p>
+<h3 id="1-research">1. Research</h3>
+<p>Find out who <strong>made and who publishes</strong> the game (its store page or official site). Read the game's <strong>official</strong> server and install documentation, and any rules it sets for using its name and artwork. Note, with the source of each: how the server is downloaded, its licence, whether a login or account is needed, ports, settings files and their keys, where saves live, how it saves and stops, its commands, where its mods come from and how the server is told which to load, and whether it can list players, act on them or show inventories. Community guides fill gaps, and are marked as such.</p>
+<h3 id="2-go-or-no-go">2. Go or no-go</h3>
+<p>Tell whoever asked for the game about anything awkward before building: a paid download, a licence to accept, no way to send commands.</p>
+<p><strong>Login or account needed:</strong> tell the person who asked, write it on the game's guide, and carry on with every step that does not need the account. Mark the rest <code>Needs account</code> until someone can test with one. Nobody creates an account, accepts terms or types a password for someone else.</p>
+<h3 id="3-run-the-real-server">3. Run the real server</h3>
+<p>Before writing code, run it by hand and note its files, ports, log, and how it stops.</p>
+<h3 id="4-build">4. Build</h3>
+<p>Config, press image, settings file, setup form, commands, safe stop, backups, player list and the details Citadel receives, with tests. Each is described below.</p>
+<p><strong>The game's press image is its logo, everywhere the game is shown.</strong> Take it from the publisher's press kit or the game's store page and note where it came from. Do not use an emoji or a drawn substitute.</p>
+<p><strong>No press image?</strong> The person who asked for the game provides the picture. Ask for one of these, and build the rest of the game while waiting:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Format</th>
+<th style="text-align: left;">Size</th>
+<th style="text-align: left;">File limit</th>
+<th style="text-align: left;">Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">PNG (best)</td>
+<td style="text-align: left;">256 by 256</td>
+<td style="text-align: left;">200 KB</td>
+<td style="text-align: left;">A see-through background looks best</td>
+</tr>
+<tr>
+<td style="text-align: left;">JPG</td>
+<td style="text-align: left;">256 by 256</td>
+<td style="text-align: left;">200 KB</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">SVG</td>
+<td style="text-align: left;">Square <code>viewBox</code></td>
+<td style="text-align: left;">50 KB</td>
+<td style="text-align: left;">A drawing only: no pictures or scripts inside</td>
+</tr>
+</tbody>
+</table>
+<p>Any other format, or a picture that is not square, is turned into a 256 by 256 PNG first. Fit the whole picture inside the square; never stretch or crop off part of a logo.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Where</th>
+<th style="text-align: left;">What goes there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>public/logos/yourGameLogo.png</code> (or <code>.jpg</code>, <code>.svg</code>)</td>
+<td style="text-align: left;">Sized as above, named in <code>meta.icon</code>. Shows in Add Server, the install list and the server list</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>docs/assets/images/games/yourGameLogo.png</code></td>
+<td style="text-align: left;">The same file, shown at the top of the game's guide</td>
+</tr>
+<tr>
+<td style="text-align: left;">Anywhere added later that shows a game</td>
+<td style="text-align: left;">The same picture</td>
+</tr>
+</tbody>
+</table>
+<h3 id="5-prove-it">5. Prove it</h3>
+<p>Test on a real server, through Server Manager:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Check</th>
+<th style="text-align: left;">What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Install</td>
+<td style="text-align: left;">From nothing, on a clean folder</td>
+</tr>
+<tr>
+<td style="text-align: left;">Start, Stop, Restart</td>
+<td style="text-align: left;">Stop saves first</td>
+</tr>
+<tr>
+<td style="text-align: left;">Commands</td>
+<td style="text-align: left;">Each button, seen to work on the server</td>
+</tr>
+<tr>
+<td style="text-align: left;">Save</td>
+<td style="text-align: left;">The world on disk changes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Backup and restore</td>
+<td style="text-align: left;">A change is undone by restoring</td>
+</tr>
+<tr>
+<td style="text-align: left;">Two servers at once</td>
+<td style="text-align: left;">Both show the right status and get their own commands</td>
+</tr>
+<tr>
+<td style="text-align: left;">Player list</td>
+<td style="text-align: left;">With someone in the game</td>
+</tr>
+<tr>
+<td style="text-align: left;">Player actions</td>
+<td style="text-align: left;">Kick, ban and the others, on that player</td>
+</tr>
+<tr>
+<td style="text-align: left;">Inventory</td>
+<td style="text-align: left;">Matches what the player is carrying</td>
+</tr>
+<tr>
+<td style="text-align: left;">Mods</td>
+<td style="text-align: left;">A mod added in the Mods tab is loaded by the server</td>
+</tr>
+<tr>
+<td style="text-align: left;">Joining</td>
+<td style="text-align: left;">From the game, with the join password</td>
+</tr>
+</tbody>
+</table>
+<p>If nobody is available for a check, carry on and mark it <code>Untested</code>. It stays <code>Untested</code> until it has been done. A game is <strong>Supported</strong> once install, start, stop and backup work on a real server.</p>
+<h3 id="6-publish">6. Publish</h3>
+<p>A guide at <code>docs/servers/your-game.md</code> written for someone who knows nothing, with this table filled in, a row in <code>docs/servers/index.md</code>, an entry in <code>mkdocs.yml</code>, and a change log line. Each row is <code>Tested</code>, <code>Untested</code>, <code>Not available</code> or <code>Needs account</code>.</p>
+<p>The logo is the first line of the guide, and the ownership notice is the last thing on it.</p>
+<div class="highlight"><pre><span></span><code>![<span class="nt">Your Game logo</span>](<span class="na">../assets/images/games/yourGameLogo.png</span>){ width="96" }
+
+<span class="gh"># Your Game</span>
+
+<span class="gu">## What has been tested</span>
+
+| Check | Result |
+| :--- | :--- |
+| Install | Untested |
+| Start | Untested |
+| Stop | Untested |
+| Restart | Untested |
+| Commands | Untested |
+| Save | Untested |
+| Backup and restore | Untested |
+| Two servers at once | Untested |
+| Player list | Untested |
+| Player actions | Untested |
+| Inventory | Untested |
+| Joining | Untested |
+
+---
+
+!!! info "Game artwork and trademarks"
+    Your Game and its artwork, logos and other assets belong to Developer and Publisher. Ronin Server Manager does not own any of them, and is not made, endorsed or sponsored by their owners. Names and trademarks belong to their owners.
+</code></pre></div>
+<p>Tell Ronin Citadel about anything new it receives.</p>
+<h3 id="7-report">7. Report</h3>
+<p>Say what was tested, what was not, where the settings were confirmed and what is waiting on someone. Nothing is committed or released without the owner's OK.</p>
+<p><code>npm test</code> fails when a new game is missing its press image, its guide or a row of the table (<code>tests/game-standard.test.js</code>).</p>
+<hr>
+<h3 class="rsm-header" id="step-1-create-the-config-file">Step 1--Create the Config File</h3>
+<p>Copy <code>public/configs/ServerTemplate.js</code> and fill it in for your game. Every field is documented inline in the template. Here is the full structure with explanations:</p>
+<div class="highlight"><pre><span></span><code><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">yourGame</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">    </span><span class="c1">// ── META ─────────────────────────────────────────────────────────────────</span>
+<span class="w">    </span><span class="nx">meta</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">displayName</span><span class="o">:</span><span class="w"> </span><span class="s2">"Your Game"</span><span class="p">,</span><span class="w">          </span><span class="c1">// Shown in the 'Add Server' picker</span>
+<span class="w">        </span><span class="nx">icon</span><span class="o">:</span><span class="w"> </span><span class="s2">"logos/yourGameLogo.png"</span><span class="w">     </span><span class="c1">// Path relative to /public</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="c1">// ── BACKEND ──────────────────────────────────────────────────────────────</span>
+<span class="w">    </span><span class="nx">backend</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// DIRECT_CONSOLE --RSM spawns the process directly and pipes stdin/stdout.</span>
+<span class="w">        </span><span class="c1">//                   Use for Java servers and any EXE where you want live</span>
+<span class="w">        </span><span class="c1">//                   console I/O (Minecraft, 7 Days to Die, etc.)</span>
+<span class="w">        </span><span class="c1">//</span>
+<span class="w">        </span><span class="c1">// POWERSHELL_BRIDGE--RSM launches the EXE hidden via PowerShell, then</span>
+<span class="w">        </span><span class="c1">//                     finds the real game PID through a deep search.</span>
+<span class="w">        </span><span class="c1">//                     Use for native Windows EXEs that open their own</span>
+<span class="w">        </span><span class="c1">//                     window (Space Engineers, Ark, Terraria, etc.)</span>
+<span class="w">        </span><span class="nx">category</span><span class="o">:</span><span class="w"> </span><span class="s2">"POWERSHELL_BRIDGE"</span><span class="p">,</span>
+
+<span class="w">        </span><span class="c1">// Console command RSM sends to list players. null if none.</span>
+<span class="w">        </span><span class="nx">playerListCommand</span><span class="o">:</span><span class="w"> </span><span class="s2">"list"</span><span class="p">,</span>
+
+<span class="w">        </span><span class="c1">// POWERSHELL_BRIDGE only -- lines to drop from the Live Console when</span>
+<span class="w">        </span><span class="c1">// tailing this game's log file. Every engine has its own boilerplate</span>
+<span class="w">        </span><span class="c1">// (asset loading, periodic stat dumps, telemetry) that's just noise.</span>
+<span class="w">        </span><span class="c1">// Each entry is a lowercase substring checked against the line's</span>
+<span class="w">        </span><span class="c1">// real message text -- not against the "| " prefix RSM adds for</span>
+<span class="w">        </span><span class="c1">// display, since that's added AFTER this filter runs. Leave this an</span>
+<span class="w">        </span><span class="c1">// empty array until you've actually run the server and seen real</span>
+<span class="w">        </span><span class="c1">// log output -- don't guess at what's noisy.</span>
+<span class="w">        </span><span class="nx">logNoisePatterns</span><span class="o">:</span><span class="w"> </span><span class="p">[],</span>
+
+<span class="w">        </span><span class="c1">// How RSM asks the game to SAVE and QUIT before it closes the process</span>
+<span class="w">        </span><span class="c1">// (Stop / restart). transport is 'stdin', 'rcon', 'webrcon',</span>
+<span class="w">        </span><span class="c1">// 'palworld-rest' or 'vrage-remote'; commands are sent in order. Declare</span>
+<span class="w">        </span><span class="c1">// one only if you have verified the commands against the game's docs or a</span>
+<span class="w">        </span><span class="c1">// real server -- otherwise use null and RSM simply closes the process.</span>
+<span class="w">        </span><span class="nx">gracefulStop</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">transport</span><span class="o">:</span><span class="w"> </span><span class="s2">"stdin"</span><span class="p">,</span><span class="w"> </span><span class="nx">commands</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"save"</span><span class="p">,</span><span class="w"> </span><span class="s2">"stop"</span><span class="p">],</span><span class="w"> </span><span class="nx">timeoutSeconds</span><span class="o">:</span><span class="w"> </span><span class="mf">60</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="c1">// ── SETUP MODAL ──────────────────────────────────────────────────────────</span>
+<span class="w">    </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"SERVER EXECUTABLE (GameServer.exe)"</span><span class="p">,</span><span class="w">  </span><span class="c1">// Label above the EXE path field</span>
+
+<span class="w">    </span><span class="c1">// Controls which input fields appear in the Add Server wizard.</span>
+<span class="w">    </span><span class="c1">// 'block' = visible   'none' = hidden</span>
+<span class="w">    </span><span class="nx">blocks</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">path</span><span class="o">:</span><span class="w">       </span><span class="s1">'block'</span><span class="p">,</span><span class="w">   </span><span class="c1">// Main executable path</span>
+<span class="w">        </span><span class="nx">workingDir</span><span class="o">:</span><span class="w"> </span><span class="s1">'block'</span><span class="p">,</span><span class="w">   </span><span class="c1">// Working/instance directory</span>
+<span class="w">        </span><span class="nx">args</span><span class="o">:</span><span class="w">       </span><span class="s1">'block'</span><span class="p">,</span><span class="w">   </span><span class="c1">// Launch arguments</span>
+<span class="w">        </span><span class="nx">log</span><span class="o">:</span><span class="w">        </span><span class="s1">'none'</span><span class="p">,</span><span class="w">    </span><span class="c1">// External log file path  (for POWERSHELL_BRIDGE log tailing)</span>
+<span class="w">        </span><span class="nx">port</span><span class="o">:</span><span class="w">       </span><span class="s1">'none'</span><span class="p">,</span><span class="w">    </span><span class="c1">// API / RCON port</span>
+<span class="w">        </span><span class="nx">portPass</span><span class="o">:</span><span class="w">   </span><span class="s1">'none'</span><span class="w">     </span><span class="c1">// API / RCON password</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="c1">// Placeholder text OR pre-filled default values for each visible field.</span>
+<span class="w">    </span><span class="nx">defaults</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">newName</span><span class="o">:</span><span class="w">    </span><span class="s2">"e.g. My Game Server"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">exePath</span><span class="o">:</span><span class="w">    </span><span class="s2">"C:\\Servers\\YourGame\\GameServer.exe"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">workingDir</span><span class="o">:</span><span class="w"> </span><span class="s2">"C:\\Servers\\YourGame"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">customArgs</span><span class="o">:</span><span class="w"> </span><span class="s2">"-launch -flags"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">logPath</span><span class="o">:</span><span class="w">    </span><span class="s2">"C:\\Servers\\YourGame\\Logs"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">portId</span><span class="o">:</span><span class="w">     </span><span class="s2">"27020"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">portPass</span><span class="o">:</span><span class="w">   </span><span class="s2">"your-password"</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="c1">// 'placeholder' = shown as grey hint text</span>
+<span class="w">    </span><span class="c1">// 'value'       = pre-filled as an actual value the user can edit</span>
+<span class="w">    </span><span class="nx">varInputs</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">newName</span><span class="o">:</span><span class="w">    </span><span class="s2">"placeholder"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">exePath</span><span class="o">:</span><span class="w">    </span><span class="s2">"placeholder"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">workingDir</span><span class="o">:</span><span class="w"> </span><span class="s2">"placeholder"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">customArgs</span><span class="o">:</span><span class="w"> </span><span class="s2">"value"</span><span class="p">,</span><span class="w">       </span><span class="c1">// ← pre-fill args so users don't start blank</span>
+<span class="w">        </span><span class="nx">logPath</span><span class="o">:</span><span class="w">    </span><span class="s2">"placeholder"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">portId</span><span class="o">:</span><span class="w">     </span><span class="s2">"placeholder"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">portPass</span><span class="o">:</span><span class="w">   </span><span class="s2">"placeholder"</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="c1">// ── FIREWALL PORTS (optional) ────────────────────────────────────────────</span>
+<span class="w">    </span><span class="c1">// Each entry creates a row in the server panel's Firewall Ports card.</span>
+<span class="w">    </span><span class="c1">// Per-server port overrides are saved in servers.json and merged at runtime.</span>
+<span class="w">    </span><span class="nx">firewallPorts</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s1">'game'</span><span class="p">,</span><span class="w">  </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Game Port'</span><span class="p">,</span><span class="w"> </span><span class="k">default</span><span class="o">:</span><span class="w"> </span><span class="mf">25565</span><span class="p">,</span><span class="w"> </span><span class="nx">tcp</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">  </span><span class="nx">udp</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">  </span><span class="nx">description</span><span class="o">:</span><span class="w"> </span><span class="s1">'Player connections'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s1">'rcon'</span><span class="p">,</span><span class="w">  </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'RCON'</span><span class="p">,</span><span class="w">      </span><span class="k">default</span><span class="o">:</span><span class="w"> </span><span class="mf">25575</span><span class="p">,</span><span class="w"> </span><span class="nx">tcp</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">  </span><span class="nx">udp</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">description</span><span class="o">:</span><span class="w"> </span><span class="s1">'Admin console'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">],</span>
+
+<span class="w">    </span><span class="c1">// ── QUICK ACTIONS (optional) ──────────────────────────────────────────────</span>
+<span class="w">    </span><span class="nx">quickActions</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'List Players'</span><span class="p">,</span><span class="w"> </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'listplayers'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Save World'</span><span class="p">,</span><span class="w">   </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'saveworld'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="p">};</span>
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Working Directory--Multi-Instance Rule</p>
+<p>Every instance of a game must have a <strong>unique <code>workingDir</code></strong>. RSM uses this path to tell multiple instances of the same EXE apart.</p>
+<p>For games that self-relaunch (like Space Engineers), the <code>workingDir</code> value <strong>must also appear somewhere in <code>customArgs</code></strong> (e.g. <code>-path "C:\Servers\MyInstance"</code>). This lets the deep PID search match the right process when the parent-child link is broken.</p>
+</div>
+<hr>
+<h3 class="rsm-header" id="step-2-add-the-press-image">Step 2--Add the Press Image</h3>
+<p>Save the game's press image, or the one provided, in <code>public/logos/</code> at the sizes in <a href="#4-build">the procedure</a>, and name it in <code>meta.icon</code>, relative to <code>/public</code>. The guide gets a copy in <code>docs/assets/images/games/</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nx">icon</span><span class="o">:</span><span class="w"> </span><span class="s2">"logos/yourGameLogo.png"</span>
+</code></pre></div>
+<hr>
+<h3 class="rsm-header" id="step-3-register-in-the-index">Step 3--Register in the Index</h3>
+<p>Open <code>public/configs/index.js</code> and add your export in both the import block and the registry object:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 1. Import your new config</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">yourGame</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">'./your-game.js'</span><span class="p">;</span>
+
+<span class="c1">// 2. Add it to the registry--the key becomes srv.type in the saved server JSON</span>
+<span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">ServerTypeRegistry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s1">'minecraft'</span><span class="o">:</span><span class="w">        </span><span class="nx">minecraft</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">'space-engineers'</span><span class="o">:</span><span class="w">  </span><span class="nx">spaceEngineers</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">'terraria'</span><span class="o">:</span><span class="w">         </span><span class="nx">terraria</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">'ark'</span><span class="o">:</span><span class="w">              </span><span class="nx">ark</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">'your-game'</span><span class="o">:</span><span class="w">        </span><span class="nx">yourGame</span><span class="p">,</span><span class="w">   </span><span class="c1">// ← add this line</span>
+<span class="p">};</span>
+</code></pre></div>
+<div class="admonition info">
+<p class="admonition-title">Registry Key Convention</p>
+<p>Use lowercase kebab-case for the key (e.g. <code>'seven-days-to-die'</code>). This value is stored in <code>servers.json</code> as <code>srv.type</code> and is used everywhere RSM identifies server behaviour.</p>
+</div>
+<hr>
+<h3 class="rsm-header" id="step-4-choose-the-category">Step 4--Choose the Category</h3>
+<p>Set <code>backend.category</code> in your config file. That is the only place it is declared: RSM copies the category onto each saved server when it is added and trusts it from then on, so <strong>there is nothing to register in <code>main.js</code></strong>. (Older versions of this guide asked contributors to add the game to a <code>switch</code> in <code>findServType()</code>. That function now only guesses from the game type for server entries saved before the category was recorded, and it defaults to <code>POWERSHELL_BRIDGE</code>.)</p>
+<h4 class="rsm-header" id="which-category-do-i-use">Which category do I use?</h4>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio"><input id="__tabbed_1_2" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="__tabbed_1_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"></path></svg></span> DIRECT_CONSOLE</label><label for="__tabbed_1_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21.83 4c.49 0 .8.4.67.89l-3.16 14.22c-.11.49-.59.89-1.08.89H2.17c-.49 0-.8-.4-.67-.89L4.66 4.89C4.77 4.4 5.25 4 5.74 4zm-6 12h-4c-.46 0-.83.38-.83.84 0 .47.37.85.83.85h4c.47 0 .85-.38.85-.85 0-.46-.38-.84-.85-.84m-10.05.28a.87.87 0 0 0-.21 1.22c.28.42.84.5 1.24.23 7.35-5.17 7.4-5.23 7.45-5.26.18-.16.27-.38.28-.6.01-.2-.04-.37-.16-.56L9.46 6.03A.867.867 0 0 0 8.21 6c-.36.32-.38.88-.05 1.24l4.15 4.44z"></path></svg></span> POWERSHELL_BRIDGE</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>RSM spawns the process directly using Node's <code>child_process.spawn()</code>. It pipes <code>stdin</code> and <code>stdout</code> so console output appears in real time and commands can be sent directly.</p>
+<p><strong>Use when:</strong></p>
+<ul>
+<li>The server runs as a single foreground process (Java, most script runners)</li>
+<li>You want live console output without a log file</li>
+<li>Commands can be sent by writing to stdin (e.g. <code>list\n</code>)</li>
+</ul>
+<p><strong>Examples:</strong> Minecraft, 7 Days to Die, Terraria</p>
+</div>
+<div class="tabbed-block">
+<p>RSM launches the EXE hidden via PowerShell (<code>Start-Process -WindowStyle Hidden</code>), captures the spawned PID, then monitors the process via WMIC heartbeat. Console output is read by tailing the server's log file on disk.</p>
+<p><strong>Use when:</strong></p>
+<ul>
+<li>The EXE opens its own GUI window (most native Windows game servers)</li>
+<li>The server needs to run headless in the background</li>
+<li>Commands are sent via RCON or an HTTP API (not stdin)</li>
+</ul>
+<p><strong>Examples:</strong> Space Engineers, Ark</p>
+</div>
+</div>
+</div>
+<hr>
+<h3 class="rsm-header" id="step-5-add-quick-actions-and-a-graceful-stop-optional">Step 5--Add Quick Actions and a Graceful Stop <em>(optional)</em></h3>
+<p>Quick actions are one-click buttons that appear in the RSM dashboard when a server is selected. Each entry sends a command through whichever command path the server supports (stdin for <code>DIRECT_CONSOLE</code>, RCON/HTTP API for <code>POWERSHELL_BRIDGE</code>).</p>
+<div class="highlight"><pre><span></span><code><span class="nx">quickActions</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'List Players'</span><span class="p">,</span><span class="w">  </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'listplayers'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Save World'</span><span class="p">,</span><span class="w">    </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'saveworld'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Kick All'</span><span class="p">,</span><span class="w">      </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'kickall'</span><span class="w"> </span><span class="p">},</span>
+<span class="p">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Field</th>
+<th style="text-align: left;">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>label</code></td>
+<td style="text-align: left;">Button text shown in the UI</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>command</code></td>
+<td style="text-align: left;">The exact command string sent to the server</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition tip">
+<p class="admonition-title">No Quick Actions?</p>
+<p>If the game has no interactive console, simply omit the <code>quickActions</code> array. The Quick Actions card will not appear for that server type.</p>
+</div>
+<h4 class="rsm-header" id="graceful-stop">Graceful stop</h4>
+<p>When you press <strong>Stop</strong> (or restart a server), RSM first asks the game to save and quit using <code>backend.gracefulStop</code>, waits up to <code>timeoutSeconds</code> for the process to exit, and only then closes it. Without a plan RSM can only close the process, which loses everything since the last autosave.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Transport</th>
+<th style="text-align: left;">How the commands are delivered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>stdin</code></td>
+<td style="text-align: left;">Written to the server's console (DIRECT_CONSOLE games)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>rcon</code></td>
+<td style="text-align: left;">Source RCON, using the server's RCON port and password</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>webrcon</code></td>
+<td style="text-align: left;">Rust's WebSocket RCON</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>palworld-rest</code></td>
+<td style="text-align: left;">Palworld REST API: <code>/v1/api/save</code>, then <code>/v1/api/shutdown</code> with a short countdown</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>vrage-remote</code></td>
+<td style="text-align: left;">Space Engineers Remote API: <code>DELETE /v1/server</code></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Verify before you declare</p>
+<p>A guessed command does nothing and only delays the stop. Confirm each command against the game's documentation or on a test server, and use <code>gracefulStop: null</code> when unsure.</p>
+</div>
+<hr>
+<h3 class="rsm-header" id="step-6-say-where-saves-and-join-details-are">Step 6--Say Where Saves and Join Details Are</h3>
+<p>Everything RSM knows about one game stays in that game's config.</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// Required: what a backup copies. Each entry is [label, full path, names to leave out].</span>
+<span class="nx">saveLocations</span><span class="o">:</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="nx">read</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">[[</span><span class="s1">'World'</span><span class="p">,</span><span class="w"> </span><span class="nx">win</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="s1">'world'</span><span class="p">)]],</span>
+
+<span class="c1">// Needed if the game keeps a world: what in a backup shows the world is there</span>
+<span class="c1">// ("Label/path"). Without it, uninstalling accepts a backup of settings alone.</span>
+<span class="nx">worldFiles</span><span class="o">:</span><span class="w"> </span><span class="sr">/^World\//i</span><span class="p">,</span>
+
+<span class="c1">// Optional: the box in Launch Settings for the command port names its port here,</span>
+<span class="c1">// and `connection` reports that port.</span>
+<span class="nx">adminPort</span><span class="o">:</span><span class="w"> </span><span class="s1">'rcon'</span><span class="p">,</span>
+
+<span class="c1">// Needed with connection ports: where each one is changed, so Launch Settings can</span>
+<span class="c1">// write it. A start-line name (arg), or a file (path) and how to change it (set).</span>
+<span class="nx">portSettings</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">game</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">arg</span><span class="o">:</span><span class="w"> </span><span class="s1">'port'</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">rcon</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">path</span><span class="o">:</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">at</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">at</span><span class="p">(</span><span class="s1">'server.cfg'</span><span class="p">),</span><span class="w"> </span><span class="nx">set</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">text</span><span class="p">,</span><span class="w"> </span><span class="nx">port</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setLine</span><span class="p">(</span><span class="nx">text</span><span class="p">,</span><span class="w"> </span><span class="s1">'rcon_port'</span><span class="p">,</span><span class="w"> </span><span class="nx">port</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+
+<span class="c1">// Optional: where the portal reads the world name, player limit and ports.</span>
+<span class="c1">// Return only what the server's own start line or settings files say.</span>
+<span class="nx">connection</span><span class="o">:</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">arg</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">world</span><span class="o">:</span><span class="w"> </span><span class="nx">arg</span><span class="p">(</span><span class="s1">'world'</span><span class="p">),</span><span class="w"> </span><span class="nx">players</span><span class="o">:</span><span class="w"> </span><span class="nx">arg</span><span class="p">(</span><span class="s1">'maxplayers'</span><span class="p">),</span><span class="w"> </span><span class="nx">ports</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">game</span><span class="o">:</span><span class="w"> </span><span class="nx">arg</span><span class="p">(</span><span class="s1">'port'</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}),</span>
+
+<span class="c1">// Optional: how to ask a running server to save, and to warn players.</span>
+<span class="nx">upkeep</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">save</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">'save-all'</span><span class="p">],</span>
+<span class="w">    </span><span class="nx">announce</span><span class="o">:</span><span class="w"> </span><span class="nx">text</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="sb">`say </span><span class="si">${</span><span class="nx">text</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">ownBackups</span><span class="o">:</span><span class="w"> </span><span class="s1">'Say here if the game keeps its own backups.'</span><span class="p">,</span>
+<span class="p">},</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Given to the function</th>
+<th style="text-align: left;">What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>arg('name')</code></td>
+<td style="text-align: left;">The value after <code>-name</code> or <code>+name</code> on the start line</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>root</code></td>
+<td style="text-align: left;">The server's folder</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>read(path)</code></td>
+<td style="text-align: left;">A file's text, or an empty string</td>
+</tr>
+</tbody>
+</table>
+<p>Shared readers such as <code>win.join</code> come from <code>public/configs/server-files.js</code>. The keys under <code>ports</code> are the <code>id</code>s in <code>firewallPorts</code>; a port defined with both <code>tcp</code> and <code>udp</code> false is never sent to the portal.</p>
+<hr>
+<h3 class="rsm-header" id="step-7-say-how-players-are-listed">Step 7--Say How Players Are Listed</h3>
+<p>The player list and player window, in the app and on Citadel, come from one block in the config. Leave it out if the game cannot give player names.</p>
+<div class="highlight"><pre><span></span><code><span class="nx">players</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">via</span><span class="o">:</span><span class="w"> </span><span class="s1">'rcon'</span><span class="p">,</span><span class="w">            </span><span class="c1">// 'rcon', 'console', 'palworld', 'vrage'; leave out for the game's own network command</span>
+<span class="w">    </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'list'</span><span class="p">,</span><span class="w">        </span><span class="c1">// What asks who is on</span>
+<span class="w">    </span><span class="nx">parse</span><span class="o">:</span><span class="w"> </span><span class="nx">yourGameList</span><span class="p">,</span><span class="w">    </span><span class="c1">// In player-parsers.js; returns [{ id, name, info }]. Never an IP address</span>
+<span class="w">    </span><span class="nx">problem</span><span class="o">:</span><span class="w"> </span><span class="s1">'Shown when the list cannot be read.'</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">extra</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Level'</span><span class="p">,</span><span class="w"> </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'level {name}'</span><span class="p">,</span><span class="w"> </span><span class="nx">parse</span><span class="o">:</span><span class="w"> </span><span class="nx">yourGameValue</span><span class="w"> </span><span class="p">}],</span>
+<span class="w">    </span><span class="nx">inventory</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'inventory {id}'</span><span class="p">,</span><span class="w"> </span><span class="nx">parse</span><span class="o">:</span><span class="w"> </span><span class="nx">yourGameInventory</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nx">actions</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Kick'</span><span class="p">,</span><span class="w"> </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'kick {name}'</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Ban'</span><span class="p">,</span><span class="w"> </span><span class="nx">command</span><span class="o">:</span><span class="w"> </span><span class="s1">'ban {name}'</span><span class="p">,</span><span class="w"> </span><span class="nx">confirm</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}],</span>
+<span class="p">},</span>
+</code></pre></div>
+<p><code>{name}</code> and <code>{id}</code> come from the player. <code>&lt;message&gt;</code> or another word in angle brackets is typed by the user. Add the reader's test to <code>tests/player-parsers.test.js</code> with a reply copied from a real server.</p>
+<h3 class="rsm-header" id="step-8-say-where-mods-come-from">Step 8--Say Where Mods Come From</h3>
+<p>If the server loads mods by ID, add a <code>mods</code> block to the game's config. That gives the game a <strong>Mods</strong> tab, and nothing else needs changing. Build it from <code>public/configs/mod-stores.js</code>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">The server reads its mods from</th>
+<th style="text-align: left;">Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">A switch on the start line, such as <code>-mods=1,2</code></td>
+<td style="text-align: left;"><code>startList(CURSEFORGE, { flag: 'mods' })</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">One value on the start line, such as a collection</td>
+<td style="text-align: left;"><code>startOne(STEAM, { flag: '+host_workshop_collection' })</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">A list inside a JSON file</td>
+<td style="text-align: left;"><code>jsonList(REFORGER, { file, at: 'game.mods' })</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Any other settings file</td>
+<td style="text-align: left;"><code>fileMods({ sources, file, read, write })</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>STEAM</code>, <code>MODIO</code>, <code>CURSEFORGE</code> and <code>REFORGER</code> are ready made. For another source, name it and say what a valid ID looks like:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">modSource</span><span class="p">,</span><span class="w"> </span><span class="nx">startList</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">'./mod-stores.js'</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">THUNDERSTORE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">modSource</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s1">'thunderstore'</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">'Thunderstore'</span><span class="p">,</span><span class="w">                 </span><span class="c1">// Shown in the Source list</span>
+<span class="w">    </span><span class="nx">hint</span><span class="o">:</span><span class="w"> </span><span class="s1">'Use the package name.'</span><span class="p">,</span><span class="w">         </span><span class="c1">// Shown under the box</span>
+<span class="w">    </span><span class="nx">pattern</span><span class="o">:</span><span class="w"> </span><span class="sr">/^[\w-]{3,80}$/</span><span class="p">,</span><span class="w">              </span><span class="c1">// Anything else is refused</span>
+<span class="p">});</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">yourGame</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">mods</span><span class="o">:</span><span class="w"> </span><span class="nx">startList</span><span class="p">(</span><span class="nx">THUNDERSTORE</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">flag</span><span class="o">:</span><span class="w"> </span><span class="s1">'mods'</span><span class="w"> </span><span class="p">}),</span>
+<span class="p">};</span>
+</code></pre></div>
+<p><code>file(server, io)</code> answers the settings file's full path, or nothing when it cannot be known yet. <code>read(text)</code> answers <code>[{ source, id, name }]</code> and <code>write(text, mods)</code> answers the whole new file, keeping everything it did not change. A pattern must refuse anything that could change the file or start line around it. Look at <code>space-engineers.js</code> and <code>project-zomboid.js</code> for worked examples, and add tests to <code>tests/mods.test.js</code>.</p>
+<hr>
+<p align="center"><i>Finish with the <a href="checklist.md">Checklist</a> before opening a PR.</i></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "navigation.expand", "navigation.tracking", "toc.follow", "content.code.copy", "content.tabs.link"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
