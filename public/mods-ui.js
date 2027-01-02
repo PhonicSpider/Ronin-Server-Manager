@@ -29,7 +29,7 @@
     function show(answer) {
         sources = answer.sources || [];
         byId('tab-mods').hidden = !sources.length && !answer.plugins;
-        byId('mods-card').hidden = Boolean(answer.plugins);
+        byId('mods-by-id').hidden = Boolean(answer.plugins);
         byId('plugins-card').hidden = !answer.plugins;
         if (answer.plugins) {
             window.pluginsUi.show(shownId);
@@ -52,7 +52,22 @@
         byId('mods-extra-label').textContent = source?.extra?.label || '';
     }
 
+    // Minecraft has tiles and a search of its own (minecraft-mods-ui.js).
+    let minecraft = false;
+
+    function useMinecraft(id, type) {
+        minecraft = type === 'minecraft';
+        byId('mc-mods').hidden = !minecraft;
+        byId('mods-by-id').hidden = minecraft;
+        if (minecraft) {
+            byId('plugins-card').hidden = true;
+            byId('tab-mods').hidden = false;
+            window.minecraftModsUi?.serverSelected(id);
+        }
+    }
+
     async function refresh() {
+        if (minecraft) return window.minecraftModsUi?.shown();
         const id = shownId;
         const answer = await window.api.invoke('mods:list', { id });
         if (id !== shownId) return;
@@ -75,7 +90,7 @@
     };
 
     window.modsUi = {
-        serverSelected(id) {
+        serverSelected(id, type) {
             if (id !== shownId) {
                 byId('mods-form').reset();
                 openForm(false);
@@ -83,7 +98,9 @@
                 byId('mods-list').replaceChildren();
             }
             shownId = id;
-            refresh();
+            useMinecraft(id, type);
+            // The tiles ask the internet, so they load when the tab is opened.
+            if (!minecraft) refresh();
         },
         shown: refresh,
     };

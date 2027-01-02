@@ -60,6 +60,22 @@ These are the usual ports. A second server gets different ones:
 
 Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is frozen: it closes without saving.
 
+## Plugins
+
+!!! info "Needs Server Manager 1.12.51 or newer (beta)"
+
+Open the server, then **Mods**.
+
+1. Stop the server and select **Add SourceMod**. It is downloaded with Metamod:Source, which it runs on, from their GitHub pages.
+2. Download the plugins you want, then select **Add plugin file** and choose the `.smx` files.
+3. **Remove** sends a plugin to the Recycle Bin.
+
+- A plugin is a program that runs on your PC. Add only ones you trust.
+- **Remove SourceMod** keeps your plugins and settings.
+- SourceMod's own plugins are not listed. A new plugin loads at the next map change.
+
+When a newer SourceMod is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.54 beta or newer). Stop the server first. Your plugins and settings stay.
+
 ## If something goes wrong
 
 ??? question "The server closes when the map changes"

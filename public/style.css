@@ -2412,6 +2412,48 @@ textarea:focus {
 #mods-panel .btn { width: auto; flex: 0 0 auto; margin: 0; }
 #mods-panel .upkeep-row > span { overflow-wrap: anywhere; }
 
+/* Minecraft: the add-server screens and the Mods tab tiles */
+/* showWizardStep sets display: block, so the spacing is margins. */
+.mc-wizard { max-height: 80vh; overflow-y: auto; }
+.mc-wizard > * + * { margin-top: 14px; }
+.mc-wizard > .tiny-label { display: block; }
+.mc-wizard > .tiny-label + * { margin-top: 6px; }
+.mc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mc-head h3 { margin: 0 8px 0 0; }
+.mc-wizard > .btn-primary { display: block; width: 100%; }
+.mc-head .btn { width: auto; flex: 0 0 auto; margin: 0; }
+.mc-editions { display: flex; gap: 8px; }
+.mc-edition { flex: 1; text-align: center; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-weight: 600; }
+.mc-edition.chosen { border-color: var(--accent); background: rgba(0, 123, 255, 0.18); }
+.mc-edition.later { opacity: 0.45; }
+.mc-stack { display: flex; flex-direction: column; gap: 10px; }
+.mc-results { max-height: 40vh; overflow-y: auto; flex-shrink: 0; }
+button.mc-card, button.mc-pick, button.mc-file { color: var(--text); font: inherit; text-align: left; width: 100%; background: transparent; cursor: pointer; }
+button.mc-pick, button.mc-file { display: flex; gap: 14px; align-items: center; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+button.mc-file { display: block; border-style: dashed; }
+button.mc-pick:hover, button.mc-file:hover, button.mc-pick:focus-visible { border-color: var(--accent); background: rgba(0, 123, 255, 0.12); }
+.mc-pick h4, .mc-file h4, .mc-tile h4 { margin: 0 0 3px; font-size: 14px; overflow-wrap: anywhere; }
+.mc-pick-picture { width: 46px; height: 46px; border-radius: 9px; flex: none; object-fit: cover; }
+.mc-letter { display: flex; align-items: center; justify-content: center; background: var(--input-bg); font-weight: 600; font-size: 22px; }
+.mc-meta { font-size: 12px; color: var(--dim); }
+.mc-search { display: flex; gap: 8px; }
+.mc-search input { flex: 1; min-width: 0; }
+.mc-field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+#mods-panel .mc-search input, .mc-wizard input[type="text"], .mc-wizard select { background: var(--input-bg); color: var(--input-color); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 13px; }
+.mc-summary { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: rgba(255, 255, 255, 0.03); }
+.mc-facts { display: grid; grid-template-columns: 90px 1fr; row-gap: 6px; font-size: 13px; margin-top: 8px; }
+.mc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mc-ok { color: var(--success); font-size: 12px; }
+.mc-problem { color: var(--danger); margin: 0; }
+.mc-problem:empty { display: none; }
+.mc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.mc-tile { border: 1px solid var(--border); border-radius: 10px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; }
+.mc-tile-picture { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; }
+.mc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 27px; align-items: center; margin-top: auto; }
+#mods-panel .mc-actions .btn { padding: 5px 12px; font-size: 12px; }
+.mc-badge { border-radius: 99px; font-size: 11px; padding: 1px 9px; border: 1px solid var(--border); color: var(--dim); }
+.mc-badge.warn { border-color: rgba(245, 158, 11, 0.5); color: #f59e0b; }
+
 /* PC health: a soft label per state, always with its word */
 .health-row > span:first-child { overflow-wrap: anywhere; }
 .health-badge { flex: none; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; }

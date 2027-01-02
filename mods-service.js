@@ -2,6 +2,8 @@
 // Main-process half of the Mods tab: reads and writes through the same guarded,
 // backed-up path as the settings editor. What to change is in public/configs/mods.js.
 
+const { hasSourcePlugins } = require('./source-plugins');
+
 function createModsService({ findServer, isRunning, readFile, writeFile, saveArgs, dirs }) {
     const io = () => ({ read: readFile, dirs: dirs() });
 
@@ -12,7 +14,7 @@ function createModsService({ findServer, isRunning, readFile, writeFile, saveArg
             const rules = await import('./public/configs/mods.js');
             const extra = work(server, rules);
             const sources = rules.modSources(server.type);
-            return { success: true, sources, plugins: server.type === 'rust', ...(sources ? rules.listMods(server, io()) : { mods: [] }), ...extra };
+            return { success: true, sources, plugins: server.type === 'rust' || hasSourcePlugins(server.type), ...(sources ? rules.listMods(server, io()) : { mods: [] }), ...extra };
         } catch (error) {
             return { success: false, error: error.message };
         }

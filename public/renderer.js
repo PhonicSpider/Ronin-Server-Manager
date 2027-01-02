@@ -5,6 +5,8 @@ import { settingsFilePath } from './configs/settings-files.js';
 import { syncRcon } from './configs/rcon-args.js';
 import { shutdownWarning } from './shutdown-warning.js';
 import { openQuickSetup, runQuickSetup, quickSetupBack, quickSetupMoreSettings, renderReadyPanel, renderAdminPassword } from './quick-setup.js';
+import { openMinecraftSetup } from './minecraft-setup-ui.js';
+import './minecraft-mods-ui.js';
 
 //      ___ __  __ ____   ___  ____ _____ ____      __  ____  _____  _  _____ _____
 //     |_ _|  \/  |  _ \ / _ \|  _ |_   _/ ___|    / / / ___||_   _|/ \|_   _| ____|
@@ -393,7 +395,7 @@ function selectServer(id) {
     showView('manager');
     window.upkeepUi?.serverSelected(id);
     window.playersUi?.serverSelected(id);
-    window.modsUi?.serverSelected(id);
+    window.modsUi?.serverSelected(id, srv.type);
     const typeLabel = srv.type ? ` [${srv.type}]` : "";
     document.getElementById('active-name').innerText = srv.name + typeLabel;
 
@@ -2557,6 +2559,10 @@ function _showCitadelConfig(config) {
     if (allowUpkeep) allowUpkeep.checked = config.allowUpkeepChanges === true;
     const allowHealth = document.getElementById('citadel-allow-health');
     if (allowHealth) allowHealth.checked = config.allowHealthReport === true;
+    const allowFiles = document.getElementById('citadel-allow-files');
+    if (allowFiles) allowFiles.checked = config.allowFileAccess === true;
+    const allowPrograms = document.getElementById('citadel-allow-programs');
+    if (allowPrograms) allowPrograms.checked = config.allowFilePrograms === true;
     _applyCitadelStatus(_citadelStatus.status, _citadelStatus.reason);
 }
 
@@ -2781,7 +2787,7 @@ window.browseInstallFolder = async () => {
 // ── showWizardStep -- handles all steps 0/1/2/2a/2b/3/4 ─────────────────────
 
 window.showWizardStep = (step) => {
-    const all = ['0','1','2','2a','2b','3','4','q'];
+    const all = ['0','1','2','2a','2b','3','4','q','mc'];
     for (const stepId of all) {
         const el = document.getElementById(`wizard-step-${stepId}`);
         if (el) el.style.display = 'none';
@@ -2851,7 +2857,12 @@ window.runQuickSetup = () => runQuickSetup((created) => {
 
 window.selectWizardGame = (slug) => {
     wizardSelectedSlug = slug;
-    if (wizardInstallMode && ServerTypeRegistry[slug]?.quickSetup) {
+    if (wizardInstallMode && slug === 'minecraft') {
+        openMinecraftSetup((created) => {
+            window.closeModal();
+            selectServer(created.entry.id);
+        });
+    } else if (wizardInstallMode && ServerTypeRegistry[slug]?.quickSetup) {
         openQuickSetup({ slug, mode: 'install', onMoreSettings: (name) => showInstallScreen(slug, name) });
     } else if (wizardInstallMode) {
         showInstallScreen(slug, '');

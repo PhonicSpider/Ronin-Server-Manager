@@ -36,12 +36,20 @@ const { createRemoteSettings } = require('./remote-settings');
 const { createServerHistory } = require('./server-history');
 const { createPortalServers } = require('./portal-servers');
 const { createPortalUpkeep } = require('./portal-upkeep');
+const { createPortalFiles } = require('./portal-files');
 const { createPlayerRoster } = require('./player-roster');
 const { createUsageHistory } = require('./usage-history');
 const { createUsage, createPortalUsage } = require('./usage-main');
 const { measureServer } = require('./usage-sizes');
 const { createModsService } = require('./mods-service');
+const { createSourcePlugins, hasSourcePlugins } = require('./source-plugins');
 const { createRustPlugins } = require('./rust-plugins');
+const { cachedFetch } = require('./loader-check');
+const { createCatalog } = require('./minecraft-catalog');
+const { createInstaller } = require('./minecraft-install');
+const { createMods } = require('./minecraft-mods');
+const { createMinecraftService } = require('./minecraft-service');
+const safeDownload = require('./safe-download');
 const { keepSettings } = require('./keep-settings');
 const { installWithRetry } = require('./steamcmd-retry');
 const { createLoadingTracker, confirmStopQuestion } = require('./server-loading');
@@ -262,6 +270,7 @@ roninAgent.init({
     players:            { handle: (type, message) => portalPlayers(type, message) },
     usage:              { handle: (type, message) => portalUsage.handle(type, message) },
     portalServers:      { handle: (type, message) => portalServers.handle(type, message) },
+    portalFiles:        { handle: (type, message) => portalFiles.handle(type, message) },
     // Made further down, so it is looked up when a message arrives.
     remoteSettings:     { handle: (type, message) => remoteSettings.handle(type, message) },
     report: (message) => {
@@ -1737,13 +1746,15 @@ ipcMain.on('get-player-count', async (event, srvId) => {
 let _lastDialogDirectory;
 
 // --- OPENING FILE DIALOGS ---
-ipcMain.handle('open-dialog', async () => {
+ipcMain.handle('open-dialog', async (event, kind) => {
     console.log('[RSM] open-dialog -- showing file picker');
     const result = await dialog.showOpenDialog(mainWindow, {
         defaultPath: _lastDialogDirectory,
         properties: ['openFile'],
         filters: [
-            { name: 'Game Servers', extensions: ['exe', 'bat', 'cmd', 'jar', 'ps1', 'ps', 'sh'] },
+            kind === 'modpack'
+                ? { name: 'Modpacks and server files', extensions: ['mrpack', 'zip'] }
+                : { name: 'Game Servers', extensions: ['exe', 'bat', 'cmd', 'jar', 'ps1', 'ps', 'sh'] },
             { name: 'All Files', extensions: ['*'] }
         ]
     });
@@ -2025,6 +2036,23 @@ const portalServers = createPortalServers({
         tellWindow(`[RSM] "${server.name}" was removed.`);
     },
 });
+
+// Citadel's file manager. Both switches are set only in this window.
+const portalFiles = createPortalFiles({
+    isAllowed:        async () => (await loadCitadelConfig()).allowFileAccess === true,
+    programsAllowed:  async () => (await loadCitadelConfig()).allowFilePrograms === true,
+    servers:          () => managedServers,
+    protectedFolders: () => ({
+        data:   [app.getPath('userData'), path.join(app.getPath('desktop'), 'RSM-Files', 'SteamCMD')],
+        hidden: [settingsBackupFolder(), upkeepApp.api.backupFolder()].filter(Boolean),
+    }),
+    secretsFor:       server => getServerSecrets(server).secrets,
+    trash:            file => shell.trashItem(file),
+    busy:             id => upkeepApp.api.busy(id),
+    record:           (id, kind, message) => serverHistory.record(id, kind, message),
+    tempDir:          () => app.getPath('temp'),
+});
+app.on('will-quit', () => portalFiles.close());
 
 function writeConfigFileSafely({ filePath, content, backupDir, serverType, serverName }) {
     let backedUp = false;
@@ -2448,7 +2476,8 @@ const canAutoInstall = game => Boolean(game.forge && (game.forge.appId || game.f
 ipcMain.handle('forge:get-games', async (event, { mode } = {}) => {
     const registry = await loadRegistry();
     return Object.entries(registry)
-        .filter(([, game]) => mode === 'install' ? canAutoInstall(game) : !!game.forge)
+        // Minecraft is set up by its own screens, and is not offered to Citadel.
+        .filter(([slug, game]) => mode === 'install' ? canAutoInstall(game) || slug === 'minecraft' : !!game.forge)
         .map(([slug, game]) => ({
             slug,
             displayName: game.meta.displayName,
@@ -2471,6 +2500,12 @@ function defaultInstallRoot() {
 }
 let installBusy = false; // SteamCMD cannot run two installs at once
 
+// serverName is free text from the renderer: strip path separators and other
+// characters that could climb out of (or break) the install root.
+function installFolderName(serverName) {
+    return String(serverName || '').replace(/\s+/g, '-').replace(/[\\/:*?"<>|\u0000-\u001F]/g, '-').replace(/^\.+/, '').slice(0, 100) || 'server';
+}
+
 ipcMain.handle('forge:install', (event, request) => installGame(request, (channel, data) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data);
 }));
@@ -2481,10 +2516,7 @@ async function installGame({ gameSlug, serverName, installRoot, resume }, send) 
     const desktop     = app.getPath('desktop');
     const steamcmdDir = path.join(desktop, 'RSM-Files', 'SteamCMD');
     const root        = installRoot || defaultInstallRoot();
-    // serverName is free text from the renderer: strip path separators and
-    // other characters that could climb out of (or break) the install root.
-    const installFolderName = String(serverName || '').replace(/\s+/g, '-').replace(/[\\/:*?"<>|\u0000-\u001F]/g, '-').replace(/^\.+/, '').slice(0, 100) || 'server';
-    const installDir  = path.join(root, installFolderName);
+    const installDir  = path.join(root, installFolderName(serverName));
 
     if (installBusy) return { success: false, error: 'Another game is being installed. Try again when it has finished.' };
     installBusy = true;
@@ -2655,7 +2687,9 @@ async function createQuickServer({ gameSlug, installDir, serverName, answers, mo
         let exePath;
         if (game.quickSetup.exe === 'java') {
             // The wizard's program box may hold server.jar: only a Java program counts.
-            exePath = /[\\/]javaw?\.exe$/i.test(chosenExe || '') && fs.existsSync(chosenExe) ? chosenExe : quickSetup.findJava();
+            // A server Server Manager installed says which Java it needs.
+            exePath = /[\\/]javaw?\.exe$/i.test(chosenExe || '') && fs.existsSync(chosenExe) ? chosenExe
+                : quickSetup.javaFor(minecraftMods.kind(installDir).marker?.java);
             if (!exePath) return { success: false, error: 'Java is not installed. Install it from adoptium.net, then try again.' };
         } else {
             exePath = path.join(installDir, game.forge.relExe);
@@ -2992,7 +3026,7 @@ function _apiGetForgeConfig() {
 
 const CITADEL_CONFIG_FILE = path.join(app.getPath('userData'), 'citadel-agent.json');
 
-const CITADEL_PERMISSIONS = new Set(['allowSettingsEdit', 'allowServerChanges', 'allowUpkeepChanges', 'allowHealthReport']);
+const CITADEL_PERMISSIONS = new Set(['allowSettingsEdit', 'allowServerChanges', 'allowUpkeepChanges', 'allowHealthReport', 'allowFileAccess', 'allowFilePrograms']);
 
 // The last read switches, for the announce message, which cannot wait for the file.
 let citadelSwitches = {};
@@ -3003,7 +3037,7 @@ function rememberCitadelSwitches(config) {
 // The Windows version Citadel's staff need when something goes wrong.
 function announceFacts() {
     // `features` tells Citadel what to offer without comparing versions.
-    const facts = { switches: citadelSwitches, features: ['schedules', 'auto-update', 'usage', 'usage-clear', 'typed-schedules'] };
+    const facts = { switches: citadelSwitches, features: ['schedules', 'auto-update', 'usage', 'usage-clear', 'typed-schedules', 'files'] };
     try {
         const key = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
         facts.windows = { build: Number(registryText(key, 'CurrentBuildNumber')), release: registryText(key, 'DisplayVersion') };
@@ -3229,7 +3263,12 @@ const portalUsage = createPortalUsage({
     isAllowed:  async () => (await loadCitadelConfig()).allowUpkeepChanges === true,
     onCleared:  server => tellWindow(`[RSM] Citadel cleared the history of ${server.name}.`),
 });
-ipcMain.handle('usage:get', (event, request = {}) => playerAnswer(() => portalUsage.handle('usage-get', request)));
+// Citadel takes only its four kinds of event in this data, so what was not sent
+// is added for this window alone. Citadel gets it with the server's activity.
+ipcMain.handle('usage:get', (event, request = {}) => playerAnswer(async () => ({
+    ...await portalUsage.handle('usage-get', request),
+    notSent: serverHistory.list(request.serverId).filter(entry => entry.kind === 'schedule-failed'),
+})));
 ipcMain.handle('usage:clear', (event, { serverId } = {}) => playerAnswer(async () => {
     if (!managedServers.some(server => server.id === serverId)) throw new Error('Server not found');
     usageHistory.clear(serverId);
@@ -3262,6 +3301,16 @@ const modsService = createModsService({
 ipcMain.handle('mods:list', (event, request) => modsService.list(request));
 ipcMain.handle('mods:change', (event, request) => modsService.change(request));
 
+const pickPluginFiles = async (name, extension) => {
+    const picked = await dialog.showOpenDialog(mainWindow, {
+        title: 'Choose plugin files', properties: ['openFile', 'multiSelections'], filters: [{ name, extensions: [extension] }],
+    });
+    return picked.canceled ? [] : picked.filePaths;
+};
+
+// Remembered for an hour, shared by every server.
+const loaderReleases = cachedFetch(url => fetchJson(url));
+
 // Rust's Mods tab: Oxide and the owner's plugin files.
 const rustFolderOf = async (server) => {
     const start = server.workingDir || (server.path ? path.dirname(server.path) : '');
@@ -3281,34 +3330,104 @@ const rustPlugins = createRustPlugins({
     },
     hold:       (servers, work) => upkeepApp.hold(servers, work),
     record:     (id, kind, message) => serverHistory.record(id, kind, message),
-    fetchJson, download: downloadFile, unzip,
-    pickFiles: async () => {
-        const picked = await dialog.showOpenDialog(mainWindow, {
-            title: 'Choose plugin files', properties: ['openFile', 'multiSelections'],
-            filters: [{ name: 'Rust plugins', extensions: ['cs'] }],
-        });
-        return picked.canceled ? [] : picked.filePaths;
-    },
+    fetchJson, download: downloadFile, unzip, checkJson: loaderReleases,
+    pickFiles: () => pickPluginFiles('Rust plugins', 'cs'),
     trash:   file => shell.trashItem(file),
     persist: () => persistServers(),
     update:  (id, options) => upkeepApp.update(id, options),
     tempDir: () => app.getPath('temp'),
 });
+const sameRoot = async (rootOf, server, sameKind) => {
+    const root = (await rootOf(server)).toLowerCase();
+    const roots = await Promise.all(managedServers.map(one => (sameKind(one) ? Promise.resolve().then(() => rootOf(one)).catch(() => '') : '')));
+    return managedServers.filter((one, index) => String(roots[index]).toLowerCase() === root);
+};
+const sourcePlugins = createSourcePlugins({
+    findServer: id => managedServers.find(server => String(server.id) === String(id)),
+    isRunning:  server => Boolean(activeProcesses[server.id]) || (server.status || 'Offline') !== 'Offline',
+    sharing:    server => sameRoot(one => sourcePlugins.gameFolder(one), server, one => hasSourcePlugins(one.type)),
+    hold:       (servers, work) => upkeepApp.hold(servers, work),
+    record:     (id, kind, message) => serverHistory.record(id, kind, message),
+    fetchJson, download: downloadFile, unzip, checkJson: loaderReleases,
+    pickFiles:  extension => pickPluginFiles(extension === 'zip' ? 'Plugin zips' : 'SourceMod plugins', extension),
+    trash:      file => shell.trashItem(file),
+    tempDir:    () => app.getPath('temp'),
+});
+const pluginsFor = (id) => {
+    const server = managedServers.find(one => String(one.id) === String(id));
+    return hasSourcePlugins(server?.type) ? sourcePlugins : rustPlugins;
+};
 const pluginAnswer = (work, what) => playerAnswer(async () => {
     const state = await work();
     if (what) tellWindow(`[RSM] ${what}`);
     return state;
 });
-ipcMain.handle('plugins:get', (event, { id } = {}) => pluginAnswer(() => rustPlugins.state(id)));
-ipcMain.handle('plugins:add-oxide', (event, { id } = {}) => pluginAnswer(() => rustPlugins.addOxide(id), 'Oxide was added to the Rust server.'));
-ipcMain.handle('plugins:remove-oxide', (event, { id } = {}) => pluginAnswer(() => rustPlugins.removeOxide(id), 'Oxide was removed from the Rust server.'));
-ipcMain.handle('plugins:add', (event, { id } = {}) => pluginAnswer(() => rustPlugins.addFiles(id)));
-ipcMain.handle('plugins:remove', (event, { id, name } = {}) => pluginAnswer(() => rustPlugins.remove(id, name), 'A Rust plugin was removed.'));
+ipcMain.handle('plugins:get', (event, { id } = {}) => pluginAnswer(() => pluginsFor(id).state(id)));
+ipcMain.handle('plugins:check', (event, { id } = {}) => pluginAnswer(() => pluginsFor(id).check(id)));
+ipcMain.handle('plugins:add-loader', (event, { id } = {}) => pluginAnswer(() => {
+    const plugins = pluginsFor(id);
+    return plugins === rustPlugins ? plugins.addOxide(id) : plugins.addLoader(id);
+}, 'The plugin loader on the server is set up.'));
+ipcMain.handle('plugins:remove-loader', (event, { id } = {}) => pluginAnswer(() => {
+    const plugins = pluginsFor(id);
+    return plugins === rustPlugins ? plugins.removeOxide(id) : plugins.removeLoader(id);
+}, 'The plugin loader was removed from the server.'));
+ipcMain.handle('plugins:add', (event, { id } = {}) => pluginAnswer(() => pluginsFor(id).addFiles(id)));
+ipcMain.handle('plugins:remove', (event, { id, name } = {}) => pluginAnswer(() => pluginsFor(id).remove(id, name), 'A plugin was removed.'));
+
+// Minecraft: new servers from scratch or from a modpack, and the Mods tab's tiles.
+const minecraftUserAgent = `Ronin-Server-Manager/${app.getVersion()}`;
+const minecraftCatalog = createCatalog({ userAgent: minecraftUserAgent });
+const minecraftDownload = request => safeDownload.download({ ...request, userAgent: minecraftUserAgent });
+const minecraftMods = createMods({ catalog: minecraftCatalog, download: minecraftDownload });
+
+// NeoForge's own installer is the only supported way to put it in a folder.
+function runJava(javaPath, args, cwd) {
+    return new Promise((resolve, reject) => {
+        execFile(javaPath, args, { cwd, windowsHide: true, timeout: 15 * 60_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+            if (!error) return resolve();
+            const last = `${stdout}\n${stderr}`.trim().split(/\r?\n/).slice(-3).join(' ');
+            reject(new Error(`NeoForge could not be set up. ${last || error.message}`));
+        });
+    });
+}
+
+const minecraftService = createMinecraftService({
+    findServer: id => managedServers.find(server => String(server.id) === String(id)),
+    isRunning:  server => Boolean(activeProcesses[server.id]) || (server.status || 'Offline') !== 'Offline',
+    memoryGB:   Math.floor(os.totalmem() / 2 ** 30),
+    catalog:    minecraftCatalog,
+    installer:  createInstaller({ catalog: minecraftCatalog, download: minecraftDownload, javaFor: quickSetup.javaFor, runJava }),
+    mods:       minecraftMods,
+    installFolder: name => path.join(defaultInstallRoot(), installFolderName(name)),
+    checkFolder:   (name, folder) => {
+        const clash = quickSetup.installClash(name, folder, managedServers);
+        if (clash) return clash;
+        if (!quickSetup.canInstallInto(folder, true, createdInstallFolders, 'minecraft')) return `Install folder already exists and is not empty: ${folder}`;
+        createdInstallFolders.set(folder, 'minecraft');
+        configFileGuard.trustDirectory(folder);
+        return null;
+    },
+    createServer: createQuickServer,
+});
+ipcMain.handle('minecraft:versions',    () => minecraftService.versions());
+ipcMain.handle('minecraft:packs',       (event, request) => minecraftService.searchPacks(request));
+ipcMain.handle('minecraft:describe',    (event, request) => minecraftService.describe(request));
+ipcMain.handle('minecraft:create',      (event, request) => minecraftService.create(request, progress => event.sender.send('minecraft:progress', progress)));
+ipcMain.handle('minecraft:mods',        (event, request) => minecraftService.list(request));
+ipcMain.handle('minecraft:mods-search', (event, request) => minecraftService.searchMods(request));
+ipcMain.handle('minecraft:mods-plan',   (event, request) => minecraftService.plan(request));
+ipcMain.handle('minecraft:mods-add',    (event, request) => minecraftService.addMod(request));
+ipcMain.handle('minecraft:mods-remove', (event, request) => minecraftService.removeMod(request));
+ipcMain.handle('minecraft:mods-update', (event, request) => minecraftService.updateMod(request));
 
 ipcMain.handle('players:action', (event, { serverId, playerId, actionId, inputs } = {}) => playerAnswer(() => playerRoster.act(serverId, playerId, actionId, inputs)));
 
 upkeepApp = createUpkeepApp({
-    afterUpdate: (root, servers) => rustPlugins.afterUpdate(root, servers),
+    afterUpdate: async (root, servers) => {
+        await rustPlugins.afterUpdate(root, servers);
+        await sourcePlugins.afterUpdate(root, servers.filter(one => hasSourcePlugins(one.type)).map(one => one.id));
+    },
     onGameUpdates: (updates) => {
         for (const [id, { latest }] of Object.entries(updates)) serverEvents.once(`game:${id}`, latest, id, 'update-available');
     },

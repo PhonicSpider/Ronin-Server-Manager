@@ -152,14 +152,15 @@ function timePlayed(played, hasPlayers) {
     return list;
 }
 
-function happened(events) {
-    if (!events.length) return note('Nothing in this time.');
+function happened(events, notSent) {
+    if (!events.length && !notSent.length) return note('Nothing in this time.');
     const list = element('div', 'history-log');
-    for (const event of [...events].reverse()) {
+    for (const event of [...events, ...notSent].sort((a, b) => new Date(b.at) - new Date(a.at))) {
         const row = element('div');
         const size = event.bytes ? ` (${bytes(event.bytes)})` : '';
-        row.append(badge(event.kind), element('span', '', new Date(event.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
-            element('span', '', `${EVENTS[event.kind][1]}${size}`));
+        row.append(EVENTS[event.kind] ? badge(event.kind) : element('b', 'history-badge crash', '!'),
+            element('span', '', new Date(event.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
+            element('span', '', EVENTS[event.kind] ? `${EVENTS[event.kind][1]}${size}` : event.message));
         list.append(row);
     }
     return list;
@@ -240,7 +241,7 @@ function draw(history) {
         card('Time played', points.length ? timePlayed(played || [], hasPlayers) : note('Nothing recorded yet.')),
         card('Processor', load('cpu', 'Processor', 100, value => `${Math.round(value)}%`)),
         card('Memory', load('memoryMB', 'Memory', roundTop(Math.max(0, ...points.map(point => point.memoryMB)) / 1024) * 1024, value => `${Math.round(value / 102.4) / 10} GB`)),
-        card('What happened', happened(events)),
+        card('What happened', happened(events, (history.notSent || []).filter(entry => new Date(entry.at) >= from))),
         card('How long it takes to start', starts.length ? barChart(starts) : note('Nothing timed yet. Some games do not say when they have finished loading.')),
     );
     const content = [header()];

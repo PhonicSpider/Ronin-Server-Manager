@@ -15,7 +15,7 @@ Open a server and click the **History** tab. It shows what that server has been 
 | **Most on at once** and **Players online** | How busy the server was, and when |
 | **Different players** and **Time played** | Who joined, and for how long |
 | **Processor** and **Memory** | What the server cost your PC. A steady climb in memory is a reason for a daily restart |
-| **What happened** | Crashes, starts, game updates and backups, also marked on the graphs |
+| **What happened** | Crashes, starts, game updates and backups, also marked on the graphs. A scheduled message or command that could not be sent is listed with the reason (1.12.57 beta or newer) |
 | **How long it takes to start** | Whether starting is getting slower |
 | **Disk space** | The size of the world, logs, backups and server folder, and the free space on the drive. Measured once a day |
 

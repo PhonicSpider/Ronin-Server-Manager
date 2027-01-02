@@ -121,22 +121,42 @@ function javaRoots(env = process.env) {
         .flatMap(vendor => [env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean).map(root => path.join(root, vendor)));
 }
 
-// The newest java.exe under these folders, or null.
-function findJava(roots = javaRoots()) {
-    const version = name => (name.match(/\d+(\.\d+)*/)?.[0] || '0').replace(/^1\./, '').split('.').map(Number);
-    const newer = (a, b) => {
-        const [left, right] = [version(a.name), version(b.name)];
-        for (let index = 0; index < Math.max(left.length, right.length); index++) {
-            const difference = (right[index] || 0) - (left[index] || 0);
-            if (difference) return difference;
-        }
-        return 0;
-    };
+// Java's own `release` file says its version; the folder name does when it has none.
+function javaVersion(folder, name) {
+    let text = name;
+    try { text = /^JAVA_VERSION="([^"]+)"/m.exec(fs.readFileSync(path.join(folder, 'release'), 'utf8'))?.[1] || name; }
+    catch { /* no release file: older Java */ }
+    return (text.match(/\d+(\.\d+)*/)?.[0] || '0').replace(/^1\./, '').split('.').map(Number);
+}
+
+function newerFirst(left, right) {
+    for (let index = 0; index < Math.max(left.version.length, right.version.length); index++) {
+        const difference = (right.version[index] || 0) - (left.version[index] || 0);
+        if (difference) return difference;
+    }
+    return 0;
+}
+
+// Every Java under these folders, newest first.
+function listJavas(roots = javaRoots()) {
     return roots
         .filter(root => fs.existsSync(root))
-        .flatMap(root => fs.readdirSync(root).map(name => ({ name, exe: path.join(root, name, 'bin', 'java.exe') })))
+        .flatMap(root => fs.readdirSync(root).map(name => ({ name, folder: path.join(root, name) })))
+        .map(({ name, folder }) => ({ exe: path.join(folder, 'bin', 'java.exe'), folder, name }))
         .filter(found => fs.existsSync(found.exe))
-        .sort(newer)[0]?.exe || null;
+        .map(found => ({ exe: found.exe, version: javaVersion(found.folder, found.name) }))
+        .sort(newerFirst);
+}
+
+// The newest java.exe under these folders, or null.
+function findJava(roots = javaRoots()) {
+    return listJavas(roots)[0]?.exe || null;
+}
+
+// The Java closest to the one asked for and not older: old mods often break on a much newer one.
+function javaFor(major, roots = javaRoots()) {
+    if (!major) return findJava(roots);
+    return listJavas(roots).filter(found => found.version[0] >= major).pop()?.exe || null;
 }
 
 // Why a new server cannot be downloaded under this name or folder, or null.
@@ -181,4 +201,4 @@ function hashPassword(password, salt = crypto.randomBytes(16)) {
 
 const newKey = () => crypto.randomBytes(16).toString('base64');
 
-module.exports = { readText, hashPassword, newKey, newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts, findJava };
+module.exports = { readText, hashPassword, newKey, newPassword, pickPorts, readFolder, applyWrites, lanAddress, uniqueName, canInstallInto, portsFromProperties, sharedControlPort, folderOwner, installClash, matchPorts, findJava, javaFor };

@@ -98,3 +98,10 @@ test('a Rust backup takes Oxide\'s plugins and settings when they are there', as
     assert.ok((await find(file => file.endsWith('oxide'))).includes('D:\\S\\oxide'));
     assert.ok(!(await find(() => false)).includes('D:\\S\\oxide'));
 });
+
+test('a Source server with a plugin loader backs up its plugins and their settings', async () => {
+    const { saveLocations } = await import('../public/configs/save-locations.js');
+    const labels = exists => saveLocations({ type: 'team-fortress-2', workingDir: 'C:\\s' }, { dirs: {}, readText: () => '', exists }).map(one => one.label);
+    assert.deepStrictEqual(labels(file => file === 'C:\\s\\tf'), ['Settings']);
+    assert.deepStrictEqual(labels(() => true), ['Settings', 'Plugins', 'Plugin settings']);
+});

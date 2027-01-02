@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { isNewer } = require('./loader-check');
 
 const RELEASE = 'https://api.github.com/repos/OxideMod/Oxide.Rust/releases/latest';
 const DOWNLOADS = 'https://github.com/OxideMod/Oxide.Rust/releases/download/';
@@ -16,7 +17,7 @@ const PLUGIN_NAME = /^[^\\/:*?"<>|]+\.cs$/i;
 
 // `sharing` answers every server that runs from the same files, this one included.
 // `hold` keeps them from being started or updated while those files change.
-function createRustPlugins({ findServer, isRunning, rootOf, sharing, hold, fetchJson, download, unzip, pickFiles, trash, persist, record, update, tempDir }) {
+function createRustPlugins({ findServer, isRunning, rootOf, sharing, hold, fetchJson, download, unzip, pickFiles, trash, persist, record, update, tempDir, checkJson = fetchJson }) {
     function rustServer(id) {
         const server = findServer(id);
         if (!server) throw new Error('That server no longer exists.');
@@ -35,6 +36,19 @@ function createRustPlugins({ findServer, isRunning, rootOf, sharing, hold, fetch
         const root = await rootOf(server);
         const installed = Boolean(server.oxide) && fs.existsSync(path.join(root, DLL));
         return { oxide: installed ? server.oxide : null, running: isRunning(server), plugins: names(folderOf(root)) };
+    }
+
+    // Whether the installed Oxide has a newer release.
+    async function check(id) {
+        const { oxide } = await state(id);
+        if (!oxide) return { update: null, failed: false };
+        try {
+            const version = String((await checkJson(RELEASE)).tag_name);
+            return { update: isNewer(version, oxide) ? version : null, failed: false };
+        } catch (error) {
+            console.warn(`[RSM] Could not check for a newer Oxide: ${error.message}`);
+            return { update: null, failed: true };
+        }
     }
 
     // Downloads the newest release, checks it and unpacks it into the server folder.
@@ -66,10 +80,11 @@ function createRustPlugins({ findServer, isRunning, rootOf, sharing, hold, fetch
         await hold(together, async () => {
             allStopped();
             // Checked again before unpacking: a server can be adopted meanwhile.
+            const had = server.oxide;
             const version = await install(await rootOf(server), allStopped);
             for (const one of together) one.oxide = version;
             persist();
-            record(id, 'plugin-added', `added Oxide ${version}.`);
+            record(id, 'plugin-added', had ? `updated Oxide to ${version}.` : `added Oxide ${version}.`);
         });
         return state(id);
     }
@@ -131,7 +146,7 @@ function createRustPlugins({ findServer, isRunning, rootOf, sharing, hold, fetch
         return state(id);
     }
 
-    return { state, addOxide, addFiles, remove, removeOxide, afterUpdate };
+    return { state, check, addOxide, addFiles, remove, removeOxide, afterUpdate };
 }
 
 module.exports = { createRustPlugins, DLL };

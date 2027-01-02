@@ -7,7 +7,11 @@ import { SOURCE_COMMANDS } from './source-commands.js';
 
 export const counterStrike2 = {
     // Backups, updates and the portal's join details.
-    saveLocations: ({ rootWith }) => [['Settings', win.join(rootWith('game'), 'game', 'csgo', 'cfg')]],
+    saveLocations: ({ rootWith, exists }) => {
+        const game = win.join(rootWith('game'), 'game', 'csgo');
+        const loader = win.join(game, 'addons', 'counterstrikesharp');
+        return [['Settings', win.join(game, 'cfg')], ...(exists(loader) ? [['Plugins', win.join(loader, 'plugins')], ['Plugin settings', win.join(loader, 'configs')]] : [])];
+    },
     portSettings: sourcePortSettings,
     connection: sourceConnection,
     upkeep: {

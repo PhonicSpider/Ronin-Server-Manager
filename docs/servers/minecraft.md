@@ -7,7 +7,39 @@ This page takes you from nothing to a running Minecraft server. You do not need 
 !!! warning "Partly tested"
     Partly tested: the first start was checked. Commands, player count and shutdown have not been tested on a real server yet.
 
-## Set it up
+## Set up a new server
+
+Needs Server Manager 1.12.53 beta or newer.
+
+1. Install Java (see below), free from [adoptium.net](https://adoptium.net/).
+2. Click **+ Add New Server**, **Install New Server**, then **Minecraft**.
+3. Choose what the server runs:
+
+    | Choice | What you get |
+    | :--- | :--- |
+    | Plain Minecraft | No mods. Friends join with normal Minecraft |
+    | My own choice of mods | An empty Fabric or NeoForge server. Add mods on its **Mods** tab |
+    | A modpack | Search Modrinth, or choose a `.mrpack` or server file from this computer. For a CurseForge pack, download its server file from CurseForge first |
+
+4. The next screen says what it runs, how big the download is and whether the right Java is installed. Type a name, choose how much memory to give it, read and tick the Minecraft licence, then **Download and create server**.
+
+Which Java you need depends on the Minecraft version: 1.20.5 to 1.21 need Java 21, 26 and newer need Java 25. The screen tells you if yours is too old. Some older modpacks do not work with a Java much newer than they were made for.
+
+NeoForge is set up by running its own installer with your Java, which takes a few minutes.
+
+## Mods
+
+Open a Fabric or NeoForge server, then **Mods**. Stop the server before changing anything.
+
+- **+ Add mods** searches Modrinth for mods that work with your server's loader and version. If a mod needs others, Server Manager names them and asks before adding them all.
+- **Check for updates** shows which mods have a newer version, with an **Update** button.
+- **Remove** takes a mod out. A copy is kept in the server folder under `rsm-mods-backup`. A world that used the mod may lose what the mod added.
+- A file you put in the `mods` folder yourself is listed as yours and is never changed or removed.
+- Mods marked **Friends need it too** must also be installed in your friends' Minecraft. **Copy the list for them** copies their names.
+
+Mods are programs that run on your computer. Add only ones you trust.
+
+## Use a server you already have
 
 1. Install Java (version 21 or newer suits current Minecraft), free from [adoptium.net](https://adoptium.net/).
 2. Make a new folder, for example `C:\Servers\Minecraft`.
@@ -20,6 +52,7 @@ This page takes you from nothing to a running Minecraft server. You do not need 
     | :--- | :--- |
     | Server message | The line shown under your server in the game's list |
     | Max players | How many can play at once (starts at 20) |
+    | Memory for the server | Automatic gives 2 to 4 GB. Large modpacks need more |
     | I accept the Minecraft licence | Minecraft will not run a server until you agree to its [licence (EULA)](https://aka.ms/MinecraftEULA). Read it, then tick the box yourself |
 
 Then click **Create server**.

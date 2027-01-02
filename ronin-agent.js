@@ -18,6 +18,7 @@ let _getOverview = null;
 let _remoteSettings = null;
 let _getHistory = null;
 let _portalServers = null;
+let _portalFiles = null;
 let _health          = null;
 let _supportLog      = null;
 let _serverChecks    = null;
@@ -100,6 +101,7 @@ function init(deps) {
     _remoteSettings     = deps.remoteSettings || null;
     _getHistory         = deps.getHistory || null;
     _portalServers      = deps.portalServers || null;
+    _portalFiles        = deps.portalFiles || null;
     _portalUpkeep       = deps.portalUpkeep || null;
     _health             = deps.health || null;
     _supportLog         = deps.supportLog || null;
@@ -563,6 +565,22 @@ function _handleMessage(msg) {
         case 'server-remove': {
             if (!_portalServers) { respond(null, 'Adding and removing servers is not available'); break; }
             answer(_portalServers.handle(type, msg));
+            break;
+        }
+
+        case 'files-list':
+        case 'files-read-start':
+        case 'files-read-piece':
+        case 'files-read-end':
+        case 'files-write-start':
+        case 'files-write-piece':
+        case 'files-write-finish':
+        case 'files-write-cancel':
+        case 'files-make-folder':
+        case 'files-rename':
+        case 'files-delete': {
+            if (!_portalFiles) { respond(null, 'File access is not available', 'unavailable'); break; }
+            answer(_portalFiles.handle(type, msg));
             break;
         }
 

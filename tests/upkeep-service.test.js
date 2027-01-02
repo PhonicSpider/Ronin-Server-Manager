@@ -295,3 +295,21 @@ test('work that changes a server\'s files holds it against starts and updates', 
     });
     assert.strictEqual(upkeep.busy('a'), null);
 });
+
+test('a scheduled message or command that fails is recorded with the reason', async () => {
+    const recorded = [];
+    const server = typedServer([
+        { id: 'm', what: 'message', repeat: 'daily', time: '05:00', text: 'Hi' },
+        { id: 'c', what: 'command', repeat: 'daily', time: '05:00', text: 'weather clear' },
+    ]);
+    const context = setup([server], {
+        record: (id, kind, message) => recorded.push([kind, message]),
+        sendCommand: async () => { throw new Error('RCON port is missing or invalid.'); },
+    });
+    context.setClock(at('05:00'));
+    await context.upkeep.tick();
+    assert.deepStrictEqual(recorded, [
+        ['schedule-failed', 'The scheduled message was not sent: RCON port is missing or invalid.'],
+        ['schedule-failed', 'The scheduled command was not sent: RCON port is missing or invalid.'],
+    ]);
+});

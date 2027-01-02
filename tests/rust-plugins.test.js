@@ -11,7 +11,7 @@ const ZIP = Buffer.from('pretend zip');
 const DIGEST = `sha256:${crypto.createHash('sha256').update(ZIP).digest('hex')}`;
 const URL_OK = 'https://github.com/OxideMod/Oxide.Rust/releases/download/2.0.1/Oxide.Rust.zip';
 
-function setup({ running = false, asset = {}, picked = [], type = 'rust', others = [], whileDownloading = () => {} } = {}) {
+function setup({ running = false, asset = {}, picked = [], type = 'rust', others = [], whileDownloading = () => {}, newest = '2.0.1' } = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rsm-rust-'));
     const server = { id: 'r1', type, name: 'R', workingDir: root };
     const calls = { downloads: [], trashed: [], saves: 0, updates: [], records: [], held: [] };
@@ -35,6 +35,7 @@ function setup({ running = false, asset = {}, picked = [], type = 'rust', others
         persist: () => { calls.saves += 1; },
         update: async (id, options) => { calls.updates.push([id, options]); },
         tempDir: () => os.tmpdir(),
+        checkJson: async () => { if (newest === null) throw new Error('offline'); return { tag_name: newest }; },
     });
     return { plugins, server, root, calls };
 }
@@ -155,4 +156,13 @@ test('what is added and removed goes in the server history', async () => {
         ['plugin-added', 'added Oxide 2.0.1.'], ['plugin-added', 'added the plugin Kits.cs.'],
         ['plugin-removed', 'removed the plugin Kits.cs.'], ['plugin-removed', 'removed Oxide.'],
     ]);
+});
+
+test('a newer Oxide is reported once Oxide is there', async () => {
+    for (const [newest, expected] of [['2.0.2', { update: '2.0.2', failed: false }], ['2.0.1', { update: null, failed: false }], [null, { update: null, failed: true }]]) {
+        const { plugins } = setup({ newest });
+        assert.deepStrictEqual(await plugins.check('r1'), { update: null, failed: false });
+        await plugins.addOxide('r1');
+        assert.deepStrictEqual(await plugins.check('r1'), expected);
+    }
 });

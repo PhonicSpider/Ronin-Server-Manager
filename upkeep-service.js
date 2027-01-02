@@ -65,14 +65,21 @@ function createUpkeep({
     const sent = new Set();    // 'server schedule time', so each run is sent once
     const counting = new Map(); // 'server schedule hours' -> when the wait began
 
+    // Said in the console, and kept so a missed one can be told from a sent one.
+    function notSent(server, what, reason) {
+        const line = `The scheduled ${what} was not sent: ${reason}`;
+        log(server.id, line);
+        record(server.id, 'schedule-failed', line);
+    }
+
     async function send(server, { what, text }) {
         try {
             if (what === 'command') return await sendCommand(server, text);
             const announce = (await commandsFor(server))?.announce;
-            if (!announce) return log(server.id, 'The scheduled message was not sent: this game cannot show messages.');
+            if (!announce) return notSent(server, 'message', 'this game cannot show messages.');
             await sendCommand(server, announce(text));
         } catch (error) {
-            log(server.id, `The scheduled ${what} was not sent: ${error.message}`);
+            notSent(server, what, error.message);
         }
     }
 

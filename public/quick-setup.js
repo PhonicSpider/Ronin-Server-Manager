@@ -157,9 +157,8 @@ export async function runQuickSetup(onCreated) {
 
         showStep('start');
         byId('quick-status').textContent = 'Starting the server.';
-        window.api.send('start-server', created.entry);
         setBusy(false);
-        watchNewServer(created, game);
+        serverCreated(created, game);
         onCreated(created);
     } catch (error) {
         fail(error.message);
@@ -173,7 +172,9 @@ const READY_WITHOUT_TEXT_MILLISECONDS = 20000;
 const panels = {}; // { [serverId]: { state, created, game, output, timer, shownFor } }
 let shownId = null;
 
-function watchNewServer(created, game) {
+// Starts a server that has just been set up and shows how to join it.
+export function serverCreated(created, game) {
+    window.api.send('start-server', created.entry);
     panels[created.entry.id] = { state: 'starting', created, game, output: '', firewall: created.firewall };
 }
 

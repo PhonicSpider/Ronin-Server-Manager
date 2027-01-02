@@ -6,6 +6,23 @@ import { setLine, readLine } from './config-writers.js';
 // the plain one on a modded world would lose the modded blocks.
 const LOADER_JAR = /^(fabric-server-launch|fabric-server-mc.*|quilt-server-launch|forge-.*|neoforge-.*)\.jar$/i;
 const MORE = 'Use More settings to choose how it starts.';
+// Written by Server Manager into a folder it set up (minecraft-install.js).
+export const MARKER = 'rsm-minecraft.json';
+const MEMORY_CHOICES = ['2', '4', '6', '8', '12', '16'];
+
+function setUpBy(text) {
+    if (!text) return null;
+    try { return JSON.parse(text); }
+    catch { throw new Error(`${MARKER} in this folder is damaged. ${MORE}`); }
+}
+
+// How the server is started: what Server Manager installed, or the jar found in the folder.
+function startArguments(files, names) {
+    const launch = setUpBy(files[MARKER])?.launch;
+    if (launch) return launch;
+    const jar = serverJar(names.filter(file => /\.jar$/i.test(file)), names);
+    return `-jar ${jar === 'server.jar' ? jar : `"${jar}"`}`;
+}
 
 function serverJar(jars, names) {
     const loaders = jars.filter(file => LOADER_JAR.test(file) && !/installer/i.test(file));
@@ -149,13 +166,17 @@ export const minecraft = {
             { id: 'name', label: 'Server message (shown in the server list)', default: 'My Minecraft Server', notServerName: true },
             { id: 'players', label: 'Max players', default: '20', min: 1, max: 100 },
             {
+                id: 'memory', label: 'Memory for the server', type: 'select', default: '',
+                options: [{ value: '', label: 'Automatic' }, ...MEMORY_CHOICES.map(value => ({ value, label: `${value} GB` }))],
+            },
+            {
                 id: 'eula', label: 'I accept the Minecraft licence (EULA)', type: 'checkbox',
                 required: 'Tick the box to accept the Minecraft licence (EULA) to continue.',
                 link: { page: 'eula', text: 'Read the licence' },
                 note: 'Needs Java, free from adoptium.net.',
             },
         ],
-        files: ['server.properties', 'eula.txt'],
+        files: ['server.properties', 'eula.txt', MARKER],
         lists: ['.'],
         read({ files }) {
             const properties = files['server.properties'] || '';
@@ -169,9 +190,8 @@ export const minecraft = {
             const properties = files['server.properties'] || '';
             return { game: Number(readLine(properties, 'server-port')), rcon: Number(readLine(properties, 'rcon.port')) };
         },
-        build({ name, players }, { installDir, ports, files, lists, memoryGB, newPassword }) {
-            const jars = (lists['.'] || []).filter(file => /\.jar$/i.test(file));
-            const jar = serverJar(jars, lists['.'] || []);
+        build({ name, players, memory }, { installDir, ports, files, lists, memoryGB, newPassword }) {
+            const start = startArguments(files, lists['.'] || []);
             const existing = files['server.properties'] || '';
             const rcon = readLine(existing, 'rcon.password') || newPassword();
             const properties = Object.entries({
@@ -179,9 +199,9 @@ export const minecraft = {
                 'enable-rcon': 'true', 'rcon.port': ports.rcon, 'rcon.password': rcon,
             }).reduce((text, [key, value]) => setLine(text, key, value), existing);
             // A quarter of the PC's memory, from 2 to 4 GB.
-            const most = Math.min(4, Math.max(2, Math.floor(memoryGB / 4)));
+            const most = Number(memory) || Math.min(4, Math.max(2, Math.floor(memoryGB / 4)));
             return {
-                args: `-Xmx${most}G -Xms2G -jar ${jar === 'server.jar' ? jar : `"${jar}"`} nogui`,
+                args: `-Xmx${most}G -Xms2G ${start} nogui`,
                 apiPort: String(ports.rcon),
                 apiPass: rcon,
                 logPath: `${installDir}\\logs\\latest.log`,

@@ -1,29 +1,29 @@
 {
   "updates": [
     {
+      "id": "citadel-files-11255",
+      "title": "Files from Citadel",
+      "text": "Work with a server's files from the website once you turn it on in App Settings. Off by default. Needs 1.12.57 beta and a Citadel update that is coming."
+    },
+    {
+      "id": "loader-updates-11254",
+      "title": "Update your plugin loader",
+      "text": "A server's Mods tab now says when Oxide, SourceMod or CounterStrikeSharp is out of date, and updates it. Needs 1.12.54 beta."
+    },
+    {
+      "id": "minecraft-mods-11253",
+      "title": "Minecraft mods and modpacks",
+      "text": "Add Server, Minecraft now sets up plain, modded or modpack servers, and the Mods tab adds mods. Needs 1.12.53 beta."
+    },
+    {
+      "id": "source-plugins-11251",
+      "title": "Plugins for TF2, Left 4 Dead 2 and CS2",
+      "text": "Open one of these servers, then Mods. Add the plugin loader, then plugin files you have downloaded. Needs 1.12.51 beta."
+    },
+    {
       "id": "rust-plugins-11248",
       "title": "Plugins for Rust",
       "text": "Open a Rust server, then Mods. Add Oxide, then add plugin files you have downloaded. Needs 1.12.48 beta."
-    },
-    {
-      "id": "history-tab-11235",
-      "title": "History for each server",
-      "text": "Open a server, then History. See players, load, crashes, updates and disk space over the last 30 days."
-    },
-    {
-      "id": "auto-update-11227",
-      "title": "Games can update themselves",
-      "text": "Open a server, then Upkeep. Choose to be told, to update when no one is on, or after a countdown that warns players."
-    },
-    {
-      "id": "countdowns-11246",
-      "title": "Countdowns and schedules",
-      "text": "Restart or update with a countdown that warns players, and schedule restarts, backups, messages and commands. Open a server, then Upkeep."
-    },
-    {
-      "id": "players-112",
-      "title": "Players and a new server page",
-      "text": "Players now sit beside the console. Select one to see what the game reports and what you can do, such as kick or ban."
     }
   ]
 }

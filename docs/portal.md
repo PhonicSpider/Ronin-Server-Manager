@@ -65,9 +65,13 @@ These are off until you tick them in **App Settings** under **Ronin Citadel Port
 | **Allow settings editing from Citadel** | View and change a server's settings files. Passwords are hidden, and a backup is made before every save |
 | **Allow adding and removing servers from Citadel** | Install a new server, and remove a stopped one |
 | **Allow restore, updates and schedules from Citadel** | Change schedules, restore a backup to a stopped server, update a game, and clear a server's history. A restart countdown and cancelling one work without it |
+| **Allow file access from Citadel** | Browse a server's folder, download and upload files up to 100 MB, make folders, rename and delete. Deleted and replaced files go to the Recycle Bin. Needs 1.12.57 beta or newer |
+| **Also allow programs and scripts** | Lets uploads and renames include programs, mods and scripts, and lets database files be downloaded. Without it only settings, text, pictures and world files go up |
 | **Show this PC's health checks on Citadel** | See the results of the PC health card: each check's result and one sentence about it. Needs 1.12.13 or newer |
 
 Removing a server keeps its files. Choosing to uninstall it as well deletes the folder, and only if Server Manager downloaded it after this version, no other server uses it, and its world could be backed up first. Mods and other extra files in that folder are not in the backup.
+
+With file access on, anyone you allow on Citadel can read the files in a server's folder. Passwords that Server Manager can find in text files are hidden and a few password files are never sent, but other files can still hold secrets. Uploaded programs and mods run on this PC. Worlds kept outside the server folder are not shown.
 
 ## What Server Manager tells Citadel for alerts
 

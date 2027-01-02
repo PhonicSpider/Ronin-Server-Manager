@@ -60,6 +60,25 @@ These are the usual ports. A second server gets different ones:
 
 Click **Shutdown**. RSM sends `quit`. Use **Force Kill** only if the server is frozen: it closes without saving.
 
+## Plugins
+
+!!! info "Needs Server Manager 1.12.51 or newer (beta)"
+
+Open the server, then **Mods**.
+
+1. Stop the server and select **Add CounterStrikeSharp**. It is downloaded with Metamod:Source, which it runs on, from their GitHub pages.
+2. Download the plugins you want, then select **Add plugin (zip)** and choose the `.zip` files.
+3. **Remove** sends a plugin to the Recycle Bin.
+
+- A plugin is a program that runs on your PC. Add only ones you trust.
+- **Remove CounterStrikeSharp** keeps your plugins and settings.
+- Windows also needs the [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+- Server Manager switches Metamod on again after it updates the server. If Steam looks after your copy, select **Add CounterStrikeSharp** again after an update.
+- Valve can ban hosts whose plugins give players skins, ranks or items they do not own. See [Steam Support](https://help.steampowered.com/en/faqs/view/07AF-502E-A104-BD4B).
+- A plugin that needs extra shared libraries has to be copied in by hand.
+
+When a newer CounterStrikeSharp is out, the **Mods** tab shows an **Update** button (Server Manager 1.12.54 beta or newer). Stop the server first. Your plugins and settings stay.
+
 ## If something goes wrong
 
 ??? question "Commands fail or the player count is blank"
